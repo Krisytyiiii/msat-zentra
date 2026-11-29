@@ -12,6 +12,7 @@ import '../../design/screen_search.dart';
 import '../../design/status_palette.dart';
 import '../../features/student/module_submission.dart';
 import '../../shared/date_strip_selector.dart';
+import '../../shared/identity_tile.dart';
 import '../../shared/models.dart';
 import '../../shared/widgets.dart';
 import '../../services/portal_service.dart';
@@ -1184,11 +1185,116 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage> {
         ),
         const SizedBox(height: 12),
         modulesAsync.when(
-          data: (data) => _counterStrip(context, data.counts),
+          data: (data) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // ADM learners see their subject load first; the posted modules
+              // (and their counters) follow.
+              if (_admOnly && data.subjects.isNotEmpty) ...[
+                _sectionHeading(context, 'Subjects', data.subjects.length),
+                const SizedBox(height: 8),
+                _subjectTiles(context, data.subjects),
+                const SizedBox(height: 16),
+                _sectionHeading(context, 'Posted modules', data.counts.all),
+                const SizedBox(height: 8),
+              ],
+              _counterStrip(context, data.counts),
+            ],
+          ),
           loading: () => const SizedBox(),
           error: (_, _) => const SizedBox(),
         ),
       ],
+    );
+  }
+
+  Widget _sectionHeading(BuildContext context, String title, [int? count]) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Text(
+          title,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+        if (count != null) ...[
+          const SizedBox(width: 6),
+          Text(
+            '$count',
+            style: TextStyle(
+              fontSize: 12,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Compact subject tiles; a subject keeps its identity hue across reloads.
+  Widget _subjectTiles(
+    BuildContext context,
+    List<PortalModuleSubject> subjects,
+  ) {
+    final theme = Theme.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 700 ? 3 : 2;
+        const gap = 8.0;
+        final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final subject in subjects)
+              SizedBox(
+                width: width,
+                child: ZCard(
+                  padding: const EdgeInsets.all(10),
+                  child: Row(
+                    children: [
+                      ZIdentityTile(
+                        name: subject.name,
+                        seed: subject.id,
+                        size: 30,
+                        fontSize: 11,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              subject.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              subject.teacherName?.isNotEmpty == true
+                                  ? subject.teacherName!
+                                  : subject.code,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 

@@ -690,7 +690,7 @@ class ZTermSwitcher extends ConsumerWidget {
         borderRadius: BorderRadius.circular(40),
         onTap: () {
           Scaffold.maybeOf(context)?.closeDrawer();
-          context.go('/term');
+          context.push('/term');
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),

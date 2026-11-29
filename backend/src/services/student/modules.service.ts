@@ -79,6 +79,7 @@ export async function listStudentModules(
     return {
       section: null,
       learner: { name: profile.name, lrn: profile.lrn, mascot: profile.mascot },
+      subjects: [],
       counts: { all: 0, submitted: 0, pending: 0, overdue: 0 },
       ...paginated([], 0, 1, query.pageSize),
     };
@@ -91,6 +92,34 @@ export async function listStudentModules(
           where: { id: sectionId },
           select: { id: true, name: true, gradeLevel: true, adviserId: true },
         });
+
+  // The learner's subjects for this term, shown before the posted modules so
+  // the desk reads subject load first. Distinct by subject (the grid repeats a
+  // subject across its weekly slots).
+  const grid = ctx.termId
+    ? await prisma.sectionTimetableEntry.findMany({
+        where: { sectionId, termId: ctx.termId, status: "APPROVED" },
+        select: {
+          subjectId: true,
+          subject: { select: { id: true, name: true, code: true } },
+          teacherName: { select: { name: true } },
+        },
+        orderBy: { subject: { name: "asc" } },
+      })
+    : [];
+  const subjects = [
+    ...new Map(
+      grid.map((entry) => [
+        entry.subjectId,
+        {
+          id: entry.subject.id,
+          name: entry.subject.name,
+          code: entry.subject.code,
+          teacherName: entry.teacherName?.name ?? null,
+        },
+      ]),
+    ).values(),
+  ];
 
   const modules = await prisma.advisoryModule.findMany({
     where: {
@@ -146,6 +175,7 @@ export async function listStudentModules(
   return {
     section,
     learner: { name: profile.name, lrn: profile.lrn, mascot: profile.mascot },
+    subjects,
     counts,
     ...paginated(filtered.slice(start, start + query.pageSize), filtered.length, safePage, query.pageSize),
   };

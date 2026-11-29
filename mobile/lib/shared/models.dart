@@ -909,19 +909,50 @@ class PortalSchedule {
       );
 }
 
+class PortalModuleSubject {
+  final String id;
+  final String name;
+  final String code;
+  final String? teacherName;
+  PortalModuleSubject({
+    required this.id,
+    required this.name,
+    required this.code,
+    this.teacherName,
+  });
+  factory PortalModuleSubject.fromJson(Map<String, dynamic> j) => PortalModuleSubject(
+        id: j['id'] as String? ?? '',
+        name: j['name'] as String? ?? '',
+        code: j['code'] as String? ?? '',
+        teacherName: j['teacherName'] as String?,
+      );
+}
+
 class PortalModules {
   final int page;
   final int totalPages;
   final PortalTerm? term;
   final PortalModuleCounts counts;
   final List<PortalModule> modules;
-  PortalModules({required this.term, required this.counts, required this.modules, this.page = 1, this.totalPages = 1});
+  final List<PortalModuleSubject> subjects;
+  PortalModules({
+    required this.term,
+    required this.counts,
+    required this.modules,
+    this.subjects = const [],
+    this.page = 1,
+    this.totalPages = 1,
+  });
   factory PortalModules.fromJson(Map<String, dynamic> j) => PortalModules(
         page: (j['page'] as num?)?.toInt() ?? 1,
         totalPages: (j['totalPages'] as num?)?.toInt() ?? 1,
         term: j['term'] is Map ? PortalTerm.fromJson(Map<String, dynamic>.from(j['term'] as Map)) : null,
         counts: PortalModuleCounts.fromJson(Map<String, dynamic>.from((j['counts'] as Map?) ?? {})),
         modules: [for (final x in (j['data'] as List? ?? [])) PortalModule.fromJson(Map<String, dynamic>.from(x as Map))],
+        subjects: [
+          for (final x in (j['subjects'] as List? ?? []))
+            PortalModuleSubject.fromJson(Map<String, dynamic>.from(x as Map)),
+        ],
       );
 }
 

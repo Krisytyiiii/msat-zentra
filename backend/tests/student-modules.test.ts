@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   studentFindUnique: vi.fn(),
   moduleFindMany: vi.fn(),
   moduleFindFirst: vi.fn(),
+  gridFindMany: vi.fn(),
   submissionFindMany: vi.fn(),
   submissionFindFirst: vi.fn(),
   submissionCreate: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock("../src/lib/prisma.js", () => ({
   prisma: {
     studentProfile: { findUnique: mocks.studentFindUnique },
     advisoryModule: { findMany: mocks.moduleFindMany, findFirst: mocks.moduleFindFirst },
+    sectionTimetableEntry: { findMany: mocks.gridFindMany },
     advisoryModuleSubmission: {
       findMany: mocks.submissionFindMany,
       findFirst: mocks.submissionFindFirst,
@@ -67,6 +69,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.studentFindUnique.mockResolvedValue(STUDENT);
   mocks.moduleFindMany.mockResolvedValue([]);
+  mocks.gridFindMany.mockResolvedValue([]);
   mocks.submissionFindMany.mockResolvedValue([]);
   mocks.upload.mockResolvedValue("https://cdn.example/proof.pdf");
   mocks.submissionCreate.mockImplementation(async ({ data }) => ({
@@ -104,6 +107,33 @@ describe("student module list", () => {
     expect(res.section).toMatchObject({ id: "sec-1", name: "G7-A" });
     expect(res.data[0]).toMatchObject({ id: "mod-1", submitted: true, status: "submitted" });
     expect(res.counts).toMatchObject({ all: 1, submitted: 1 });
+  });
+
+  it("lists the term's subject load before the posted modules", async () => {
+    mocks.gridFindMany.mockResolvedValue([
+      {
+        subjectId: "sub-1",
+        subject: { id: "sub-1", name: "English", code: "ENG7" },
+        teacherName: { name: "Ms. Cruz" },
+      },
+      {
+        subjectId: "sub-2",
+        subject: { id: "sub-2", name: "Mathematics", code: "MATH7" },
+        teacherName: null,
+      },
+      {
+        subjectId: "sub-1",
+        subject: { id: "sub-1", name: "English", code: "ENG7" },
+        teacherName: { name: "Ms. Cruz" },
+      },
+    ]);
+
+    const res = await listStudentModules({ userId: "student-1", termId: "term-1" }, { page: 1, pageSize: 15 });
+
+    expect(res.subjects).toEqual([
+      { id: "sub-1", name: "English", code: "ENG7", teacherName: "Ms. Cruz" },
+      { id: "sub-2", name: "Mathematics", code: "MATH7", teacherName: null },
+    ]);
   });
 
   it("marks an unsubmitted module overdue after its due date", async () => {

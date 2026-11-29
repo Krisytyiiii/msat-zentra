@@ -8,7 +8,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/session.dart';
 import '../../services/portal_service.dart';
@@ -49,7 +48,6 @@ class _PortalTermSelectPageState extends ConsumerState<PortalTermSelectPage> {
   @override
   Widget build(BuildContext context) {
     final termsAsync = ref.watch(portalTermsResultProvider);
-    final theme = Theme.of(context);
     return AuthFlowScaffold(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(22, 24, 22, 28),
@@ -60,55 +58,7 @@ class _PortalTermSelectPageState extends ConsumerState<PortalTermSelectPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: theme.brightness == Brightness.dark
-                            ? theme.colorScheme.secondary.withValues(alpha: 0.16)
-                            : const Color(0xFFE8EFFF),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Icon(
-                        LucideIcons.calendarRange,
-                        size: 18,
-                        color: theme.brightness == Brightness.dark
-                            ? const Color(0xFFA9C9FF)
-                            : const Color(0xFF2442A8),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Select term',
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.4,
-                              color: theme.colorScheme.onSurface,
-                            ),
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            'Choose which term your workspace will display.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.3,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                TermSelectHeader(onClose: _close),
                 const SizedBox(height: 20),
                 termsAsync.when(
                   loading: () => const ScreenSkeleton(

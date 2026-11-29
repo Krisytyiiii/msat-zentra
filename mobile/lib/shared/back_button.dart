@@ -49,3 +49,19 @@ Widget zAutomaticBackIcon(BuildContext context) => Container(
     size: 20,
   ),
 );
+
+/// Dismiss control for full-screen pickers and sheets: the same 42px outlined
+/// circle as the shell's menu button, with an X glyph.
+class ZCloseButton extends StatelessWidget {
+  const ZCloseButton({super.key, required this.onPressed, this.tooltip = 'Close'});
+
+  final VoidCallback? onPressed;
+  final String tooltip;
+
+  @override
+  Widget build(BuildContext context) => ZBackButton(
+    onPressed: onPressed,
+    tooltip: tooltip,
+    icon: const Icon(Icons.close, size: 20),
+  );
+}

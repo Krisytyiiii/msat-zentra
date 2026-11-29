@@ -15,7 +15,7 @@ import 'package:zentra_mobile/features/auth/first_time_gate.dart';
 import 'package:zentra_mobile/features/auth/login_background.dart';
 import 'package:zentra_mobile/features/auth/term_select_page.dart';
 import 'package:zentra_mobile/shared/models.dart';
-import 'package:zentra_mobile/shared/widgets.dart' show ErrorView, ScreenSkeleton;
+import 'package:zentra_mobile/shared/widgets.dart' show ErrorView, ScreenSkeleton, ZCloseButton;
 
 List<SchoolYear> fixture() => [
   SchoolYear.fromJson({
@@ -225,6 +225,8 @@ void main() {
     expect(find.text('Term 2'), findsOneWidget);
     expect(find.text('Term 3'), findsOneWidget);
     expect(find.text('Selected'), findsOneWidget);
+    // First run has nowhere to close to; the X appears once a term is saved.
+    expect(find.byType(ZCloseButton), findsNothing);
     expect(
       tester.getTopLeft(find.byKey(const ValueKey('term-t1'))).dy,
       tester.getTopLeft(find.byKey(const ValueKey('term-t3'))).dy,
@@ -241,6 +243,36 @@ void main() {
     expect(store.calls, 1);
     expect(store.selected?.id, 't3');
     expect(store.selected?.schoolYearId, 'active');
+    expect(find.text('Workspace gate'), findsOneWidget);
+  });
+
+  testWidgets('saved term shows the circled X and closes back to the gate', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => Hive.box(
+        AppConfig.termScopeBox,
+      ).put('scope', fixture().first.terms.first.toJson()),
+    );
+    await mount(tester);
+    expect(find.byType(ZCloseButton), findsOneWidget);
+    final close = tester.widget<IconButton>(
+      find.descendant(
+        of: find.byType(ZCloseButton),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(close.style?.minimumSize?.resolve({}), const Size(42, 42));
+    expect(close.style?.shape?.resolve({}), isA<CircleBorder>());
+    expect(
+      find.descendant(
+        of: find.byType(ZCloseButton),
+        matching: find.byIcon(Icons.close),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byType(ZCloseButton));
+    await tester.pumpAndSettle();
     expect(find.text('Workspace gate'), findsOneWidget);
   });
 

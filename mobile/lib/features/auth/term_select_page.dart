@@ -120,11 +120,21 @@ class _TermSelectPageState extends ConsumerState<TermSelectPage>
     }
   }
 
+  /// Leave the picker without changing the saved term. The first-run flow has
+  /// no X (there is no workspace to return to until a term is chosen).
+  void _close() {
+    if (_saving || ref.read(termProvider) == null) return;
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+    context.go('/gate');
+  }
+
   @override
   Widget build(BuildContext context) {
     final years = ref.watch(schoolYearsProvider);
     final current = ref.watch(termProvider);
-    final theme = Theme.of(context);
     return PopScope(
       canPop: !_saving,
       child: AuthFlowScaffold(
@@ -141,55 +151,8 @@ class _TermSelectPageState extends ConsumerState<TermSelectPage>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: theme.brightness == Brightness.dark
-                                  ? theme.colorScheme.secondary.withValues(
-                                      alpha: 0.16,
-                                    )
-                                  : const Color(0xFFE8EFFF),
-                              borderRadius: BorderRadius.circular(11),
-                            ),
-                            child: Icon(
-                              LucideIcons.calendarRange,
-                              size: 18,
-                              color: theme.brightness == Brightness.dark
-                                  ? const Color(0xFFA9C9FF)
-                                  : const Color(0xFF2442A8),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Select term',
-                                  style: theme.textTheme.titleLarge?.copyWith(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.4,
-                                    color: theme.colorScheme.onSurface,
-                                  ),
-                                ),
-                                const SizedBox(height: 1),
-                                Text(
-                                  'Choose which term your workspace will display.',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    height: 1.3,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                      TermSelectHeader(
+                        onClose: current == null || _saving ? null : _close,
                       ),
                       const SizedBox(height: 20),
                       years.when(
@@ -401,6 +364,71 @@ class _TermSelectPageState extends ConsumerState<TermSelectPage>
           ),
         ],
       ),
+    );
+  }
+}
+
+class TermSelectHeader extends StatelessWidget {
+  const TermSelectHeader({super.key, this.onClose});
+
+  /// Null hides the X (first-run picker: no workspace to return to yet).
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: theme.brightness == Brightness.dark
+                ? theme.colorScheme.secondary.withValues(alpha: 0.16)
+                : const Color(0xFFE8EFFF),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Icon(
+            LucideIcons.calendarRange,
+            size: 18,
+            color: theme.brightness == Brightness.dark
+                ? const Color(0xFFA9C9FF)
+                : const Color(0xFF2442A8),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Select term',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                'Choose which term your workspace will display.',
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.3,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (onClose != null) ...[
+          const SizedBox(width: 8),
+          ZCloseButton(onPressed: onClose),
+        ],
+      ],
     );
   }
 }
