@@ -254,7 +254,7 @@ void main() {
         AppConfig.termScopeBox,
       ).put('scope', fixture().first.terms.first.toJson()),
     );
-    await mount(tester);
+    await mount(tester, size: const Size(320, 900), textScale: 1.5);
     expect(find.byType(ZCloseButton), findsOneWidget);
     final close = tester.widget<IconButton>(
       find.descendant(
