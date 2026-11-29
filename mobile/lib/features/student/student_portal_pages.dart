@@ -7,12 +7,12 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/desk_theme.dart';
 import '../../design/overview_theme.dart';
 import '../../design/screen_search.dart';
 import '../../design/status_palette.dart';
 import '../../features/student/module_submission.dart';
 import '../../shared/date_strip_selector.dart';
-import '../../shared/identity_tile.dart';
 import '../../shared/models.dart';
 import '../../shared/widgets.dart';
 import '../../services/portal_service.dart';
@@ -1185,22 +1185,7 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage> {
         ),
         const SizedBox(height: 12),
         modulesAsync.when(
-          data: (data) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ADM learners see their subject load first; the posted modules
-              // (and their counters) follow.
-              if (_admOnly && data.subjects.isNotEmpty) ...[
-                _sectionHeading(context, 'Subjects', data.subjects.length),
-                const SizedBox(height: 8),
-                _subjectTiles(context, data.subjects),
-                const SizedBox(height: 16),
-                _sectionHeading(context, 'Posted modules', data.counts.all),
-                const SizedBox(height: 8),
-              ],
-              _counterStrip(context, data.counts),
-            ],
-          ),
+          data: (data) => _counterStrip(context, data.counts),
           loading: () => const SizedBox(),
           error: (_, _) => const SizedBox(),
         ),
@@ -1208,113 +1193,47 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage> {
     );
   }
 
-  Widget _sectionHeading(BuildContext context, String title, [int? count]) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        Text(
-          title,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-        ),
-        if (count != null) ...[
-          const SizedBox(width: 6),
-          Text(
-            '$count',
-            style: TextStyle(
-              fontSize: 12,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  /// Compact subject tiles; a subject keeps its identity hue across reloads.
-  Widget _subjectTiles(
-    BuildContext context,
-    List<PortalModuleSubject> subjects,
-  ) {
-    final theme = Theme.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 700 ? 3 : 2;
-        const gap = 8.0;
-        final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final subject in subjects)
-              SizedBox(
-                width: width,
-                child: ZCard(
-                  padding: const EdgeInsets.all(10),
-                  child: Row(
-                    children: [
-                      ZIdentityTile(
-                        name: subject.name,
-                        seed: subject.id,
-                        size: 30,
-                        fontSize: 11,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              subject.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              subject.teacherName?.isNotEmpty == true
-                                  ? subject.teacherName!
-                                  : subject.code,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-
+  /// Same strip as the adviser Interventions desk: one soft card with the
+  /// figures above their labels and hairline dividers between them.
   Widget _counterStrip(BuildContext context, PortalModuleCounts counts) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        Expanded(child: _count(theme, '${counts.all}', 'All')),
-        Expanded(child: _count(theme, '${counts.submitted}', 'Submitted')),
-        Expanded(child: _count(theme, '${counts.pending}', 'Pending')),
-        Expanded(child: _count(theme, '${counts.overdue}', 'Overdue')),
-      ],
+    final entries = [
+      ('${counts.all}', 'All'),
+      ('${counts.submitted}', 'Submitted'),
+      ('${counts.pending}', 'Pending'),
+      ('${counts.overdue}', 'Overdue'),
+    ];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: zSoft(context),
+        border: Border.all(color: zLine(context)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          for (final (index, entry) in entries.indexed) ...[
+            if (index > 0)
+              const SizedBox(height: 30, child: VerticalDivider(width: 16)),
+            Expanded(child: _count(entry.$1, entry.$2)),
+          ],
+        ],
+      ),
     );
   }
 
-  Widget _count(ThemeData theme, String value, String label) => Column(
-    children: [
-      Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
-      Text(label, style: theme.textTheme.labelSmall),
-    ],
+  Widget _count(String value, String label) => Text.rich(
+    TextSpan(
+      text: value,
+      style: TextStyle(fontWeight: FontWeight.w700, color: zInk(context)),
+      children: [
+        TextSpan(
+          text: '\n$label',
+          style: TextStyle(fontWeight: FontWeight.w400, color: zMutedInk(context)),
+        ),
+      ],
+    ),
+    textAlign: TextAlign.center,
+    style: const TextStyle(fontSize: 12, height: 1.6, fontWeight: FontWeight.w600),
   );
 
   Widget _list(BuildContext context, PortalModules data, String query) {
@@ -1400,9 +1319,7 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage> {
 // ---------------------------------------------------------------------------
 
 class StudentSessionsPage extends ConsumerStatefulWidget {
-  const StudentSessionsPage({super.key, this.admOnly = false});
-  /// ADM Sessions desk (ADM learners only).
-  final bool admOnly;
+  const StudentSessionsPage({super.key});
   @override
   ConsumerState<StudentSessionsPage> createState() => _StudentSessionsState();
 }
@@ -1492,11 +1409,9 @@ class _StudentSessionsState extends ConsumerState<StudentSessionsPage> {
       children: [
         if (!compact) ...[
           ZContentHeader(
-            title: widget.admOnly ? 'ADM Sessions' : 'Sessions',
+            title: 'Sessions',
             icon: Icons.event_available_outlined,
-            description: widget.admOnly
-                ? 'Your upcoming ADM meetings and conferences.'
-                : 'Your upcoming sessions.',
+            description: 'Your upcoming sessions.',
           ),
           const SizedBox(height: 12),
         ],
@@ -1523,10 +1438,7 @@ class _StudentSessionsState extends ConsumerState<StudentSessionsPage> {
   }
 
   Widget _list(BuildContext context, List<PortalSession> sessions, String query) {
-    final source = sessions
-        .where((s) => !widget.admOnly || s.track == 'ADM')
-        .toList();
-    final filtered = source
+    final filtered = sessions
         .where((s) => query.isEmpty || s.sessionType.toLowerCase().contains(query))
         .toList();
     if (filtered.isEmpty) {
@@ -1535,10 +1447,10 @@ class _StudentSessionsState extends ConsumerState<StudentSessionsPage> {
         child: Center(
           child: ZEmpty(
             icon: Icons.event_available_outlined,
-            title: source.isNotEmpty
-                ? 'No ${widget.admOnly ? 'ADM ' : ''}sessions match'
-                : 'No upcoming ${widget.admOnly ? 'ADM ' : ''}sessions',
-            subtitle: source.isNotEmpty ? 'Try a different search.' : null,
+            title: sessions.isNotEmpty
+                ? 'No sessions match'
+                : 'No upcoming sessions',
+            subtitle: sessions.isNotEmpty ? 'Try a different search.' : null,
           ),
         ),
       );

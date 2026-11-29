@@ -179,7 +179,9 @@ class _PortalShellState extends ConsumerState<PortalShell> {
             selectedPath: widget.selectedPath,
             portal: widget.portal,
           ),
-          bottomNavigationBar: widget.portal == 'parent'
+          bottomNavigationBar: ref.watch(portalNavigationHiddenProvider)
+              ? null
+              : widget.portal == 'parent'
               ? ParentBottomNavigation(selectedPath: widget.selectedPath)
               : StudentBottomNavigation(selectedPath: widget.selectedPath),
           body: widget.child,
@@ -432,8 +434,8 @@ class PortalDrawer extends ConsumerWidget {
                   ],
                   if (portal == 'student' && learner?.isAdm == true) ...[
                     const SizedBox(height: 4),
-                    // ADM learners get their ADM desks here; regular learners
-                    // keep just the term picker (their Modules/Sessions stay
+                    // ADM learners get their ADM module desk here; regular
+                    // learners keep just the term picker (Modules/Sessions stay
                     // reachable from the Overview boards).
                     const _DrawerHeader('ADM'),
                     _item(
@@ -441,12 +443,6 @@ class PortalDrawer extends ConsumerWidget {
                       LucideIcons.folderOpen,
                       'ADM Modules',
                       '/student/modules?kind=adm',
-                    ),
-                    _item(
-                      context,
-                      LucideIcons.calendarCheck,
-                      'ADM Sessions',
-                      '/student/sessions?track=adm',
                     ),
                   ],
                 ],

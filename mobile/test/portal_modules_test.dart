@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zentra_mobile/design/adviser_navigation.dart';
 import 'package:zentra_mobile/features/portal/portal_views.dart';
+import 'package:zentra_mobile/features/portal/portal_widgets.dart';
 import 'package:zentra_mobile/features/student/module_submission.dart';
 import 'package:zentra_mobile/features/student/student_portal_pages.dart';
 import 'package:zentra_mobile/services/portal_service.dart';
@@ -19,29 +21,17 @@ PortalModules fixture() => PortalModules.fromJson({
 });
 
 PortalModules admFixture() => PortalModules.fromJson({
-  'counts': {'all': 1, 'pending': 1},
+  'counts': {'all': 1, 'submitted': 0, 'pending': 1, 'overdue': 0},
   'data': [{
     'id': 'module', 'kind': 'adm',
     'moduleName': 'Week 1 · English — Context Clues',
     'moduleUrl': 'https://example.com/module',
     'status': 'pending',
   }],
-  'subjects': [
-    {'id': 'sub-1', 'name': 'English', 'code': 'ENG7', 'teacherName': 'Ms. Cruz'},
-    {'id': 'sub-2', 'name': 'Mathematics', 'code': 'MATH7'},
-  ],
 });
 
 void main() {
-  test('modules payload keeps the term subjects', () {
-    final data = admFixture();
-    expect(data.subjects.length, 2);
-    expect(data.subjects.first.name, 'English');
-    expect(data.subjects.first.teacherName, 'Ms. Cruz');
-    expect(data.subjects.last.teacherName, isNull);
-  });
-
-  testWidgets('ADM modules desk shows subjects before the posted modules', (tester) async {
+  testWidgets('ADM modules desk opens the module record with its actions', (tester) async {
     tester.view.physicalSize = const Size(320, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -58,17 +48,43 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Subjects'), findsOneWidget);
-    expect(find.text('English'), findsOneWidget);
-    expect(find.text('Ms. Cruz'), findsOneWidget);
-    expect(find.text('Posted modules'), findsOneWidget);
-    final subjectsY = tester.getTopLeft(find.text('Subjects')).dy;
-    final modulesY = tester.getTopLeft(find.text('Posted modules')).dy;
-    final moduleCardY = tester
-        .getTopLeft(find.text('Week 1 · English — Context Clues'))
-        .dy;
-    expect(subjectsY, lessThan(modulesY));
-    expect(modulesY, lessThan(moduleCardY));
+    expect(find.text('Subjects'), findsNothing);
+    expect(find.text('Posted modules'), findsNothing);
+    expect(find.textContaining('All', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Submitted', findRichText: true), findsWidgets);
+    expect(find.textContaining('Pending', findRichText: true), findsWidgets);
+    expect(find.textContaining('Overdue', findRichText: true), findsWidgets);
+
+    expect(find.byType(PortalModuleCard), findsOneWidget);
+    expect(find.text('Week 1 · English — Context Clues'), findsOneWidget);
+    expect(find.text('No answer yet'), findsOneWidget);
+    // Actions live in the draggable record, not on the card.
+    expect(find.text('Open module'), findsNothing);
+    expect(find.text('Submit answer'), findsNothing);
+
+    await tester.tap(find.byType(PortalModuleCard));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(StudentModulesPage)),
+    );
+    expect(container.read(portalNavigationHiddenProvider), isTrue);
+    expect(find.text('ABOUT THIS MODULE'), findsOneWidget);
+    expect(find.text('Answer on file'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Open module'),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(ModuleDetails),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(find.text('Open module'), findsOneWidget);
+    expect(find.text('Submit answer'), findsOneWidget);
+    await tester.tap(find.text('Submit answer'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ModuleSubmissionSheet), findsOneWidget);
+    // The record stays underneath the submission sheet, so the bar stays hidden.
+    expect(container.read(portalNavigationHiddenProvider), isTrue);
     expect(tester.takeException(), isNull);
   });
 
@@ -87,6 +103,10 @@ void main() {
   });
 
   testWidgets('student can open submission and must enter a valid answer link', (tester) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(ProviderScope(child: MaterialApp(home: Scaffold(
       body: PortalModulesBody(data: fixture(), canSubmit: true),
     ))));

@@ -239,9 +239,7 @@ List<RouteBase> _portalRoutes() => [
         path: '/student/sessions',
         pageBuilder: (context, state) => NoTransitionPage<void>(
           key: state.pageKey,
-          child: StudentSessionsPage(
-            admOnly: state.uri.queryParameters['track'] == 'adm',
-          ),
+          child: const StudentSessionsPage(),
         ),
       ),
       GoRoute(

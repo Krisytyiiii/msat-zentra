@@ -1,8 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'overview_theme.dart';
+
+/// Hides the learner-portal floating navigation while a draggable record is
+/// open: modal sheets are pushed on the shell-route Navigator, which sits above
+/// the page but below the Scaffold's bottom bar, so the bar would otherwise
+/// stay visible behind the sheet.
+final portalNavigationHiddenProvider = StateProvider<bool>((ref) => false);
 
 const _adviserDestinations = [
   (

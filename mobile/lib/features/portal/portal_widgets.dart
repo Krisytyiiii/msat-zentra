@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../design/adviser_navigation.dart';
 import '../../design/desk_theme.dart';
 import '../../design/status_palette.dart';
 import '../../shared/identity_tile.dart';
@@ -676,91 +678,452 @@ class PortalUpNextClass extends StatelessWidget {
 
 /// Module card shared by the student (with answer submission) and the parent
 /// (read-only) desks. `onSubmit` is only wired for the student workspace.
-class PortalModuleCard extends StatelessWidget {
+/// The card follows the adviser Interventions card: identity tile + title +
+/// status pill, metadata pills, a hairline divider and a dated footer.
+class PortalModuleCard extends ConsumerWidget {
   final PortalModule module;
   final VoidCallback? onSubmit;
   const PortalModuleCard({super.key, required this.module, this.onSubmit});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    return ZCard(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final (statusLabel, statusTone) = switch (module.status) {
+      'submitted' => ('Submitted', StatusTone.green),
+      'overdue' => ('Overdue', StatusTone.red),
+      'pending' => ('Pending', StatusTone.amber),
+      _ => ('Posted', StatusTone.neutral),
+    };
+    final description = module.description?.trim() ?? '';
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: zCard(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: zLine(context)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openDetails(context, ref),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  module.moduleName,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                ),
+              Row(
+                children: [
+                  ZIdentityTile(name: module.moduleName, seed: module.id),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          module.moduleName,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: zInk(context),
+                          ),
+                        ),
+                        if (description.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            description,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: zMutedInk(context),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ZStatusPill(text: statusLabel, tone: statusTone),
+                ],
               ),
-              _status(theme, module.status),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (module.tracked)
+                    const ZStatusPill(
+                      text: 'ADM',
+                      tone: StatusTone.violet,
+                      label: 'Module type',
+                    ),
+                  ZStatusPill(
+                    text: module.submitted ? 'Answer on file' : 'No answer yet',
+                    tone: module.submitted ? StatusTone.green : StatusTone.neutral,
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Divider(height: 1, color: zLine(context)),
+              ),
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        LucideIcons.calendar,
+                        size: 13,
+                        color: zMutedInk(context),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        module.dueDate == null
+                            ? 'No due date'
+                            : 'Due ${formatPortalDate(module.dueDate)}',
+                        style: TextStyle(fontSize: 12, color: zMutedInk(context)),
+                      ),
+                    ],
+                  ),
+                  if (module.submitted && module.submittedAt != null)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          LucideIcons.checkCircle2,
+                          size: 13,
+                          color: zMutedInk(context),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          'Submitted ${formatPortalDate(module.submittedAt)}',
+                          style: TextStyle(fontSize: 12, color: zMutedInk(context)),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
             ],
           ),
-          if (module.description != null) ...[
-            const SizedBox(height: 4),
-            Text(module.description!, style: theme.textTheme.bodySmall),
-          ],
-          const SizedBox(height: 4),
-          Text(
-            module.dueDate == null
-                ? 'No due date'
-                : 'Due ${formatPortalDate(module.dueDate)}',
-            style: theme.textTheme.labelSmall,
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (module.moduleUrl != null)
-                OutlinedButton.icon(
-                  onPressed: () => _open(module.moduleUrl!),
-                  icon: const Icon(Icons.open_in_new, size: 14),
-                  label: const Text('Open module', style: TextStyle(fontSize: 12)),
-                ),
-              if (module.submitted)
-                Text(
-                  'Submitted ${formatPortalDate(module.submittedAt)}',
-                  style: theme.textTheme.labelSmall,
-                )
-              else if (module.tracked)
-                Text('Not yet submitted', style: theme.textTheme.labelSmall),
-            ],
-          ),
-          if (onSubmit != null && module.tracked && module.moduleUrl != null) ...[
-            const SizedBox(height: 8),
-            TextButton.icon(
-              icon: const Icon(Icons.upload_outlined, size: 16),
-              label: Text(module.submitted ? 'Update answer' : 'Submit answer'),
-              onPressed: onSubmit,
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
 
-  Widget _status(ThemeData theme, String status) {
-    final color = switch (status) {
-      'submitted' => Colors.green,
-      'overdue' => theme.colorScheme.error,
-      'pending' => Colors.orange,
-      _ => theme.colorScheme.onSurfaceVariant,
+  /// Same draggable half-height record as InterventionDetails. The portal
+  /// bottom bar is removed while it is open (the shell Navigator sits below
+  /// the Scaffold's bottomNavigationBar).
+  Future<void> _openDetails(BuildContext context, WidgetRef ref) async {
+    final navigation = ref.read(portalNavigationHiddenProvider.notifier);
+    navigation.state = true;
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.5,
+        ),
+        builder: (_) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.5,
+            child: ModuleDetails(module: module, onSubmit: onSubmit),
+          ),
+        ),
+      );
+    } finally {
+      navigation.state = false;
+    }
+  }
+}
+
+/// The module's draggable record: identity header, status/factor pills, a
+/// highlighted summary panel and the module's own facts, followed by the
+/// actions (Open module / Submit answer) that used to sit on the card.
+class ModuleDetails extends StatelessWidget {
+  const ModuleDetails({super.key, required this.module, this.onSubmit});
+
+  final PortalModule module;
+  final VoidCallback? onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    final (statusLabel, statusTone) = switch (module.status) {
+      'submitted' => ('Submitted', StatusTone.green),
+      'overdue' => ('Overdue', StatusTone.red),
+      'pending' => ('Pending', StatusTone.amber),
+      _ => ('Posted', StatusTone.neutral),
     };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    final description = module.description?.trim() ?? '';
+    Widget panel(Widget child, {bool highlighted = false}) => Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
+        color: highlighted
+            ? zWash(context, const Color(0xFFF3F9FF))
+            : zCard(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: highlighted
+              ? zWash(context, const Color(0xFFBFDBFE))
+              : zLine(context),
+        ),
       ),
+      child: child,
+    );
+    Widget fact(String label, Object? value) => Padding(
+      padding: const EdgeInsets.only(top: 6),
       child: Text(
-        status,
-        style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600),
+        '$label\n${value == null || value.toString().isEmpty ? 'Not recorded' : value}',
+        style: TextStyle(fontSize: 12, height: 1.45, color: zMutedInk(context)),
+      ),
+    );
+    final canSubmit =
+        onSubmit != null && module.tracked && module.moduleUrl != null;
+    return ColoredBox(
+      color: zCard(context),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: zLift(context, const Color(0xFF2563EB)),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Text(
+                  zInitials(module.moduleName),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: zCard(context),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      module.moduleName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: zInk(context),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    ZStatusPill(text: statusLabel, tone: statusTone),
+                    const SizedBox(height: 4),
+                    Text(
+                      module.dueDate == null
+                          ? 'No due date'
+                          : 'Due ${formatPortalDate(module.dueDate)}',
+                      style: TextStyle(fontSize: 12, color: zMutedInk(context)),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Close',
+                style: IconButton.styleFrom(
+                  foregroundColor: zMutedInk(context),
+                  side: BorderSide(color: zLine(context)),
+                  minimumSize: const Size(42, 42),
+                  shape: const CircleBorder(),
+                ),
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close, size: 20),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Divider(height: 1, color: zSoft(context)),
+          ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              if (module.tracked)
+                const ZStatusPill(
+                  text: 'ADM',
+                  tone: StatusTone.violet,
+                  label: 'Module type',
+                ),
+              ZStatusPill(
+                text: module.submitted ? 'Answer on file' : 'No answer yet',
+                tone: module.submitted ? StatusTone.green : StatusTone.neutral,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          panel(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: zLift(context, const Color(0xFF2563EB)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    LucideIcons.info,
+                    color: zCard(context),
+                    size: 16,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ABOUT THIS MODULE',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: zLift(context, const Color(0xFF1E3A8A)),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        description.isEmpty
+                            ? 'No description provided.'
+                            : description,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.45,
+                          color: zInk(context),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        module.dueDate == null
+                            ? 'No due date'
+                            : 'Due ${formatPortalDate(module.dueDate)}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: zLift(context, const Color(0xFF2563EB)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            highlighted: true,
+          ),
+          const SizedBox(height: 12),
+          panel(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                fact(
+                  'Released',
+                  module.releaseDate == null
+                      ? null
+                      : formatPortalDate(module.releaseDate),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Divider(height: 1, color: zSoft(context)),
+                ),
+                Wrap(
+                  spacing: 20,
+                  runSpacing: 8,
+                  children: [
+                    fact(
+                      'Due',
+                      module.dueDate == null
+                          ? null
+                          : formatPortalDate(module.dueDate),
+                    ),
+                    fact(
+                      'Status',
+                      module.status.isEmpty
+                          ? 'Posted'
+                          : module.status[0].toUpperCase() +
+                                module.status.substring(1),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          panel(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                fact(
+                  'Submission',
+                  module.submitted ? 'Answer on file' : 'Not yet submitted',
+                ),
+                if (module.submitted)
+                  fact(
+                    'Submitted',
+                    module.submittedAt == null
+                        ? null
+                        : formatPortalDate(module.submittedAt),
+                  ),
+                if (module.remarks != null &&
+                    module.remarks!.trim().isNotEmpty)
+                  fact('Remarks', module.remarks),
+              ],
+            ),
+          ),
+          if (module.moduleUrl != null || canSubmit) ...[
+            const SizedBox(height: 16),
+            if (module.moduleUrl != null)
+              OutlinedButton.icon(
+                onPressed: () => _open(module.moduleUrl!),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF2563EB),
+                  side: const BorderSide(color: Color(0xFF2563EB)),
+                  minimumSize: const Size.fromHeight(46),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.open_in_new, size: 18),
+                label: const Text('Open module'),
+              ),
+            if (canSubmit) ...[
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                // Keep the record open underneath the submission sheet, so the
+                // portal navigation stays hidden for both modal screens.
+                onPressed: onSubmit,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF2563EB),
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(46),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.upload_outlined, size: 18),
+                label: Text(
+                  module.submitted ? 'Update answer' : 'Submit answer',
+                ),
+              ),
+            ],
+          ],
+        ],
       ),
     );
   }
