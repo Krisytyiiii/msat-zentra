@@ -1,229 +1,103 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
 import {
-  ArrowUpRight,
+  Activity,
   Calendar,
-  Check,
+  CheckCircle2,
+  ClipboardList,
   Clock,
   FileText,
+  Flag,
+  Info,
+  Lightbulb,
+  Lock,
   MapPin,
+  MessagesSquare,
   User,
+  Users,
 } from "lucide-react";
 import { KanbanOverlay } from "@/components/ui/kanban-overlay";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { StudentMascot } from "@/components/student-mascot/StudentMascot";
-import { formatDate, formatTime } from "@/lib/labels/datetime";
-import { sessionTypeLabel } from "@/lib/labels/sessions";
+import { fetchOcForm01Detail } from "@/components/ocform01/ocform01";
+import {
+  CaseDetailDrawer,
+  CaseDetailFooter,
+  DetailField,
+  LabeledPill,
+  PILL,
+  riskTone,
+  SectionHeading,
+  SessionList,
+  statusTextTone,
+  statusToTone,
+  statusTone,
+} from "@/components/desk-alerts/case-detail-drawer";
+import { formatDate, formatTime, toDateInputValue } from "@/lib/labels/datetime";
 import { cn } from "@/lib/utils";
 import type { GuidanceReferralItem, GuidanceRiskLevel } from "@/services/guidance/guidance.types";
 import type { AtRiskStudentItem } from "@/services/guidance/interventions.types";
-import { formatActionTime, rowStatusLabel } from "../referrals/components/guidance-referrals-format";
+import {
+  buildGcForm03Data,
+  consultRecommendation,
+} from "@/services/guidance/gcform03.service";
+import type { GcForm03Data } from "@/services/guidance/gcform03.types";
+import { GcFormBanner as SharedGcFormBanner } from "@/components/desk-alerts/gcform-banner";
+import {
+  formatActionTime,
+  rowStatusLabel,
+  statusVariant as referralStatusVariant,
+} from "../referrals/components/guidance-referrals-format";
 import { EngineBreakdown } from "../interventions/components/intervention-engine-breakdown";
-import { approvalLabel, outcomeLabel, pipelineStatus } from "../interventions/components/intervention-row-helpers";
+import { outcomeLabel, pipelineStatus } from "../interventions/components/intervention-row-helpers";
 
 /** One case shown in the shared guidance detail overlay. */
 export type CaseDetailRow =
   | { kind: "referral"; referral: GuidanceReferralItem }
   | { kind: "intervention"; item: AtRiskStudentItem };
 
-/** A counseling session as rendered by the detail overlay. */
-export interface CaseDetailSession {
-  id: string;
-  sessionType: string;
-  scheduledAt: string;
-  date: string;
-  venue: string;
-  status: string;
-  sessionNotes: string;
-  outcome: string;
-  cancelReason: string;
-}
-
-const PILL =
-  "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap";
-
+import type { CaseDetailSession } from "@/components/desk-alerts/case-detail-drawer";
+export type { CaseDetailSession };
 /**
- * Pill whose tooltip names the field only (e.g. "Status") — the value is
- * already on the pill itself, so the tooltip stays label-only.
+ * Endorsed ADM referrals carry a GCForm-03. The drawer shows it as a full-width
+ * banner; clicking builds the form (queue row first, then refined with the
+ * filed OCForm-01 report) and opens the same preview overlay the referral desk
+ * uses.
  */
-function LabeledPill({
-  label,
-  className,
-  tooltip,
-  children,
-}: {
-  label: string;
-  className?: string;
-  /** Overrides the tooltip body (defaults to the label only). */
-  tooltip?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <TooltipProvider delayDuration={100}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span className={className} tabIndex={0} aria-label={label}>
-            {children}
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="top" sideOffset={6}>
-          <span className="font-medium">{tooltip ?? label}</span>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  );
-}
-
-function riskTone(level: GuidanceRiskLevel | undefined): string {
-  if (level === "High") return "bg-red-500/15 text-red-700 dark:text-red-400";
-  if (level === "Moderate") return "bg-amber-500/15 text-amber-700 dark:text-amber-400";
-  return "bg-muted text-muted-foreground";
-}
-
-function statusTone(variant: string): string {
-  switch (variant) {
-    case "amber":
-      return "bg-amber-500/15 text-amber-700 dark:text-amber-400";
-    case "success":
-      return "bg-green-500/15 text-green-700 dark:text-green-400";
-    case "destructive":
-      return "bg-red-500/15 text-red-700 dark:text-red-400";
-    case "secondary":
-      return "bg-secondary text-secondary-foreground";
-    default:
-      return "bg-primary/10 text-primary";
-  }
-}
-
-function statusToTone(variant: string): string {
-  return variant === "green" ? "success" : variant === "warning" ? "amber" : variant;
-}
-
-function sessionBadge(status: string) {
-  if (status === "completed")
-    return (
-      <LabeledPill label="Session status" className={cn(PILL, "bg-green-500/15 text-green-700 dark:text-green-400")}>
-        Done
-      </LabeledPill>
+function GcFormBanner({ referral }: { referral: GuidanceReferralItem }) {
+  const stamp = (form: GcForm03Data): GcForm03Data => {
+    const day = toDateInputValue(
+      referral.lastActionAt || referral.referredAt || referral.date || "",
     );
-  if (status === "cancelled")
-    return (
-      <LabeledPill label="Session status" className={cn(PILL, "bg-muted text-muted-foreground")}>
-        Cancelled
-      </LabeledPill>
-    );
-  return (
-    <LabeledPill label="Session status" className={cn(PILL, "bg-blue-500/15 text-blue-700 dark:text-blue-400")}>
-      Scheduled
-    </LabeledPill>
-  );
-}
+    if (day) {
+      form.receivedDate = day;
+      form.counselorDate = day;
+    }
+    return form;
+  };
 
-function SessionList({
-  sessions,
-  renderActions,
-}: {
-  sessions: CaseDetailSession[];
-  /** Optional per-session action strip (e.g. mark done / reschedule). */
-  renderActions?: (session: CaseDetailSession) => React.ReactNode;
-}) {
-  if (sessions.length === 0) {
-    return (
-      <p className="rounded-xl bg-muted/60 px-4 py-3 text-[13px] text-muted-foreground">
-        No sessions booked yet.
-      </p>
-    );
-  }
-  const sorted = [...sessions].sort(
-    (a, b) => new Date(b.scheduledAt).getTime() - new Date(a.scheduledAt).getTime()
-  );
-  const amberPill = cn(PILL, "bg-amber-500/15 text-amber-700 dark:text-amber-400");
   return (
-    <ul className="overflow-hidden rounded-xl border border-border bg-card p-1">
-      {sorted.map((s) => (
-        <li
-          key={s.id}
-          className="border-b border-border/60 last:border-b-0 transition-colors hover:bg-muted/40"
-        >
-          <div className="flex items-center gap-3 px-2.5 py-2.5">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-              <User className="size-4" aria-hidden />
-            </div>
-            <div className="min-w-0 flex-1">
-              <LabeledPill
-                label="Session type"
-                className={cn(PILL, "bg-blue-500/15 text-blue-700 dark:text-blue-400")}
-              >
-                {sessionTypeLabel(s.sessionType)}
-              </LabeledPill>
-              <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <LabeledPill label="Date" className={cn(amberPill, "tabular-nums")}>
-                  <Calendar className="size-3" aria-hidden />
-                  <time dateTime={s.scheduledAt}>{formatDate(s.date)}</time>
-                </LabeledPill>
-                <LabeledPill label="Time" className={cn(amberPill, "tabular-nums")}>
-                  <Clock className="size-3" aria-hidden />
-                  {formatTime(s.scheduledAt)}
-                </LabeledPill>
-                {s.venue ? (
-                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <MapPin className="size-3.5" aria-hidden />
-                    {s.venue}
-                  </span>
-                ) : null}
-              </p>
-            </div>
-            {sessionBadge(s.status)}
-          </div>
-          {(s.status === "completed" && (s.sessionNotes || s.outcome)) ||
-          (s.status === "cancelled" && s.cancelReason) ? (
-            <dl className="grid grid-cols-[76px_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-t border-border/60 bg-muted/40 px-2.5 py-3 text-[13px]">
-              {s.status === "completed" && s.sessionNotes ? (
-                <>
-                  <dt className="text-muted-foreground">Notes</dt>
-                  <dd className="text-foreground">{s.sessionNotes}</dd>
-                </>
-              ) : null}
-              {s.status === "completed" && s.outcome ? (
-                <>
-                  <dt className="text-muted-foreground">Outcome</dt>
-                  <dd className="text-foreground">{s.outcome}</dd>
-                </>
-              ) : null}
-              {s.status === "cancelled" && s.cancelReason ? (
-                <>
-                  <dt className="text-muted-foreground">Reason</dt>
-                  <dd className="text-foreground">{s.cancelReason}</dd>
-                </>
-              ) : null}
-            </dl>
-          ) : null}
-          {renderActions ? (
-            <div className="flex flex-wrap items-center gap-2 border-t border-border/60 bg-muted/20 px-2.5 py-2">
-              {renderActions(s)}
-            </div>
-          ) : null}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function DetailField({ label, value }: { label: string; value: string | null | undefined }) {
-  if (!value) return null;
-  return (
-    <div className="space-y-0.5">
-      <dt className="text-[12px] font-medium uppercase tracking-[0.05em] text-muted-foreground">
-        {label}
-      </dt>
-      <dd className="text-[13px] leading-5 text-foreground">{value}</dd>
-    </div>
+    <SharedGcFormBanner
+      student={referral.student}
+      raised
+      initial={stamp(
+        buildGcForm03Data(referral, null, consultRecommendation(referral.notes)),
+      )}
+      load={async () => {
+        if (!referral.anecdotalId) return null;
+        const report = await fetchOcForm01Detail(referral.anecdotalId).catch(
+          () => null,
+        );
+        return report
+          ? stamp(
+              buildGcForm03Data(
+                referral,
+                report,
+                consultRecommendation(referral.notes),
+              ),
+            )
+          : null;
+      }}
+    />
   );
 }
 
@@ -237,17 +111,36 @@ export function GuidanceCaseDetailDialog({
   onClose,
   actions,
   sessionActions,
+  emptyFollowUpAction,
+  emptySessionAction,
+  recordsBanner,
+  sessionNotice,
   showOpenFullCase = true,
+  showGcFormBanner = true,
+  presentation = "overlay",
 }: {
   row: CaseDetailRow | null;
   riskLevel: GuidanceRiskLevel | undefined;
   onClose: () => void;
+  /** Optional record banners (e.g. the OCForm-01 report) above the details. */
+  recordsBanner?: React.ReactNode;
+  /** Optional note shown above the session list (e.g. mark-done behaviour). */
+  sessionNotice?: React.ReactNode;
   /** Optional footer actions (start/book, approve, record outcome, …). */
   actions?: React.ReactNode;
   /** Optional per-session action buttons (mark done, reschedule, docs). */
   sessionActions?: (session: CaseDetailSession) => React.ReactNode;
+  /** Optional control shown inside the "No follow-up yet" empty state. */
+  emptyFollowUpAction?: React.ReactNode;
+  /** Optional booking control shown inside the "No sessions booked yet" state. */
+  emptySessionAction?: React.ReactNode;
   /** Hide the "Open full case" link when the overlay is already on that page. */
   showOpenFullCase?: boolean;
+  /** Hide the built-in GCForm-03 banner (e.g. on the alerts board). */
+  showGcFormBanner?: boolean;
+  /** `drawer` slides the same detail in from the right (teacher advisory
+      pattern) instead of a centered modal. */
+  presentation?: "overlay" | "drawer";
 }) {
   if (!row) return null;
 
@@ -262,14 +155,20 @@ export function GuidanceCaseDetailDialog({
     type === "Intervention"
       ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
       : "bg-blue-500/15 text-blue-700 dark:text-blue-400";
+  const TypeIcon =
+    type === "Intervention"
+      ? Activity
+      : type === "ADM"
+        ? ClipboardList
+        : MessagesSquare;
 
   let statusText: string;
   let statusVariant: string;
   let detectedText: string;
   let fullCaseHref: string;
   let sessions: CaseDetailSession[] = [];
+  let meetings: GuidanceReferralItem["meetings"] = [];
   let note: string | null = null;
-  let approval: string | null = null;
   let outcome: string | null = null;
 
   if (isIntervention) {
@@ -284,7 +183,6 @@ export function GuidanceCaseDetailDialog({
     statusVariant = statusToTone(pipeline.variant);
     sessions = iv?.sessions ?? [];
     note = [iv?.recommendedAction, iv?.intakeNotes].filter((t) => t && t.trim() !== "").join(" — ") || null;
-    approval = iv ? approvalLabel(iv.approvalStatus) : null;
     outcome = iv && iv.outcomeNotes ? iv.outcomeNotes : null;
     fullCaseHref = `/guidance/interventions?highlight=${encodeURIComponent(item.studentKey)}`;
   } else {
@@ -292,14 +190,282 @@ export function GuidanceCaseDetailDialog({
     const doneCount = r.sessions.filter((s) => s.status === "completed").length;
     const allDone = doneCount > 0 && !r.sessions.some((s) => s.status === "scheduled");
     statusText = allDone ? "Done" : rowStatusLabel(r.type, r.status, r);
-    statusVariant = allDone ? "success" : "default";
+    statusVariant = allDone ? "success" : referralStatusVariant(r.status, r.type, r);
     detectedText = formatActionTime(r.referredAt || r.date);
     sessions = r.sessions;
+    meetings = r.meetings ?? [];
     note = [r.reason, r.recommendations].filter((t) => t && t.trim() !== "").join(" — ") || null;
     fullCaseHref =
       r.type === "ADM"
         ? `/guidance/referrals/adm?highlight=${r.id}`
         : `/guidance/referrals/counseling?highlight=${r.id}`;
+  }
+
+  /* Endorsed ADM cases carry a GCForm-03; it shares a row with the record
+     banner a caller passes in (e.g. the ADM desk's OCForm-01 report). */
+  const gcFormBanner =
+    showGcFormBanner &&
+    !isIntervention &&
+    row.referral.type === "ADM" &&
+    row.referral.status === "in_progress" ? (
+      <GcFormBanner referral={row.referral} />
+    ) : null;
+
+  /* One notice above the session list — the desks explain that "Mark done"
+     closes a booking even when its slot is still in the future. */
+  const sessionNoticeNode = sessionNotice ? (
+    <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] leading-4 text-amber-800 dark:text-amber-200">
+      <Info className="mt-px size-3.5 shrink-0" aria-hidden />
+      <span>{sessionNotice}</span>
+    </div>
+  ) : null;
+
+  const body = (
+    <div className="space-y-5 px-1 py-1">
+      {note ? (
+        <div className="flex items-start gap-3 rounded-xl border border-border/70 bg-card px-4 py-3">
+          <span className="mt-px flex size-8 shrink-0 items-center justify-center rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400">
+            <FileText className="size-[15px]" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] font-medium uppercase tracking-[0.05em] text-muted-foreground">
+              Note
+            </p>
+            <p className="mt-1 text-[13px] leading-5 text-foreground">{note}</p>
+          </div>
+        </div>
+      ) : null}
+
+      {isIntervention ? (
+        <>
+          <section className="space-y-3">
+            <SectionHeading icon={Activity}>Why at risk</SectionHeading>
+            <EngineBreakdown
+              studentKey={row.item.studentKey}
+              factors={row.item.factors}
+              openReferrals={row.item.referralContext.open}
+              closedReferrals={row.item.referralContext.closed}
+              highPriority={row.item.intervention?.priority === "high"}
+            />
+          </section>
+
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <SectionHeading icon={MessagesSquare}>Counseling plan</SectionHeading>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {outcome ? (
+                  <LabeledPill label="Outcome" className={cn(PILL, "bg-muted text-muted-foreground")}>
+                    {outcome}
+                  </LabeledPill>
+                ) : null}
+                {sessions.length > 0 ? (
+                  <LabeledPill
+                    label="Plan status"
+                    className={cn(PILL, "bg-muted text-muted-foreground")}
+                  >
+                    {outcomeLabel(row.item.intervention?.outcomeStatus ?? "ongoing")}
+                  </LabeledPill>
+                ) : (
+                  <LabeledPill
+                    label="Plan status"
+                    className={cn(PILL, "bg-muted text-muted-foreground")}
+                  >
+                    No sessions booked yet
+                  </LabeledPill>
+                )}
+              </div>
+            </div>
+            {row.item.intervention ? (
+              <>
+                {sessionNoticeNode}
+                <SessionList
+                  sessions={sessions}
+                  renderActions={sessionActions}
+                  emptyAction={emptySessionAction}
+                />
+              </>
+            ) : (
+              <div className="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-border bg-muted/20 px-4 py-8 text-center">
+                <span className="flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <Calendar className="size-4" aria-hidden />
+                </span>
+                <p className="text-[13px] font-medium text-foreground">
+                  No follow-up yet
+                </p>
+                <p className="text-[12px] text-muted-foreground">
+                  A counseling session will appear here once it is booked.
+                </p>
+                {emptyFollowUpAction ? (
+                  <div className="mt-1.5">{emptyFollowUpAction}</div>
+                ) : null}
+              </div>
+            )}
+          </section>
+        </>
+      ) : (
+        <>
+          {recordsBanner || gcFormBanner ? (
+            <div
+              className={`grid grid-cols-1 gap-3 ${
+                recordsBanner && gcFormBanner ? "sm:grid-cols-2" : ""
+              }`}
+            >
+              {recordsBanner}
+              {gcFormBanner}
+            </div>
+          ) : null}
+          <section className="space-y-3">
+            <SectionHeading icon={ClipboardList}>
+              Referral details
+            </SectionHeading>
+            <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border/70 bg-border/50 sm:grid-cols-2">
+              <DetailField icon={ClipboardList} label="Category" value={row.referral.category} />
+              <DetailField icon={User} label="Referred by" value={row.referral.referredBy} />
+              <DetailField icon={Calendar} label="Date referred" value={formatActionTime(row.referral.referredAt || row.referral.date)} />
+              <DetailField icon={MapPin} label="Location" value={row.referral.location} />
+              <DetailField icon={Flag} label="Priority" value={row.referral.priority} />
+              <DetailField icon={Lock} label="Confidentiality" value={row.referral.confidentiality} />
+              <DetailField
+                icon={CheckCircle2}
+                label="Status"
+                value={statusText}
+                valueClassName={statusTextTone(statusVariant)}
+              />
+              <DetailField
+                icon={Lightbulb}
+                label="Recommendations"
+                value={row.referral.recommendations}
+                className="sm:col-span-2"
+              />
+              <DetailField
+                icon={CheckCircle2}
+                label="Resolution"
+                value={row.referral.resolutionSummary}
+                className="sm:col-span-2"
+              />
+            </dl>
+          </section>
+
+          <section className="space-y-3">
+            <SectionHeading icon={Calendar}>Sessions</SectionHeading>
+            {sessionNoticeNode}
+            <SessionList
+              sessions={sessions}
+              renderActions={sessionActions}
+              emptyAction={emptySessionAction}
+            />
+          </section>
+
+          {/* Parent meetings are `AdmParentMeeting` rows, not counseling
+              sessions — without this block an ADM case with a booked
+              conference looked like it had no booking at all. */}
+          {meetings && meetings.length > 0 ? (
+            <section className="space-y-3">
+              <SectionHeading icon={Users}>Parent meetings</SectionHeading>
+              <ul className="overflow-hidden rounded-xl border border-border bg-card p-1">
+                {meetings.map((meeting) => (
+                  <li
+                    key={meeting.id}
+                    className="border-b border-border/60 last:border-b-0 transition-colors hover:bg-muted/40"
+                  >
+                    <div className="flex items-center gap-3 px-2.5 py-2.5">
+                      <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                        <Users className="size-4" aria-hidden />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] font-medium text-foreground">
+                          Parent conference
+                        </p>
+                        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <Calendar className="size-3.5" aria-hidden />
+                            <time dateTime={meeting.scheduledAt}>
+                              {formatDate(meeting.date)}
+                            </time>
+                          </span>
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <Clock className="size-3.5" aria-hidden />
+                            {formatTime(meeting.scheduledAt)}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="size-3.5" aria-hidden />
+                            {meeting.venue || "Venue to be confirmed"}
+                          </span>
+                        </p>
+                      </div>
+                      <LabeledPill
+                        label="Meeting status"
+                        className={cn(
+                          PILL,
+                          meeting.attended
+                            ? "bg-green-500/15 text-green-700 dark:text-green-400"
+                            : "bg-blue-500/15 text-blue-700 dark:text-blue-400",
+                        )}
+                      >
+                        {meeting.attended ? "Attended" : "Scheduled"}
+                      </LabeledPill>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+
+  const headerActionsNode = (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <LabeledPill label="Case type" className={cn(PILL, typeTone)}>
+        <TypeIcon className="size-3 shrink-0" aria-hidden />
+        {type}
+      </LabeledPill>
+      {/* Referral status now lives inside the Referral details grid; the
+          intervention pipeline status has no details grid, so it stays here. */}
+      {isIntervention ? (
+        <LabeledPill
+          label="Status"
+          className={cn(
+            PILL,
+            statusText.toLowerCase().includes("booked")
+              ? "bg-blue-500/15 text-blue-700 dark:text-blue-400"
+              : statusTone(statusVariant)
+          )}
+        >
+          {statusText}
+        </LabeledPill>
+      ) : null}
+      <LabeledPill label="Risk level" className={cn(PILL, riskTone(riskLevel))}>
+        {riskLevel ? `${riskLevel} risk` : "No risk"}
+      </LabeledPill>
+    </span>
+  );
+
+  const footerNode = (
+    <CaseDetailFooter
+      actions={actions}
+      fullCaseHref={fullCaseHref}
+      showOpenFullCase={showOpenFullCase}
+    />
+  );
+
+  if (presentation === "drawer") {
+    return (
+      <CaseDetailDrawer
+        student={student}
+        lrn={lrn}
+        mascot={mascot}
+        grade={grade}
+        section={section}
+        detectedLabel="Detected"
+        detectedText={detectedText}
+        headerPills={headerActionsNode}
+        body={body}
+        footer={footerNode}
+        onClose={onClose}
+      />
+    );
   }
 
   return (
@@ -334,140 +500,10 @@ export function GuidanceCaseDetailDialog({
           Detected {detectedText}
         </span>
       }
-      headerActions={
-        <span className="flex items-center gap-1.5">
-          <LabeledPill label="Case type" className={cn(PILL, typeTone)}>
-            {type}
-          </LabeledPill>
-          <LabeledPill
-            label="Status"
-            className={cn(
-              PILL,
-              statusText.toLowerCase().includes("booked")
-                ? "bg-blue-500/15 text-blue-700 dark:text-blue-400"
-                : statusTone(statusVariant)
-            )}
-          >
-            {statusText}
-          </LabeledPill>
-          <LabeledPill label="Risk level" className={cn(PILL, riskTone(riskLevel))}>
-            {riskLevel ? `${riskLevel} risk` : "No risk"}
-          </LabeledPill>
-        </span>
-      }
-      footer={
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1">
-          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Check className="size-3.5" aria-hidden />
-            {sessions.length} session{sessions.length === 1 ? "" : "s"} on record
-          </span>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {actions}
-            {showOpenFullCase ? (
-              <Link
-                href={fullCaseHref}
-                className="inline-flex h-6 items-center gap-1.5 rounded-md bg-primary px-2.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-              >
-                Open full case
-                <ArrowUpRight className="size-3.5" aria-hidden />
-              </Link>
-            ) : null}
-          </div>
-        </div>
-      }
+      headerActions={headerActionsNode}
+      footer={footerNode}
     >
-        <div className="space-y-5 px-1 py-1">
-          {note ? (
-            <div className="flex items-start gap-3 rounded-xl bg-muted/60 px-4 py-3">
-              <FileText className="mt-px size-[18px] shrink-0 text-muted-foreground" aria-hidden />
-              <div className="min-w-0 flex-1">
-                <p className="text-[12px] font-medium uppercase tracking-[0.05em] text-muted-foreground">
-                  Note
-                </p>
-                <p className="mt-0.5 text-[13px] leading-5 text-foreground">{note}</p>
-              </div>
-            </div>
-          ) : null}
-
-          {isIntervention ? (
-            <>
-              <section className="space-y-3">
-                <h3 className="text-sm font-semibold text-foreground">Why at risk</h3>
-                <EngineBreakdown
-                  studentKey={row.item.studentKey}
-                  factors={row.item.factors}
-                  openReferrals={row.item.referralContext.open}
-                  closedReferrals={row.item.referralContext.closed}
-                  highPriority={row.item.intervention?.priority === "high"}
-                />
-              </section>
-
-              <section className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-foreground">Counseling plan</h3>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {approval ? (
-                      <LabeledPill
-                        label="Approval"
-                        className={cn(PILL, "bg-amber-500/15 text-amber-700 dark:text-amber-400")}
-                      >
-                        {approval}
-                      </LabeledPill>
-                    ) : null}
-                    {outcome ? (
-                      <LabeledPill label="Outcome" className={cn(PILL, "bg-muted text-muted-foreground")}>
-                        {outcome}
-                      </LabeledPill>
-                    ) : null}
-                    {sessions.length > 0 ? (
-                      <LabeledPill
-                        label="Plan status"
-                        className={cn(PILL, "bg-muted text-muted-foreground")}
-                      >
-                        {outcomeLabel(row.item.intervention?.outcomeStatus ?? "ongoing")}
-                      </LabeledPill>
-                    ) : (
-                      <LabeledPill
-                        label="Plan status"
-                        className={cn(PILL, "bg-muted text-muted-foreground")}
-                      >
-                        No sessions booked yet
-                      </LabeledPill>
-                    )}
-                  </div>
-                </div>
-                {row.item.intervention ? (
-                  <SessionList sessions={sessions} renderActions={sessionActions} />
-                ) : (
-                  <p className="rounded-xl bg-muted/60 px-4 py-3 text-[13px] text-muted-foreground">
-                    No follow-up yet.
-                  </p>
-                )}
-              </section>
-            </>
-          ) : (
-            <>
-              <section className="space-y-3">
-                <h3 className="text-sm font-semibold text-foreground">Referral details</h3>
-                <dl className="grid grid-cols-1 gap-3 rounded-xl border border-border/70 bg-card p-4 sm:grid-cols-2">
-                  <DetailField label="Category" value={row.referral.category} />
-                  <DetailField label="Referred by" value={row.referral.referredBy} />
-                  <DetailField label="Date referred" value={formatActionTime(row.referral.referredAt || row.referral.date)} />
-                  <DetailField label="Location" value={row.referral.location} />
-                  <DetailField label="Priority" value={row.referral.priority} />
-                  <DetailField label="Confidentiality" value={row.referral.confidentiality} />
-                  <DetailField label="Recommendations" value={row.referral.recommendations} />
-                  <DetailField label="Resolution" value={row.referral.resolutionSummary} />
-                </dl>
-              </section>
-
-              <section className="space-y-3">
-                <h3 className="text-sm font-semibold text-foreground">Sessions</h3>
-                <SessionList sessions={sessions} renderActions={sessionActions} />
-              </section>
-            </>
-          )}
-        </div>
+      {body}
     </KanbanOverlay>
   );
 }

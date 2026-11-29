@@ -26,6 +26,12 @@ const SIDE_WIDTH_CLASSES = {
     "2xl": "data-[side=right]:sm:max-w-2xl",
     "3xl": "data-[side=right]:sm:max-w-3xl",
     "4xl": "data-[side=right]:sm:max-w-4xl",
+    // Half the viewport — for report/detail drawers that need a real canvas
+    // but should never take the whole screen away from the board underneath.
+    // The width is pinned as well as capped: the base sheet ships a
+    // `w-[calc(100vw-2rem)]`, and relying on max-width alone lost to the
+    // later-compiled max-width utility in some builds.
+    half: "data-[side=right]:sm:w-[50vw] data-[side=right]:sm:max-w-[50vw]",
   },
   left: {
     sm: "data-[side=left]:sm:max-w-sm",
@@ -35,6 +41,7 @@ const SIDE_WIDTH_CLASSES = {
     "2xl": "data-[side=left]:sm:max-w-2xl",
     "3xl": "data-[side=left]:sm:max-w-3xl",
     "4xl": "data-[side=left]:sm:max-w-4xl",
+    half: "data-[side=left]:sm:w-[50vw] data-[side=left]:sm:max-w-[50vw]",
   },
 } as const
 
@@ -78,21 +85,42 @@ export function SidePanel({
       <SheetContent
         side={side}
         showCloseButton={showCloseButton}
-        // A nested message overlay portals to <body>, so Radix sees its clicks
-        // as "outside" the sheet and would close the drawer before the overlay's
-        // own buttons receive the click. Keep the sheet open while it is up —
-        // the overlay is the active layer.
+        // A nested overlay (message dialog, book-session board, task dock, …)
+        // portals to <body>, so Radix sees its clicks — including the
+        // portal-rendered date and clock popovers — as "outside" the sheet and
+        // would close the drawer first (which unmounts any dialog it hosts).
+        // Keep the sheet open when the click lands inside a marked nested
+        // layer, its portalled popover, or the task dock; a click on the page
+        // beside the drawer still dismisses it as usual.
         onPointerDownOutside={(event) => {
-          const target = event.target;
+          const target = event.detail.originalEvent.target as Element | null;
           if (
-            target instanceof Element &&
-            target.closest("[data-message-overlay]")
+            target?.closest?.(
+              "[data-message-overlay], [data-nested-overlay], [data-keep-sheet-open], [data-radix-popper-content-wrapper]",
+            )
+          ) {
+            event.preventDefault();
+          }
+        }}
+        // Radix also dismisses on focus moving outside the sheet. A nested
+        // overlay that portals to <body> is outside the sheet in the DOM, so
+        // clicking its controls (e.g. a file picker button) focused it and
+        // closed the drawer — keep the sheet open for the same nested layers.
+        onFocusOutside={(event) => {
+          const target = event.target as Element | null;
+          if (
+            target?.closest?.(
+              "[data-message-overlay], [data-nested-overlay], [data-keep-sheet-open]",
+            )
           ) {
             event.preventDefault();
           }
         }}
         onEscapeKeyDown={(event) => {
-          if (typeof document !== "undefined" && document.querySelector("[data-message-overlay]")) {
+          if (
+            typeof document !== "undefined" &&
+            document.querySelector("[data-message-overlay], [data-nested-overlay]")
+          ) {
             event.preventDefault();
           }
         }}

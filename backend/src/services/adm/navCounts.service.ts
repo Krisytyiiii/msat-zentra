@@ -33,6 +33,7 @@ export interface CoordinatorNavQueues {
 
 export interface CoordinatorNavContext {
   userId: string;
+  schoolYearId?: string | null;
 }
 
 function mergeEntries(...groups: CoordinatorNavEntry[][]): CoordinatorNavEntry[] {
@@ -69,6 +70,18 @@ export async function getCoordinatorNavQueues(
   ctx: CoordinatorNavContext,
 ): Promise<CoordinatorNavQueues> {
   const archived = await archivedAdvisoryLearnerIds();
+  const yearProfileSql = ctx.schoolYearId
+    ? Prisma.sql`AND a."termId" IN (SELECT id FROM "Term" WHERE "schoolYearId" = ${ctx.schoolYearId})`
+    : Prisma.empty;
+  const yearReferralSql = ctx.schoolYearId
+    ? Prisma.sql`AND r."termId" IN (SELECT id FROM "Term" WHERE "schoolYearId" = ${ctx.schoolYearId})`
+    : Prisma.empty;
+  const yearDeviceSql = ctx.schoolYearId
+    ? Prisma.sql`AND d."admLearnerProfileId" IN (
+        SELECT a.id FROM "AdmLearnerProfile" a
+        WHERE a."termId" IN (SELECT id FROM "Term" WHERE "schoolYearId" = ${ctx.schoolYearId})
+      )`
+    : Prisma.empty;
   const archivedProfileSql =
     archived.studentIds.length > 0
       ? Prisma.sql`AND a."studentId" NOT IN (${Prisma.join(archived.studentIds)})`
@@ -99,6 +112,7 @@ export async function getCoordinatorNavQueues(
           OR r."consultReviewer" = 'guidance_counselor'
         )
           ${archivedProfileSql}
+          ${yearProfileSql}
       ),
       versions AS (
         SELECT v.id,
@@ -133,6 +147,7 @@ export async function getCoordinatorNavQueues(
             SELECT 1 FROM "AdmLearnerProfile" a WHERE a."referralId" = r.id
           )
           ${archivedReferralSql}
+          ${yearReferralSql}
       ),
       notifications AS (
         SELECT id, xmin::text AS v
@@ -142,6 +157,8 @@ export async function getCoordinatorNavQueues(
       devices AS (
         SELECT d.id, d.xmin::text AS v
         FROM "AdmDevice" d
+        WHERE TRUE
+          ${yearDeviceSql}
       )
       SELECT 'overview'::text AS q, id, base AS v FROM versions
       UNION ALL SELECT 'overview', id, v FROM notifications

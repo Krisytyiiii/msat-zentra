@@ -59,7 +59,12 @@ export function AccountApprovals() {
       options={TABS.map((item) => ({
         value: item.value,
         label: item.label,
-        tone: "neutral" as const,
+        tone:
+          item.value === "student"
+            ? ("blue" as const)
+            : item.value === "parent"
+              ? ("green" as const)
+              : ("amber" as const),
         count: counts[item.value],
       }))}
     />

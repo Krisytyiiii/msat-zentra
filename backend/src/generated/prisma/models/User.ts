@@ -341,6 +341,8 @@ export type UserWhereInput = {
   sf10Records?: Prisma.Sf10RecordListRelationFilter
   sf10Validated?: Prisma.Sf10RecordListRelationFilter
   sf10Versions?: Prisma.Sf10RecordVersionListRelationFilter
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionListRelationFilter
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionListRelationFilter
   auditLogs?: Prisma.AuditLogListRelationFilter
   notifications?: Prisma.NotificationListRelationFilter
   deviceTokens?: Prisma.DeviceTokenListRelationFilter
@@ -404,6 +406,8 @@ export type UserOrderByWithRelationInput = {
   sf10Records?: Prisma.Sf10RecordOrderByRelationAggregateInput
   sf10Validated?: Prisma.Sf10RecordOrderByRelationAggregateInput
   sf10Versions?: Prisma.Sf10RecordVersionOrderByRelationAggregateInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionOrderByRelationAggregateInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionOrderByRelationAggregateInput
   auditLogs?: Prisma.AuditLogOrderByRelationAggregateInput
   notifications?: Prisma.NotificationOrderByRelationAggregateInput
   deviceTokens?: Prisma.DeviceTokenOrderByRelationAggregateInput
@@ -470,6 +474,8 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   sf10Records?: Prisma.Sf10RecordListRelationFilter
   sf10Validated?: Prisma.Sf10RecordListRelationFilter
   sf10Versions?: Prisma.Sf10RecordVersionListRelationFilter
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionListRelationFilter
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionListRelationFilter
   auditLogs?: Prisma.AuditLogListRelationFilter
   notifications?: Prisma.NotificationListRelationFilter
   deviceTokens?: Prisma.DeviceTokenListRelationFilter
@@ -581,6 +587,8 @@ export type UserCreateInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -644,6 +652,8 @@ export type UserUncheckedCreateInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -707,6 +717,8 @@ export type UserUpdateInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -770,6 +782,8 @@ export type UserUncheckedUpdateInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -1500,6 +1514,36 @@ export type UserUpdateOneRequiredWithoutSf10VersionsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutSf10VersionsInput, Prisma.UserUpdateWithoutSf10VersionsInput>, Prisma.UserUncheckedUpdateWithoutSf10VersionsInput>
 }
 
+export type UserCreateNestedOneWithoutSf10SubmissionsSentInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutSf10SubmissionsSentInput, Prisma.UserUncheckedCreateWithoutSf10SubmissionsSentInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutSf10SubmissionsSentInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserCreateNestedOneWithoutSf10SubmissionsReviewedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutSf10SubmissionsReviewedInput, Prisma.UserUncheckedCreateWithoutSf10SubmissionsReviewedInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutSf10SubmissionsReviewedInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutSf10SubmissionsSentNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutSf10SubmissionsSentInput, Prisma.UserUncheckedCreateWithoutSf10SubmissionsSentInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutSf10SubmissionsSentInput
+  upsert?: Prisma.UserUpsertWithoutSf10SubmissionsSentInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutSf10SubmissionsSentInput, Prisma.UserUpdateWithoutSf10SubmissionsSentInput>, Prisma.UserUncheckedUpdateWithoutSf10SubmissionsSentInput>
+}
+
+export type UserUpdateOneWithoutSf10SubmissionsReviewedNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutSf10SubmissionsReviewedInput, Prisma.UserUncheckedCreateWithoutSf10SubmissionsReviewedInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutSf10SubmissionsReviewedInput
+  upsert?: Prisma.UserUpsertWithoutSf10SubmissionsReviewedInput
+  disconnect?: Prisma.UserWhereInput | boolean
+  delete?: Prisma.UserWhereInput | boolean
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutSf10SubmissionsReviewedInput, Prisma.UserUpdateWithoutSf10SubmissionsReviewedInput>, Prisma.UserUncheckedUpdateWithoutSf10SubmissionsReviewedInput>
+}
+
 export type UserCreateNestedOneWithoutAuditLogsInput = {
   create?: Prisma.XOR<Prisma.UserCreateWithoutAuditLogsInput, Prisma.UserUncheckedCreateWithoutAuditLogsInput>
   connectOrCreate?: Prisma.UserCreateOrConnectWithoutAuditLogsInput
@@ -1629,6 +1673,8 @@ export type UserCreateWithoutLoginEventsInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -1691,6 +1737,8 @@ export type UserUncheckedCreateWithoutLoginEventsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -1769,6 +1817,8 @@ export type UserUpdateWithoutLoginEventsInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -1831,6 +1881,8 @@ export type UserUncheckedUpdateWithoutLoginEventsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -1892,6 +1944,8 @@ export type UserCreateWithoutStudentProfileInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -1954,6 +2008,8 @@ export type UserUncheckedCreateWithoutStudentProfileInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -2032,6 +2088,8 @@ export type UserUpdateWithoutStudentProfileInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -2094,6 +2152,8 @@ export type UserUncheckedUpdateWithoutStudentProfileInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -2156,6 +2216,8 @@ export type UserCreateWithoutParentProfileInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -2218,6 +2280,8 @@ export type UserUncheckedCreateWithoutParentProfileInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -2296,6 +2360,8 @@ export type UserUpdateWithoutParentProfileInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -2358,6 +2424,8 @@ export type UserUncheckedUpdateWithoutParentProfileInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -2420,6 +2488,8 @@ export type UserCreateWithoutStaffProfileInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -2482,6 +2552,8 @@ export type UserUncheckedCreateWithoutStaffProfileInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -2560,6 +2632,8 @@ export type UserUpdateWithoutStaffProfileInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -2622,6 +2696,8 @@ export type UserUncheckedUpdateWithoutStaffProfileInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -2685,6 +2761,8 @@ export type UserCreateWithoutSectionsAdvisedInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -2747,6 +2825,8 @@ export type UserUncheckedCreateWithoutSectionsAdvisedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -2825,6 +2905,8 @@ export type UserUpdateWithoutSectionsAdvisedInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -2887,6 +2969,8 @@ export type UserUncheckedUpdateWithoutSectionsAdvisedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -2949,6 +3033,8 @@ export type UserCreateWithoutTermRosterConfirmationsInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -3011,6 +3097,8 @@ export type UserUncheckedCreateWithoutTermRosterConfirmationsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -3089,6 +3177,8 @@ export type UserUpdateWithoutTermRosterConfirmationsInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -3151,6 +3241,8 @@ export type UserUncheckedUpdateWithoutTermRosterConfirmationsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -3213,6 +3305,8 @@ export type UserCreateWithoutTeacherAssignmentsInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -3275,6 +3369,8 @@ export type UserUncheckedCreateWithoutTeacherAssignmentsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -3353,6 +3449,8 @@ export type UserUpdateWithoutTeacherAssignmentsInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -3415,6 +3513,8 @@ export type UserUncheckedUpdateWithoutTeacherAssignmentsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -3477,6 +3577,8 @@ export type UserCreateWithoutSubmittedTimetablesInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -3539,6 +3641,8 @@ export type UserUncheckedCreateWithoutSubmittedTimetablesInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -3606,6 +3710,8 @@ export type UserCreateWithoutReviewedTimetablesInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -3668,6 +3774,8 @@ export type UserUncheckedCreateWithoutReviewedTimetablesInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -3746,6 +3854,8 @@ export type UserUpdateWithoutSubmittedTimetablesInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -3808,6 +3918,8 @@ export type UserUncheckedUpdateWithoutSubmittedTimetablesInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -3881,6 +3993,8 @@ export type UserUpdateWithoutReviewedTimetablesInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -3943,6 +4057,8 @@ export type UserUncheckedUpdateWithoutReviewedTimetablesInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -4005,6 +4121,8 @@ export type UserCreateWithoutTeacherNameInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -4067,6 +4185,8 @@ export type UserUncheckedCreateWithoutTeacherNameInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -4145,6 +4265,8 @@ export type UserUpdateWithoutTeacherNameInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -4207,6 +4329,8 @@ export type UserUncheckedUpdateWithoutTeacherNameInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -4269,6 +4393,8 @@ export type UserCreateWithoutTermGrantsInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -4331,6 +4457,8 @@ export type UserUncheckedCreateWithoutTermGrantsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -4409,6 +4537,8 @@ export type UserUpdateWithoutTermGrantsInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -4471,6 +4601,8 @@ export type UserUncheckedUpdateWithoutTermGrantsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -4533,6 +4665,8 @@ export type UserCreateWithoutArchivedAdviseesInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -4595,6 +4729,8 @@ export type UserUncheckedCreateWithoutArchivedAdviseesInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -4673,6 +4809,8 @@ export type UserUpdateWithoutArchivedAdviseesInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -4735,6 +4873,8 @@ export type UserUncheckedUpdateWithoutArchivedAdviseesInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -4797,6 +4937,8 @@ export type UserCreateWithoutGradeFlagsRaisedInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -4859,6 +5001,8 @@ export type UserUncheckedCreateWithoutGradeFlagsRaisedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -4926,6 +5070,8 @@ export type UserCreateWithoutGradeFlagsOwnedInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -4988,6 +5134,8 @@ export type UserUncheckedCreateWithoutGradeFlagsOwnedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -5055,6 +5203,8 @@ export type UserCreateWithoutGradeFlagsResolvedInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -5117,6 +5267,8 @@ export type UserUncheckedCreateWithoutGradeFlagsResolvedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -5195,6 +5347,8 @@ export type UserUpdateWithoutGradeFlagsRaisedInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -5257,6 +5411,8 @@ export type UserUncheckedUpdateWithoutGradeFlagsRaisedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -5330,6 +5486,8 @@ export type UserUpdateWithoutGradeFlagsOwnedInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -5392,6 +5550,8 @@ export type UserUncheckedUpdateWithoutGradeFlagsOwnedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -5465,6 +5625,8 @@ export type UserUpdateWithoutGradeFlagsResolvedInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -5527,6 +5689,8 @@ export type UserUncheckedUpdateWithoutGradeFlagsResolvedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -5588,6 +5752,8 @@ export type UserCreateWithoutAnecdotalRecordsInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -5650,6 +5816,8 @@ export type UserUncheckedCreateWithoutAnecdotalRecordsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -5728,6 +5896,8 @@ export type UserUpdateWithoutAnecdotalRecordsInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -5790,6 +5960,8 @@ export type UserUncheckedUpdateWithoutAnecdotalRecordsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -5852,6 +6024,8 @@ export type UserCreateWithoutAnecdotalFoldersInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -5914,6 +6088,8 @@ export type UserUncheckedCreateWithoutAnecdotalFoldersInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -5992,6 +6168,8 @@ export type UserUpdateWithoutAnecdotalFoldersInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -6054,6 +6232,8 @@ export type UserUncheckedUpdateWithoutAnecdotalFoldersInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -6116,6 +6296,8 @@ export type UserCreateWithoutAnecdotalFollowupsInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -6178,6 +6360,8 @@ export type UserUncheckedCreateWithoutAnecdotalFollowupsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -6256,6 +6440,8 @@ export type UserUpdateWithoutAnecdotalFollowupsInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -6318,6 +6504,8 @@ export type UserUncheckedUpdateWithoutAnecdotalFollowupsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -6380,6 +6568,8 @@ export type UserCreateWithoutReferralsMadeInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -6442,6 +6632,8 @@ export type UserUncheckedCreateWithoutReferralsMadeInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -6520,6 +6712,8 @@ export type UserUpdateWithoutReferralsMadeInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -6582,6 +6776,8 @@ export type UserUncheckedUpdateWithoutReferralsMadeInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -6644,6 +6840,8 @@ export type UserCreateWithoutSessionsCreatedInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -6706,6 +6904,8 @@ export type UserUncheckedCreateWithoutSessionsCreatedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -6784,6 +6984,8 @@ export type UserUpdateWithoutSessionsCreatedInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -6846,6 +7048,8 @@ export type UserUncheckedUpdateWithoutSessionsCreatedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -6908,6 +7112,8 @@ export type UserCreateWithoutSessionAttachmentsInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -6970,6 +7176,8 @@ export type UserUncheckedCreateWithoutSessionAttachmentsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -7048,6 +7256,8 @@ export type UserUpdateWithoutSessionAttachmentsInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -7110,6 +7320,8 @@ export type UserUncheckedUpdateWithoutSessionAttachmentsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -7172,6 +7384,8 @@ export type UserCreateWithoutAssignedInterventionsInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -7234,6 +7448,8 @@ export type UserUncheckedCreateWithoutAssignedInterventionsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -7312,6 +7528,8 @@ export type UserUpdateWithoutAssignedInterventionsInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -7374,6 +7592,8 @@ export type UserUncheckedUpdateWithoutAssignedInterventionsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -7436,6 +7656,8 @@ export type UserCreateWithoutHealthRecordsInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -7498,6 +7720,8 @@ export type UserUncheckedCreateWithoutHealthRecordsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -7576,6 +7800,8 @@ export type UserUpdateWithoutHealthRecordsInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -7638,6 +7864,8 @@ export type UserUncheckedUpdateWithoutHealthRecordsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -7700,6 +7928,8 @@ export type UserCreateWithoutHomeVisitationsInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -7762,6 +7992,8 @@ export type UserUncheckedCreateWithoutHomeVisitationsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -7840,6 +8072,8 @@ export type UserUpdateWithoutHomeVisitationsInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -7902,6 +8136,8 @@ export type UserUncheckedUpdateWithoutHomeVisitationsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -7964,6 +8200,8 @@ export type UserCreateWithoutAdmProfilesPreparedInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -8026,6 +8264,8 @@ export type UserUncheckedCreateWithoutAdmProfilesPreparedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -8093,6 +8333,8 @@ export type UserCreateWithoutAdmProfilesApprovedInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -8155,6 +8397,8 @@ export type UserUncheckedCreateWithoutAdmProfilesApprovedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -8233,6 +8477,8 @@ export type UserUpdateWithoutAdmProfilesPreparedInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -8295,6 +8541,8 @@ export type UserUncheckedUpdateWithoutAdmProfilesPreparedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -8368,6 +8616,8 @@ export type UserUpdateWithoutAdmProfilesApprovedInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -8430,6 +8680,8 @@ export type UserUncheckedUpdateWithoutAdmProfilesApprovedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -8492,6 +8744,8 @@ export type UserCreateWithoutAdmMeetingsInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -8554,6 +8808,8 @@ export type UserUncheckedCreateWithoutAdmMeetingsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -8632,6 +8888,8 @@ export type UserUpdateWithoutAdmMeetingsInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -8694,6 +8952,8 @@ export type UserUncheckedUpdateWithoutAdmMeetingsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -8756,6 +9016,8 @@ export type UserCreateWithoutAdmMeetingInvitesInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -8818,6 +9080,8 @@ export type UserUncheckedCreateWithoutAdmMeetingInvitesInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -8896,6 +9160,8 @@ export type UserUpdateWithoutAdmMeetingInvitesInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -8958,6 +9224,8 @@ export type UserUncheckedUpdateWithoutAdmMeetingInvitesInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -9020,6 +9288,8 @@ export type UserCreateWithoutAdmMeetingAttachmentsInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -9082,6 +9352,8 @@ export type UserUncheckedCreateWithoutAdmMeetingAttachmentsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -9160,6 +9432,8 @@ export type UserUpdateWithoutAdmMeetingAttachmentsInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -9222,6 +9496,8 @@ export type UserUncheckedUpdateWithoutAdmMeetingAttachmentsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -9284,6 +9560,8 @@ export type UserCreateWithoutAdmModulesInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -9346,6 +9624,8 @@ export type UserUncheckedCreateWithoutAdmModulesInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -9424,6 +9704,8 @@ export type UserUpdateWithoutAdmModulesInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -9486,6 +9768,8 @@ export type UserUncheckedUpdateWithoutAdmModulesInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -9548,6 +9832,8 @@ export type UserCreateWithoutAdmDevicesIssuedInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -9610,6 +9896,8 @@ export type UserUncheckedCreateWithoutAdmDevicesIssuedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -9688,6 +9976,8 @@ export type UserUpdateWithoutAdmDevicesIssuedInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -9750,6 +10040,8 @@ export type UserUncheckedUpdateWithoutAdmDevicesIssuedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -9812,6 +10104,8 @@ export type UserCreateWithoutAdmFormsUploadedInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -9874,6 +10168,8 @@ export type UserUncheckedCreateWithoutAdmFormsUploadedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -9952,6 +10248,8 @@ export type UserUpdateWithoutAdmFormsUploadedInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -10014,6 +10312,8 @@ export type UserUncheckedUpdateWithoutAdmFormsUploadedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -10076,6 +10376,8 @@ export type UserCreateWithoutAdvisoryModulesInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -10138,6 +10440,8 @@ export type UserUncheckedCreateWithoutAdvisoryModulesInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -10216,6 +10520,8 @@ export type UserUpdateWithoutAdvisoryModulesInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -10278,6 +10584,8 @@ export type UserUncheckedUpdateWithoutAdvisoryModulesInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -10340,6 +10648,8 @@ export type UserCreateWithoutAdvisoryModuleSubmissionsInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -10402,6 +10712,8 @@ export type UserUncheckedCreateWithoutAdvisoryModuleSubmissionsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -10480,6 +10792,8 @@ export type UserUpdateWithoutAdvisoryModuleSubmissionsInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -10542,6 +10856,8 @@ export type UserUncheckedUpdateWithoutAdvisoryModuleSubmissionsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -10604,6 +10920,8 @@ export type UserCreateWithoutSf10RecordsInput = {
   advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionCreateNestedManyWithoutRecorderInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -10666,6 +10984,8 @@ export type UserUncheckedCreateWithoutSf10RecordsInput = {
   advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionUncheckedCreateNestedManyWithoutRecorderInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -10733,6 +11053,8 @@ export type UserCreateWithoutSf10ValidatedInput = {
   advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionCreateNestedManyWithoutRecorderInput
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -10795,6 +11117,8 @@ export type UserUncheckedCreateWithoutSf10ValidatedInput = {
   advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionUncheckedCreateNestedManyWithoutRecorderInput
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -10873,6 +11197,8 @@ export type UserUpdateWithoutSf10RecordsInput = {
   advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionUpdateManyWithoutRecorderNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -10935,6 +11261,8 @@ export type UserUncheckedUpdateWithoutSf10RecordsInput = {
   advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionUncheckedUpdateManyWithoutRecorderNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -11008,6 +11336,8 @@ export type UserUpdateWithoutSf10ValidatedInput = {
   advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionUpdateManyWithoutRecorderNestedInput
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -11070,6 +11400,8 @@ export type UserUncheckedUpdateWithoutSf10ValidatedInput = {
   advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionUncheckedUpdateManyWithoutRecorderNestedInput
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -11132,6 +11464,8 @@ export type UserCreateWithoutSf10VersionsInput = {
   advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionCreateNestedManyWithoutRecorderInput
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -11194,6 +11528,8 @@ export type UserUncheckedCreateWithoutSf10VersionsInput = {
   advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionUncheckedCreateNestedManyWithoutRecorderInput
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -11272,6 +11608,8 @@ export type UserUpdateWithoutSf10VersionsInput = {
   advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionUpdateManyWithoutRecorderNestedInput
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -11334,6 +11672,552 @@ export type UserUncheckedUpdateWithoutSf10VersionsInput = {
   advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionUncheckedUpdateManyWithoutRecorderNestedInput
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
+  refreshTokens?: Prisma.RefreshTokenUncheckedUpdateManyWithoutUserNestedInput
+  loginEvents?: Prisma.LoginEventUncheckedUpdateManyWithoutUserNestedInput
+  sectionsAdvised?: Prisma.SectionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10AccessRequests?: Prisma.AdviserSf10AccessRequestUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10AccessDecided?: Prisma.AdviserSf10AccessRequestUncheckedUpdateManyWithoutDecidedByUserNestedInput
+  teacherAssignments?: Prisma.TeacherSubjectAssignmentUncheckedUpdateManyWithoutTeacherNestedInput
+  submittedTimetables?: Prisma.SectionTimetableEntryUncheckedUpdateManyWithoutSubmitterNestedInput
+  reviewedTimetables?: Prisma.SectionTimetableEntryUncheckedUpdateManyWithoutReviewerNestedInput
+  teacherName?: Prisma.TeacherNameUncheckedUpdateOneWithoutUserNestedInput
+  termGrants?: Prisma.TeacherTermGrantUncheckedUpdateManyWithoutUserNestedInput
+  archivedAdvisees?: Prisma.AdviserArchivedStudentUncheckedUpdateManyWithoutTeacherNestedInput
+  termRosterConfirmations?: Prisma.TermRosterConfirmationUncheckedUpdateManyWithoutUserNestedInput
+  gradeFlagsRaised?: Prisma.GradeFlagUncheckedUpdateManyWithoutRaisedByUserNestedInput
+  gradeFlagsOwned?: Prisma.GradeFlagUncheckedUpdateManyWithoutOwnerNestedInput
+  gradeFlagsResolved?: Prisma.GradeFlagUncheckedUpdateManyWithoutResolvedByUserNestedInput
+}
+
+export type UserCreateWithoutSf10SubmissionsSentInput = {
+  id?: string
+  email: string
+  passwordHash: string
+  role: $Enums.Role
+  fullName: string
+  contactNumber?: string | null
+  lrn?: string | null
+  status?: $Enums.UserStatus
+  approvedBy?: string | null
+  approvedAt?: Date | string | null
+  createdAt?: Date | string
+  lastActiveAt?: Date | string | null
+  lastIp?: string | null
+  lastCity?: string | null
+  lastCountry?: string | null
+  lastLat?: number | null
+  lastLng?: number | null
+  studentProfile?: Prisma.StudentProfileCreateNestedOneWithoutUserInput
+  parentProfile?: Prisma.ParentProfileCreateNestedOneWithoutUserInput
+  staffProfile?: Prisma.StaffProfileCreateNestedOneWithoutUserInput
+  anecdotalRecords?: Prisma.AnecdotalRecordCreateNestedManyWithoutObserverInput
+  anecdotalFolders?: Prisma.AnecdotalFolderCreateNestedManyWithoutOwnerInput
+  anecdotalFollowups?: Prisma.AnecdotalRecordFollowupCreateNestedManyWithoutFollowupUserInput
+  referralsMade?: Prisma.ReferralCreateNestedManyWithoutReferredByUserInput
+  sessionsCreated?: Prisma.CounselingSessionCreateNestedManyWithoutCreatorInput
+  sessionAttachments?: Prisma.ClinicSessionAttachmentCreateNestedManyWithoutUploaderInput
+  assignedInterventions?: Prisma.InterventionCreateNestedManyWithoutAssigneeInput
+  healthRecords?: Prisma.HealthRecordCreateNestedManyWithoutRecorderInput
+  homeVisitations?: Prisma.HomeVisitationRecordCreateNestedManyWithoutCertifierInput
+  admProfilesPrepared?: Prisma.AdmLearnerProfileCreateNestedManyWithoutPreparedByUserInput
+  admProfilesApproved?: Prisma.AdmLearnerProfileCreateNestedManyWithoutApprovedByUserInput
+  admMeetings?: Prisma.AdmParentMeetingCreateNestedManyWithoutRecorderInput
+  admMeetingInvites?: Prisma.AdmMeetingInviteeCreateNestedManyWithoutUserInput
+  admMeetingAttachments?: Prisma.AdmMeetingAttachmentCreateNestedManyWithoutUploaderInput
+  admModules?: Prisma.AdmModuleCreateNestedManyWithoutRecorderInput
+  admDevicesIssued?: Prisma.AdmDeviceCreateNestedManyWithoutIssuerInput
+  admFormsUploaded?: Prisma.AdmFormCreateNestedManyWithoutUploaderInput
+  advisoryModules?: Prisma.AdvisoryModuleCreateNestedManyWithoutCreatorInput
+  advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionCreateNestedManyWithoutRecorderInput
+  sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
+  sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
+  sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
+  auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
+  refreshTokens?: Prisma.RefreshTokenCreateNestedManyWithoutUserInput
+  loginEvents?: Prisma.LoginEventCreateNestedManyWithoutUserInput
+  sectionsAdvised?: Prisma.SectionCreateNestedManyWithoutAdviserInput
+  sf10AccessRequests?: Prisma.AdviserSf10AccessRequestCreateNestedManyWithoutAdviserInput
+  sf10AccessDecided?: Prisma.AdviserSf10AccessRequestCreateNestedManyWithoutDecidedByUserInput
+  teacherAssignments?: Prisma.TeacherSubjectAssignmentCreateNestedManyWithoutTeacherInput
+  submittedTimetables?: Prisma.SectionTimetableEntryCreateNestedManyWithoutSubmitterInput
+  reviewedTimetables?: Prisma.SectionTimetableEntryCreateNestedManyWithoutReviewerInput
+  teacherName?: Prisma.TeacherNameCreateNestedOneWithoutUserInput
+  termGrants?: Prisma.TeacherTermGrantCreateNestedManyWithoutUserInput
+  archivedAdvisees?: Prisma.AdviserArchivedStudentCreateNestedManyWithoutTeacherInput
+  termRosterConfirmations?: Prisma.TermRosterConfirmationCreateNestedManyWithoutUserInput
+  gradeFlagsRaised?: Prisma.GradeFlagCreateNestedManyWithoutRaisedByUserInput
+  gradeFlagsOwned?: Prisma.GradeFlagCreateNestedManyWithoutOwnerInput
+  gradeFlagsResolved?: Prisma.GradeFlagCreateNestedManyWithoutResolvedByUserInput
+}
+
+export type UserUncheckedCreateWithoutSf10SubmissionsSentInput = {
+  id?: string
+  email: string
+  passwordHash: string
+  role: $Enums.Role
+  fullName: string
+  contactNumber?: string | null
+  lrn?: string | null
+  status?: $Enums.UserStatus
+  approvedBy?: string | null
+  approvedAt?: Date | string | null
+  createdAt?: Date | string
+  lastActiveAt?: Date | string | null
+  lastIp?: string | null
+  lastCity?: string | null
+  lastCountry?: string | null
+  lastLat?: number | null
+  lastLng?: number | null
+  studentProfile?: Prisma.StudentProfileUncheckedCreateNestedOneWithoutUserInput
+  parentProfile?: Prisma.ParentProfileUncheckedCreateNestedOneWithoutUserInput
+  staffProfile?: Prisma.StaffProfileUncheckedCreateNestedOneWithoutUserInput
+  anecdotalRecords?: Prisma.AnecdotalRecordUncheckedCreateNestedManyWithoutObserverInput
+  anecdotalFolders?: Prisma.AnecdotalFolderUncheckedCreateNestedManyWithoutOwnerInput
+  anecdotalFollowups?: Prisma.AnecdotalRecordFollowupUncheckedCreateNestedManyWithoutFollowupUserInput
+  referralsMade?: Prisma.ReferralUncheckedCreateNestedManyWithoutReferredByUserInput
+  sessionsCreated?: Prisma.CounselingSessionUncheckedCreateNestedManyWithoutCreatorInput
+  sessionAttachments?: Prisma.ClinicSessionAttachmentUncheckedCreateNestedManyWithoutUploaderInput
+  assignedInterventions?: Prisma.InterventionUncheckedCreateNestedManyWithoutAssigneeInput
+  healthRecords?: Prisma.HealthRecordUncheckedCreateNestedManyWithoutRecorderInput
+  homeVisitations?: Prisma.HomeVisitationRecordUncheckedCreateNestedManyWithoutCertifierInput
+  admProfilesPrepared?: Prisma.AdmLearnerProfileUncheckedCreateNestedManyWithoutPreparedByUserInput
+  admProfilesApproved?: Prisma.AdmLearnerProfileUncheckedCreateNestedManyWithoutApprovedByUserInput
+  admMeetings?: Prisma.AdmParentMeetingUncheckedCreateNestedManyWithoutRecorderInput
+  admMeetingInvites?: Prisma.AdmMeetingInviteeUncheckedCreateNestedManyWithoutUserInput
+  admMeetingAttachments?: Prisma.AdmMeetingAttachmentUncheckedCreateNestedManyWithoutUploaderInput
+  admModules?: Prisma.AdmModuleUncheckedCreateNestedManyWithoutRecorderInput
+  admDevicesIssued?: Prisma.AdmDeviceUncheckedCreateNestedManyWithoutIssuerInput
+  admFormsUploaded?: Prisma.AdmFormUncheckedCreateNestedManyWithoutUploaderInput
+  advisoryModules?: Prisma.AdvisoryModuleUncheckedCreateNestedManyWithoutCreatorInput
+  advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionUncheckedCreateNestedManyWithoutRecorderInput
+  sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
+  sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
+  sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
+  refreshTokens?: Prisma.RefreshTokenUncheckedCreateNestedManyWithoutUserInput
+  loginEvents?: Prisma.LoginEventUncheckedCreateNestedManyWithoutUserInput
+  sectionsAdvised?: Prisma.SectionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10AccessRequests?: Prisma.AdviserSf10AccessRequestUncheckedCreateNestedManyWithoutAdviserInput
+  sf10AccessDecided?: Prisma.AdviserSf10AccessRequestUncheckedCreateNestedManyWithoutDecidedByUserInput
+  teacherAssignments?: Prisma.TeacherSubjectAssignmentUncheckedCreateNestedManyWithoutTeacherInput
+  submittedTimetables?: Prisma.SectionTimetableEntryUncheckedCreateNestedManyWithoutSubmitterInput
+  reviewedTimetables?: Prisma.SectionTimetableEntryUncheckedCreateNestedManyWithoutReviewerInput
+  teacherName?: Prisma.TeacherNameUncheckedCreateNestedOneWithoutUserInput
+  termGrants?: Prisma.TeacherTermGrantUncheckedCreateNestedManyWithoutUserInput
+  archivedAdvisees?: Prisma.AdviserArchivedStudentUncheckedCreateNestedManyWithoutTeacherInput
+  termRosterConfirmations?: Prisma.TermRosterConfirmationUncheckedCreateNestedManyWithoutUserInput
+  gradeFlagsRaised?: Prisma.GradeFlagUncheckedCreateNestedManyWithoutRaisedByUserInput
+  gradeFlagsOwned?: Prisma.GradeFlagUncheckedCreateNestedManyWithoutOwnerInput
+  gradeFlagsResolved?: Prisma.GradeFlagUncheckedCreateNestedManyWithoutResolvedByUserInput
+}
+
+export type UserCreateOrConnectWithoutSf10SubmissionsSentInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutSf10SubmissionsSentInput, Prisma.UserUncheckedCreateWithoutSf10SubmissionsSentInput>
+}
+
+export type UserCreateWithoutSf10SubmissionsReviewedInput = {
+  id?: string
+  email: string
+  passwordHash: string
+  role: $Enums.Role
+  fullName: string
+  contactNumber?: string | null
+  lrn?: string | null
+  status?: $Enums.UserStatus
+  approvedBy?: string | null
+  approvedAt?: Date | string | null
+  createdAt?: Date | string
+  lastActiveAt?: Date | string | null
+  lastIp?: string | null
+  lastCity?: string | null
+  lastCountry?: string | null
+  lastLat?: number | null
+  lastLng?: number | null
+  studentProfile?: Prisma.StudentProfileCreateNestedOneWithoutUserInput
+  parentProfile?: Prisma.ParentProfileCreateNestedOneWithoutUserInput
+  staffProfile?: Prisma.StaffProfileCreateNestedOneWithoutUserInput
+  anecdotalRecords?: Prisma.AnecdotalRecordCreateNestedManyWithoutObserverInput
+  anecdotalFolders?: Prisma.AnecdotalFolderCreateNestedManyWithoutOwnerInput
+  anecdotalFollowups?: Prisma.AnecdotalRecordFollowupCreateNestedManyWithoutFollowupUserInput
+  referralsMade?: Prisma.ReferralCreateNestedManyWithoutReferredByUserInput
+  sessionsCreated?: Prisma.CounselingSessionCreateNestedManyWithoutCreatorInput
+  sessionAttachments?: Prisma.ClinicSessionAttachmentCreateNestedManyWithoutUploaderInput
+  assignedInterventions?: Prisma.InterventionCreateNestedManyWithoutAssigneeInput
+  healthRecords?: Prisma.HealthRecordCreateNestedManyWithoutRecorderInput
+  homeVisitations?: Prisma.HomeVisitationRecordCreateNestedManyWithoutCertifierInput
+  admProfilesPrepared?: Prisma.AdmLearnerProfileCreateNestedManyWithoutPreparedByUserInput
+  admProfilesApproved?: Prisma.AdmLearnerProfileCreateNestedManyWithoutApprovedByUserInput
+  admMeetings?: Prisma.AdmParentMeetingCreateNestedManyWithoutRecorderInput
+  admMeetingInvites?: Prisma.AdmMeetingInviteeCreateNestedManyWithoutUserInput
+  admMeetingAttachments?: Prisma.AdmMeetingAttachmentCreateNestedManyWithoutUploaderInput
+  admModules?: Prisma.AdmModuleCreateNestedManyWithoutRecorderInput
+  admDevicesIssued?: Prisma.AdmDeviceCreateNestedManyWithoutIssuerInput
+  admFormsUploaded?: Prisma.AdmFormCreateNestedManyWithoutUploaderInput
+  advisoryModules?: Prisma.AdvisoryModuleCreateNestedManyWithoutCreatorInput
+  advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionCreateNestedManyWithoutRecorderInput
+  sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
+  sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
+  sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
+  refreshTokens?: Prisma.RefreshTokenCreateNestedManyWithoutUserInput
+  loginEvents?: Prisma.LoginEventCreateNestedManyWithoutUserInput
+  sectionsAdvised?: Prisma.SectionCreateNestedManyWithoutAdviserInput
+  sf10AccessRequests?: Prisma.AdviserSf10AccessRequestCreateNestedManyWithoutAdviserInput
+  sf10AccessDecided?: Prisma.AdviserSf10AccessRequestCreateNestedManyWithoutDecidedByUserInput
+  teacherAssignments?: Prisma.TeacherSubjectAssignmentCreateNestedManyWithoutTeacherInput
+  submittedTimetables?: Prisma.SectionTimetableEntryCreateNestedManyWithoutSubmitterInput
+  reviewedTimetables?: Prisma.SectionTimetableEntryCreateNestedManyWithoutReviewerInput
+  teacherName?: Prisma.TeacherNameCreateNestedOneWithoutUserInput
+  termGrants?: Prisma.TeacherTermGrantCreateNestedManyWithoutUserInput
+  archivedAdvisees?: Prisma.AdviserArchivedStudentCreateNestedManyWithoutTeacherInput
+  termRosterConfirmations?: Prisma.TermRosterConfirmationCreateNestedManyWithoutUserInput
+  gradeFlagsRaised?: Prisma.GradeFlagCreateNestedManyWithoutRaisedByUserInput
+  gradeFlagsOwned?: Prisma.GradeFlagCreateNestedManyWithoutOwnerInput
+  gradeFlagsResolved?: Prisma.GradeFlagCreateNestedManyWithoutResolvedByUserInput
+}
+
+export type UserUncheckedCreateWithoutSf10SubmissionsReviewedInput = {
+  id?: string
+  email: string
+  passwordHash: string
+  role: $Enums.Role
+  fullName: string
+  contactNumber?: string | null
+  lrn?: string | null
+  status?: $Enums.UserStatus
+  approvedBy?: string | null
+  approvedAt?: Date | string | null
+  createdAt?: Date | string
+  lastActiveAt?: Date | string | null
+  lastIp?: string | null
+  lastCity?: string | null
+  lastCountry?: string | null
+  lastLat?: number | null
+  lastLng?: number | null
+  studentProfile?: Prisma.StudentProfileUncheckedCreateNestedOneWithoutUserInput
+  parentProfile?: Prisma.ParentProfileUncheckedCreateNestedOneWithoutUserInput
+  staffProfile?: Prisma.StaffProfileUncheckedCreateNestedOneWithoutUserInput
+  anecdotalRecords?: Prisma.AnecdotalRecordUncheckedCreateNestedManyWithoutObserverInput
+  anecdotalFolders?: Prisma.AnecdotalFolderUncheckedCreateNestedManyWithoutOwnerInput
+  anecdotalFollowups?: Prisma.AnecdotalRecordFollowupUncheckedCreateNestedManyWithoutFollowupUserInput
+  referralsMade?: Prisma.ReferralUncheckedCreateNestedManyWithoutReferredByUserInput
+  sessionsCreated?: Prisma.CounselingSessionUncheckedCreateNestedManyWithoutCreatorInput
+  sessionAttachments?: Prisma.ClinicSessionAttachmentUncheckedCreateNestedManyWithoutUploaderInput
+  assignedInterventions?: Prisma.InterventionUncheckedCreateNestedManyWithoutAssigneeInput
+  healthRecords?: Prisma.HealthRecordUncheckedCreateNestedManyWithoutRecorderInput
+  homeVisitations?: Prisma.HomeVisitationRecordUncheckedCreateNestedManyWithoutCertifierInput
+  admProfilesPrepared?: Prisma.AdmLearnerProfileUncheckedCreateNestedManyWithoutPreparedByUserInput
+  admProfilesApproved?: Prisma.AdmLearnerProfileUncheckedCreateNestedManyWithoutApprovedByUserInput
+  admMeetings?: Prisma.AdmParentMeetingUncheckedCreateNestedManyWithoutRecorderInput
+  admMeetingInvites?: Prisma.AdmMeetingInviteeUncheckedCreateNestedManyWithoutUserInput
+  admMeetingAttachments?: Prisma.AdmMeetingAttachmentUncheckedCreateNestedManyWithoutUploaderInput
+  admModules?: Prisma.AdmModuleUncheckedCreateNestedManyWithoutRecorderInput
+  admDevicesIssued?: Prisma.AdmDeviceUncheckedCreateNestedManyWithoutIssuerInput
+  admFormsUploaded?: Prisma.AdmFormUncheckedCreateNestedManyWithoutUploaderInput
+  advisoryModules?: Prisma.AdvisoryModuleUncheckedCreateNestedManyWithoutCreatorInput
+  advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionUncheckedCreateNestedManyWithoutRecorderInput
+  sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
+  sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
+  sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
+  refreshTokens?: Prisma.RefreshTokenUncheckedCreateNestedManyWithoutUserInput
+  loginEvents?: Prisma.LoginEventUncheckedCreateNestedManyWithoutUserInput
+  sectionsAdvised?: Prisma.SectionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10AccessRequests?: Prisma.AdviserSf10AccessRequestUncheckedCreateNestedManyWithoutAdviserInput
+  sf10AccessDecided?: Prisma.AdviserSf10AccessRequestUncheckedCreateNestedManyWithoutDecidedByUserInput
+  teacherAssignments?: Prisma.TeacherSubjectAssignmentUncheckedCreateNestedManyWithoutTeacherInput
+  submittedTimetables?: Prisma.SectionTimetableEntryUncheckedCreateNestedManyWithoutSubmitterInput
+  reviewedTimetables?: Prisma.SectionTimetableEntryUncheckedCreateNestedManyWithoutReviewerInput
+  teacherName?: Prisma.TeacherNameUncheckedCreateNestedOneWithoutUserInput
+  termGrants?: Prisma.TeacherTermGrantUncheckedCreateNestedManyWithoutUserInput
+  archivedAdvisees?: Prisma.AdviserArchivedStudentUncheckedCreateNestedManyWithoutTeacherInput
+  termRosterConfirmations?: Prisma.TermRosterConfirmationUncheckedCreateNestedManyWithoutUserInput
+  gradeFlagsRaised?: Prisma.GradeFlagUncheckedCreateNestedManyWithoutRaisedByUserInput
+  gradeFlagsOwned?: Prisma.GradeFlagUncheckedCreateNestedManyWithoutOwnerInput
+  gradeFlagsResolved?: Prisma.GradeFlagUncheckedCreateNestedManyWithoutResolvedByUserInput
+}
+
+export type UserCreateOrConnectWithoutSf10SubmissionsReviewedInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutSf10SubmissionsReviewedInput, Prisma.UserUncheckedCreateWithoutSf10SubmissionsReviewedInput>
+}
+
+export type UserUpsertWithoutSf10SubmissionsSentInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutSf10SubmissionsSentInput, Prisma.UserUncheckedUpdateWithoutSf10SubmissionsSentInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutSf10SubmissionsSentInput, Prisma.UserUncheckedCreateWithoutSf10SubmissionsSentInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutSf10SubmissionsSentInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutSf10SubmissionsSentInput, Prisma.UserUncheckedUpdateWithoutSf10SubmissionsSentInput>
+}
+
+export type UserUpdateWithoutSf10SubmissionsSentInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  fullName?: Prisma.StringFieldUpdateOperationsInput | string
+  contactNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lrn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+  approvedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  approvedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lastActiveAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastIp?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastLat?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  studentProfile?: Prisma.StudentProfileUpdateOneWithoutUserNestedInput
+  parentProfile?: Prisma.ParentProfileUpdateOneWithoutUserNestedInput
+  staffProfile?: Prisma.StaffProfileUpdateOneWithoutUserNestedInput
+  anecdotalRecords?: Prisma.AnecdotalRecordUpdateManyWithoutObserverNestedInput
+  anecdotalFolders?: Prisma.AnecdotalFolderUpdateManyWithoutOwnerNestedInput
+  anecdotalFollowups?: Prisma.AnecdotalRecordFollowupUpdateManyWithoutFollowupUserNestedInput
+  referralsMade?: Prisma.ReferralUpdateManyWithoutReferredByUserNestedInput
+  sessionsCreated?: Prisma.CounselingSessionUpdateManyWithoutCreatorNestedInput
+  sessionAttachments?: Prisma.ClinicSessionAttachmentUpdateManyWithoutUploaderNestedInput
+  assignedInterventions?: Prisma.InterventionUpdateManyWithoutAssigneeNestedInput
+  healthRecords?: Prisma.HealthRecordUpdateManyWithoutRecorderNestedInput
+  homeVisitations?: Prisma.HomeVisitationRecordUpdateManyWithoutCertifierNestedInput
+  admProfilesPrepared?: Prisma.AdmLearnerProfileUpdateManyWithoutPreparedByUserNestedInput
+  admProfilesApproved?: Prisma.AdmLearnerProfileUpdateManyWithoutApprovedByUserNestedInput
+  admMeetings?: Prisma.AdmParentMeetingUpdateManyWithoutRecorderNestedInput
+  admMeetingInvites?: Prisma.AdmMeetingInviteeUpdateManyWithoutUserNestedInput
+  admMeetingAttachments?: Prisma.AdmMeetingAttachmentUpdateManyWithoutUploaderNestedInput
+  admModules?: Prisma.AdmModuleUpdateManyWithoutRecorderNestedInput
+  admDevicesIssued?: Prisma.AdmDeviceUpdateManyWithoutIssuerNestedInput
+  admFormsUploaded?: Prisma.AdmFormUpdateManyWithoutUploaderNestedInput
+  advisoryModules?: Prisma.AdvisoryModuleUpdateManyWithoutCreatorNestedInput
+  advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionUpdateManyWithoutRecorderNestedInput
+  sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
+  sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
+  sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
+  auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
+  refreshTokens?: Prisma.RefreshTokenUpdateManyWithoutUserNestedInput
+  loginEvents?: Prisma.LoginEventUpdateManyWithoutUserNestedInput
+  sectionsAdvised?: Prisma.SectionUpdateManyWithoutAdviserNestedInput
+  sf10AccessRequests?: Prisma.AdviserSf10AccessRequestUpdateManyWithoutAdviserNestedInput
+  sf10AccessDecided?: Prisma.AdviserSf10AccessRequestUpdateManyWithoutDecidedByUserNestedInput
+  teacherAssignments?: Prisma.TeacherSubjectAssignmentUpdateManyWithoutTeacherNestedInput
+  submittedTimetables?: Prisma.SectionTimetableEntryUpdateManyWithoutSubmitterNestedInput
+  reviewedTimetables?: Prisma.SectionTimetableEntryUpdateManyWithoutReviewerNestedInput
+  teacherName?: Prisma.TeacherNameUpdateOneWithoutUserNestedInput
+  termGrants?: Prisma.TeacherTermGrantUpdateManyWithoutUserNestedInput
+  archivedAdvisees?: Prisma.AdviserArchivedStudentUpdateManyWithoutTeacherNestedInput
+  termRosterConfirmations?: Prisma.TermRosterConfirmationUpdateManyWithoutUserNestedInput
+  gradeFlagsRaised?: Prisma.GradeFlagUpdateManyWithoutRaisedByUserNestedInput
+  gradeFlagsOwned?: Prisma.GradeFlagUpdateManyWithoutOwnerNestedInput
+  gradeFlagsResolved?: Prisma.GradeFlagUpdateManyWithoutResolvedByUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutSf10SubmissionsSentInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  fullName?: Prisma.StringFieldUpdateOperationsInput | string
+  contactNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lrn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+  approvedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  approvedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lastActiveAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastIp?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastLat?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  studentProfile?: Prisma.StudentProfileUncheckedUpdateOneWithoutUserNestedInput
+  parentProfile?: Prisma.ParentProfileUncheckedUpdateOneWithoutUserNestedInput
+  staffProfile?: Prisma.StaffProfileUncheckedUpdateOneWithoutUserNestedInput
+  anecdotalRecords?: Prisma.AnecdotalRecordUncheckedUpdateManyWithoutObserverNestedInput
+  anecdotalFolders?: Prisma.AnecdotalFolderUncheckedUpdateManyWithoutOwnerNestedInput
+  anecdotalFollowups?: Prisma.AnecdotalRecordFollowupUncheckedUpdateManyWithoutFollowupUserNestedInput
+  referralsMade?: Prisma.ReferralUncheckedUpdateManyWithoutReferredByUserNestedInput
+  sessionsCreated?: Prisma.CounselingSessionUncheckedUpdateManyWithoutCreatorNestedInput
+  sessionAttachments?: Prisma.ClinicSessionAttachmentUncheckedUpdateManyWithoutUploaderNestedInput
+  assignedInterventions?: Prisma.InterventionUncheckedUpdateManyWithoutAssigneeNestedInput
+  healthRecords?: Prisma.HealthRecordUncheckedUpdateManyWithoutRecorderNestedInput
+  homeVisitations?: Prisma.HomeVisitationRecordUncheckedUpdateManyWithoutCertifierNestedInput
+  admProfilesPrepared?: Prisma.AdmLearnerProfileUncheckedUpdateManyWithoutPreparedByUserNestedInput
+  admProfilesApproved?: Prisma.AdmLearnerProfileUncheckedUpdateManyWithoutApprovedByUserNestedInput
+  admMeetings?: Prisma.AdmParentMeetingUncheckedUpdateManyWithoutRecorderNestedInput
+  admMeetingInvites?: Prisma.AdmMeetingInviteeUncheckedUpdateManyWithoutUserNestedInput
+  admMeetingAttachments?: Prisma.AdmMeetingAttachmentUncheckedUpdateManyWithoutUploaderNestedInput
+  admModules?: Prisma.AdmModuleUncheckedUpdateManyWithoutRecorderNestedInput
+  admDevicesIssued?: Prisma.AdmDeviceUncheckedUpdateManyWithoutIssuerNestedInput
+  admFormsUploaded?: Prisma.AdmFormUncheckedUpdateManyWithoutUploaderNestedInput
+  advisoryModules?: Prisma.AdvisoryModuleUncheckedUpdateManyWithoutCreatorNestedInput
+  advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionUncheckedUpdateManyWithoutRecorderNestedInput
+  sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
+  sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
+  sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
+  refreshTokens?: Prisma.RefreshTokenUncheckedUpdateManyWithoutUserNestedInput
+  loginEvents?: Prisma.LoginEventUncheckedUpdateManyWithoutUserNestedInput
+  sectionsAdvised?: Prisma.SectionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10AccessRequests?: Prisma.AdviserSf10AccessRequestUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10AccessDecided?: Prisma.AdviserSf10AccessRequestUncheckedUpdateManyWithoutDecidedByUserNestedInput
+  teacherAssignments?: Prisma.TeacherSubjectAssignmentUncheckedUpdateManyWithoutTeacherNestedInput
+  submittedTimetables?: Prisma.SectionTimetableEntryUncheckedUpdateManyWithoutSubmitterNestedInput
+  reviewedTimetables?: Prisma.SectionTimetableEntryUncheckedUpdateManyWithoutReviewerNestedInput
+  teacherName?: Prisma.TeacherNameUncheckedUpdateOneWithoutUserNestedInput
+  termGrants?: Prisma.TeacherTermGrantUncheckedUpdateManyWithoutUserNestedInput
+  archivedAdvisees?: Prisma.AdviserArchivedStudentUncheckedUpdateManyWithoutTeacherNestedInput
+  termRosterConfirmations?: Prisma.TermRosterConfirmationUncheckedUpdateManyWithoutUserNestedInput
+  gradeFlagsRaised?: Prisma.GradeFlagUncheckedUpdateManyWithoutRaisedByUserNestedInput
+  gradeFlagsOwned?: Prisma.GradeFlagUncheckedUpdateManyWithoutOwnerNestedInput
+  gradeFlagsResolved?: Prisma.GradeFlagUncheckedUpdateManyWithoutResolvedByUserNestedInput
+}
+
+export type UserUpsertWithoutSf10SubmissionsReviewedInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutSf10SubmissionsReviewedInput, Prisma.UserUncheckedUpdateWithoutSf10SubmissionsReviewedInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutSf10SubmissionsReviewedInput, Prisma.UserUncheckedCreateWithoutSf10SubmissionsReviewedInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutSf10SubmissionsReviewedInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutSf10SubmissionsReviewedInput, Prisma.UserUncheckedUpdateWithoutSf10SubmissionsReviewedInput>
+}
+
+export type UserUpdateWithoutSf10SubmissionsReviewedInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  fullName?: Prisma.StringFieldUpdateOperationsInput | string
+  contactNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lrn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+  approvedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  approvedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lastActiveAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastIp?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastLat?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  studentProfile?: Prisma.StudentProfileUpdateOneWithoutUserNestedInput
+  parentProfile?: Prisma.ParentProfileUpdateOneWithoutUserNestedInput
+  staffProfile?: Prisma.StaffProfileUpdateOneWithoutUserNestedInput
+  anecdotalRecords?: Prisma.AnecdotalRecordUpdateManyWithoutObserverNestedInput
+  anecdotalFolders?: Prisma.AnecdotalFolderUpdateManyWithoutOwnerNestedInput
+  anecdotalFollowups?: Prisma.AnecdotalRecordFollowupUpdateManyWithoutFollowupUserNestedInput
+  referralsMade?: Prisma.ReferralUpdateManyWithoutReferredByUserNestedInput
+  sessionsCreated?: Prisma.CounselingSessionUpdateManyWithoutCreatorNestedInput
+  sessionAttachments?: Prisma.ClinicSessionAttachmentUpdateManyWithoutUploaderNestedInput
+  assignedInterventions?: Prisma.InterventionUpdateManyWithoutAssigneeNestedInput
+  healthRecords?: Prisma.HealthRecordUpdateManyWithoutRecorderNestedInput
+  homeVisitations?: Prisma.HomeVisitationRecordUpdateManyWithoutCertifierNestedInput
+  admProfilesPrepared?: Prisma.AdmLearnerProfileUpdateManyWithoutPreparedByUserNestedInput
+  admProfilesApproved?: Prisma.AdmLearnerProfileUpdateManyWithoutApprovedByUserNestedInput
+  admMeetings?: Prisma.AdmParentMeetingUpdateManyWithoutRecorderNestedInput
+  admMeetingInvites?: Prisma.AdmMeetingInviteeUpdateManyWithoutUserNestedInput
+  admMeetingAttachments?: Prisma.AdmMeetingAttachmentUpdateManyWithoutUploaderNestedInput
+  admModules?: Prisma.AdmModuleUpdateManyWithoutRecorderNestedInput
+  admDevicesIssued?: Prisma.AdmDeviceUpdateManyWithoutIssuerNestedInput
+  admFormsUploaded?: Prisma.AdmFormUpdateManyWithoutUploaderNestedInput
+  advisoryModules?: Prisma.AdvisoryModuleUpdateManyWithoutCreatorNestedInput
+  advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionUpdateManyWithoutRecorderNestedInput
+  sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
+  sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
+  sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
+  refreshTokens?: Prisma.RefreshTokenUpdateManyWithoutUserNestedInput
+  loginEvents?: Prisma.LoginEventUpdateManyWithoutUserNestedInput
+  sectionsAdvised?: Prisma.SectionUpdateManyWithoutAdviserNestedInput
+  sf10AccessRequests?: Prisma.AdviserSf10AccessRequestUpdateManyWithoutAdviserNestedInput
+  sf10AccessDecided?: Prisma.AdviserSf10AccessRequestUpdateManyWithoutDecidedByUserNestedInput
+  teacherAssignments?: Prisma.TeacherSubjectAssignmentUpdateManyWithoutTeacherNestedInput
+  submittedTimetables?: Prisma.SectionTimetableEntryUpdateManyWithoutSubmitterNestedInput
+  reviewedTimetables?: Prisma.SectionTimetableEntryUpdateManyWithoutReviewerNestedInput
+  teacherName?: Prisma.TeacherNameUpdateOneWithoutUserNestedInput
+  termGrants?: Prisma.TeacherTermGrantUpdateManyWithoutUserNestedInput
+  archivedAdvisees?: Prisma.AdviserArchivedStudentUpdateManyWithoutTeacherNestedInput
+  termRosterConfirmations?: Prisma.TermRosterConfirmationUpdateManyWithoutUserNestedInput
+  gradeFlagsRaised?: Prisma.GradeFlagUpdateManyWithoutRaisedByUserNestedInput
+  gradeFlagsOwned?: Prisma.GradeFlagUpdateManyWithoutOwnerNestedInput
+  gradeFlagsResolved?: Prisma.GradeFlagUpdateManyWithoutResolvedByUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutSf10SubmissionsReviewedInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  fullName?: Prisma.StringFieldUpdateOperationsInput | string
+  contactNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lrn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+  approvedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  approvedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lastActiveAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastIp?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastLat?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lastLng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  studentProfile?: Prisma.StudentProfileUncheckedUpdateOneWithoutUserNestedInput
+  parentProfile?: Prisma.ParentProfileUncheckedUpdateOneWithoutUserNestedInput
+  staffProfile?: Prisma.StaffProfileUncheckedUpdateOneWithoutUserNestedInput
+  anecdotalRecords?: Prisma.AnecdotalRecordUncheckedUpdateManyWithoutObserverNestedInput
+  anecdotalFolders?: Prisma.AnecdotalFolderUncheckedUpdateManyWithoutOwnerNestedInput
+  anecdotalFollowups?: Prisma.AnecdotalRecordFollowupUncheckedUpdateManyWithoutFollowupUserNestedInput
+  referralsMade?: Prisma.ReferralUncheckedUpdateManyWithoutReferredByUserNestedInput
+  sessionsCreated?: Prisma.CounselingSessionUncheckedUpdateManyWithoutCreatorNestedInput
+  sessionAttachments?: Prisma.ClinicSessionAttachmentUncheckedUpdateManyWithoutUploaderNestedInput
+  assignedInterventions?: Prisma.InterventionUncheckedUpdateManyWithoutAssigneeNestedInput
+  healthRecords?: Prisma.HealthRecordUncheckedUpdateManyWithoutRecorderNestedInput
+  homeVisitations?: Prisma.HomeVisitationRecordUncheckedUpdateManyWithoutCertifierNestedInput
+  admProfilesPrepared?: Prisma.AdmLearnerProfileUncheckedUpdateManyWithoutPreparedByUserNestedInput
+  admProfilesApproved?: Prisma.AdmLearnerProfileUncheckedUpdateManyWithoutApprovedByUserNestedInput
+  admMeetings?: Prisma.AdmParentMeetingUncheckedUpdateManyWithoutRecorderNestedInput
+  admMeetingInvites?: Prisma.AdmMeetingInviteeUncheckedUpdateManyWithoutUserNestedInput
+  admMeetingAttachments?: Prisma.AdmMeetingAttachmentUncheckedUpdateManyWithoutUploaderNestedInput
+  admModules?: Prisma.AdmModuleUncheckedUpdateManyWithoutRecorderNestedInput
+  admDevicesIssued?: Prisma.AdmDeviceUncheckedUpdateManyWithoutIssuerNestedInput
+  admFormsUploaded?: Prisma.AdmFormUncheckedUpdateManyWithoutUploaderNestedInput
+  advisoryModules?: Prisma.AdvisoryModuleUncheckedUpdateManyWithoutCreatorNestedInput
+  advisoryModuleSubmissions?: Prisma.AdvisoryModuleSubmissionUncheckedUpdateManyWithoutRecorderNestedInput
+  sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
+  sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
+  sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -11397,6 +12281,8 @@ export type UserCreateWithoutAuditLogsInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
   refreshTokens?: Prisma.RefreshTokenCreateNestedManyWithoutUserInput
@@ -11459,6 +12345,8 @@ export type UserUncheckedCreateWithoutAuditLogsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
   refreshTokens?: Prisma.RefreshTokenUncheckedCreateNestedManyWithoutUserInput
@@ -11537,6 +12425,8 @@ export type UserUpdateWithoutAuditLogsInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
   refreshTokens?: Prisma.RefreshTokenUpdateManyWithoutUserNestedInput
@@ -11599,6 +12489,8 @@ export type UserUncheckedUpdateWithoutAuditLogsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
   refreshTokens?: Prisma.RefreshTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -11661,6 +12553,8 @@ export type UserCreateWithoutSf10AccessRequestsInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -11723,6 +12617,8 @@ export type UserUncheckedCreateWithoutSf10AccessRequestsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -11790,6 +12686,8 @@ export type UserCreateWithoutSf10AccessDecidedInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -11852,6 +12750,8 @@ export type UserUncheckedCreateWithoutSf10AccessDecidedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -11930,6 +12830,8 @@ export type UserUpdateWithoutSf10AccessRequestsInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -11992,6 +12894,8 @@ export type UserUncheckedUpdateWithoutSf10AccessRequestsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -12065,6 +12969,8 @@ export type UserUpdateWithoutSf10AccessDecidedInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -12127,6 +13033,8 @@ export type UserUncheckedUpdateWithoutSf10AccessDecidedInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -12189,6 +13097,8 @@ export type UserCreateWithoutNotificationsInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
   refreshTokens?: Prisma.RefreshTokenCreateNestedManyWithoutUserInput
@@ -12251,6 +13161,8 @@ export type UserUncheckedCreateWithoutNotificationsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
   refreshTokens?: Prisma.RefreshTokenUncheckedCreateNestedManyWithoutUserInput
@@ -12329,6 +13241,8 @@ export type UserUpdateWithoutNotificationsInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
   refreshTokens?: Prisma.RefreshTokenUpdateManyWithoutUserNestedInput
@@ -12391,6 +13305,8 @@ export type UserUncheckedUpdateWithoutNotificationsInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
   refreshTokens?: Prisma.RefreshTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -12453,6 +13369,8 @@ export type UserCreateWithoutDeviceTokensInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   refreshTokens?: Prisma.RefreshTokenCreateNestedManyWithoutUserInput
@@ -12515,6 +13433,8 @@ export type UserUncheckedCreateWithoutDeviceTokensInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   refreshTokens?: Prisma.RefreshTokenUncheckedCreateNestedManyWithoutUserInput
@@ -12593,6 +13513,8 @@ export type UserUpdateWithoutDeviceTokensInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   refreshTokens?: Prisma.RefreshTokenUpdateManyWithoutUserNestedInput
@@ -12655,6 +13577,8 @@ export type UserUncheckedUpdateWithoutDeviceTokensInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   refreshTokens?: Prisma.RefreshTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -12717,6 +13641,8 @@ export type UserCreateWithoutRefreshTokensInput = {
   sf10Records?: Prisma.Sf10RecordCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenCreateNestedManyWithoutUserInput
@@ -12779,6 +13705,8 @@ export type UserUncheckedCreateWithoutRefreshTokensInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutVerifiedByUserInput
   sf10Validated?: Prisma.Sf10RecordUncheckedCreateNestedManyWithoutValidatedByUserInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedCreateNestedManyWithoutChangerInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutAdviserInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedCreateNestedManyWithoutReviewerInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
   deviceTokens?: Prisma.DeviceTokenUncheckedCreateNestedManyWithoutUserInput
@@ -12857,6 +13785,8 @@ export type UserUpdateWithoutRefreshTokensInput = {
   sf10Records?: Prisma.Sf10RecordUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUpdateManyWithoutUserNestedInput
@@ -12919,6 +13849,8 @@ export type UserUncheckedUpdateWithoutRefreshTokensInput = {
   sf10Records?: Prisma.Sf10RecordUncheckedUpdateManyWithoutVerifiedByUserNestedInput
   sf10Validated?: Prisma.Sf10RecordUncheckedUpdateManyWithoutValidatedByUserNestedInput
   sf10Versions?: Prisma.Sf10RecordVersionUncheckedUpdateManyWithoutChangerNestedInput
+  sf10SubmissionsSent?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutAdviserNestedInput
+  sf10SubmissionsReviewed?: Prisma.Sf10SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   deviceTokens?: Prisma.DeviceTokenUncheckedUpdateManyWithoutUserNestedInput
@@ -12966,6 +13898,8 @@ export type UserCountOutputType = {
   sf10Records: number
   sf10Validated: number
   sf10Versions: number
+  sf10SubmissionsSent: number
+  sf10SubmissionsReviewed: number
   auditLogs: number
   notifications: number
   deviceTokens: number
@@ -13008,6 +13942,8 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   sf10Records?: boolean | UserCountOutputTypeCountSf10RecordsArgs
   sf10Validated?: boolean | UserCountOutputTypeCountSf10ValidatedArgs
   sf10Versions?: boolean | UserCountOutputTypeCountSf10VersionsArgs
+  sf10SubmissionsSent?: boolean | UserCountOutputTypeCountSf10SubmissionsSentArgs
+  sf10SubmissionsReviewed?: boolean | UserCountOutputTypeCountSf10SubmissionsReviewedArgs
   auditLogs?: boolean | UserCountOutputTypeCountAuditLogsArgs
   notifications?: boolean | UserCountOutputTypeCountNotificationsArgs
   deviceTokens?: boolean | UserCountOutputTypeCountDeviceTokensArgs
@@ -13194,6 +14130,20 @@ export type UserCountOutputTypeCountSf10VersionsArgs<ExtArgs extends runtime.Typ
 /**
  * UserCountOutputType without action
  */
+export type UserCountOutputTypeCountSf10SubmissionsSentArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.Sf10SubmissionWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountSf10SubmissionsReviewedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.Sf10SubmissionWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
 export type UserCountOutputTypeCountAuditLogsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.AuditLogWhereInput
 }
@@ -13354,6 +14304,8 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   sf10Records?: boolean | Prisma.User$sf10RecordsArgs<ExtArgs>
   sf10Validated?: boolean | Prisma.User$sf10ValidatedArgs<ExtArgs>
   sf10Versions?: boolean | Prisma.User$sf10VersionsArgs<ExtArgs>
+  sf10SubmissionsSent?: boolean | Prisma.User$sf10SubmissionsSentArgs<ExtArgs>
+  sf10SubmissionsReviewed?: boolean | Prisma.User$sf10SubmissionsReviewedArgs<ExtArgs>
   auditLogs?: boolean | Prisma.User$auditLogsArgs<ExtArgs>
   notifications?: boolean | Prisma.User$notificationsArgs<ExtArgs>
   deviceTokens?: boolean | Prisma.User$deviceTokensArgs<ExtArgs>
@@ -13462,6 +14414,8 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   sf10Records?: boolean | Prisma.User$sf10RecordsArgs<ExtArgs>
   sf10Validated?: boolean | Prisma.User$sf10ValidatedArgs<ExtArgs>
   sf10Versions?: boolean | Prisma.User$sf10VersionsArgs<ExtArgs>
+  sf10SubmissionsSent?: boolean | Prisma.User$sf10SubmissionsSentArgs<ExtArgs>
+  sf10SubmissionsReviewed?: boolean | Prisma.User$sf10SubmissionsReviewedArgs<ExtArgs>
   auditLogs?: boolean | Prisma.User$auditLogsArgs<ExtArgs>
   notifications?: boolean | Prisma.User$notificationsArgs<ExtArgs>
   deviceTokens?: boolean | Prisma.User$deviceTokensArgs<ExtArgs>
@@ -13513,6 +14467,8 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     sf10Records: Prisma.$Sf10RecordPayload<ExtArgs>[]
     sf10Validated: Prisma.$Sf10RecordPayload<ExtArgs>[]
     sf10Versions: Prisma.$Sf10RecordVersionPayload<ExtArgs>[]
+    sf10SubmissionsSent: Prisma.$Sf10SubmissionPayload<ExtArgs>[]
+    sf10SubmissionsReviewed: Prisma.$Sf10SubmissionPayload<ExtArgs>[]
     auditLogs: Prisma.$AuditLogPayload<ExtArgs>[]
     notifications: Prisma.$NotificationPayload<ExtArgs>[]
     deviceTokens: Prisma.$DeviceTokenPayload<ExtArgs>[]
@@ -13969,6 +14925,8 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   sf10Records<T extends Prisma.User$sf10RecordsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$sf10RecordsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$Sf10RecordPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   sf10Validated<T extends Prisma.User$sf10ValidatedArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$sf10ValidatedArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$Sf10RecordPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   sf10Versions<T extends Prisma.User$sf10VersionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$sf10VersionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$Sf10RecordVersionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  sf10SubmissionsSent<T extends Prisma.User$sf10SubmissionsSentArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$sf10SubmissionsSentArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$Sf10SubmissionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  sf10SubmissionsReviewed<T extends Prisma.User$sf10SubmissionsReviewedArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$sf10SubmissionsReviewedArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$Sf10SubmissionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   auditLogs<T extends Prisma.User$auditLogsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$auditLogsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AuditLogPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   notifications<T extends Prisma.User$notificationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$notificationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$NotificationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   deviceTokens<T extends Prisma.User$deviceTokensArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$deviceTokensArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DeviceTokenPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -15008,6 +15966,54 @@ export type User$sf10VersionsArgs<ExtArgs extends runtime.Types.Extensions.Inter
   take?: number
   skip?: number
   distinct?: Prisma.Sf10RecordVersionScalarFieldEnum | Prisma.Sf10RecordVersionScalarFieldEnum[]
+}
+
+/**
+ * User.sf10SubmissionsSent
+ */
+export type User$sf10SubmissionsSentArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Sf10Submission
+   */
+  select?: Prisma.Sf10SubmissionSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Sf10Submission
+   */
+  omit?: Prisma.Sf10SubmissionOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.Sf10SubmissionInclude<ExtArgs> | null
+  where?: Prisma.Sf10SubmissionWhereInput
+  orderBy?: Prisma.Sf10SubmissionOrderByWithRelationInput | Prisma.Sf10SubmissionOrderByWithRelationInput[]
+  cursor?: Prisma.Sf10SubmissionWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.Sf10SubmissionScalarFieldEnum | Prisma.Sf10SubmissionScalarFieldEnum[]
+}
+
+/**
+ * User.sf10SubmissionsReviewed
+ */
+export type User$sf10SubmissionsReviewedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Sf10Submission
+   */
+  select?: Prisma.Sf10SubmissionSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Sf10Submission
+   */
+  omit?: Prisma.Sf10SubmissionOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.Sf10SubmissionInclude<ExtArgs> | null
+  where?: Prisma.Sf10SubmissionWhereInput
+  orderBy?: Prisma.Sf10SubmissionOrderByWithRelationInput | Prisma.Sf10SubmissionOrderByWithRelationInput[]
+  cursor?: Prisma.Sf10SubmissionWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.Sf10SubmissionScalarFieldEnum | Prisma.Sf10SubmissionScalarFieldEnum[]
 }
 
 /**

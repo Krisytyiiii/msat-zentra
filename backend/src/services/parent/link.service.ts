@@ -37,6 +37,7 @@ const adminLinkSelect = {
   parentId: true,
   relationship: true,
   createdAt: true,
+  approvedBy: true,
   parent: { select: { user: { select: { fullName: true, email: true } } } },
   student: { select: learnerSelect },
 } as const;
@@ -92,6 +93,7 @@ function adminLinkDto(row: AdminLinkRow) {
     id: row.id,
     relationship: row.relationship,
     requestedAt: row.createdAt.toISOString(),
+    approved: row.approvedBy !== null,
     parent: {
       id: row.parentId,
       name: row.parent.user.fullName,
@@ -217,13 +219,15 @@ export interface AdminLinkQuery {
   page: number;
   pageSize: number;
   q?: string;
+  /** `pending` (default) = awaiting the admin; `linked` = approved links. */
+  status?: "pending" | "linked";
 }
 
-/** Every pending guardian link request, oldest first, for the admin desk. */
+/** Guardian link requests (or approved links), oldest first, for the admin desk. */
 export async function listAdminLinkRequests(query: AdminLinkQuery) {
   const q = query.q?.trim() ?? "";
   const where: Prisma.ParentStudentLinkWhereInput = {
-    approvedBy: null,
+    approvedBy: query.status === "linked" ? { not: null } : null,
     ...(q
       ? {
           OR: [
@@ -338,4 +342,55 @@ export async function rejectLearnerLink(adminId: string, linkId: string, reason?
   });
 
   return { id: linkId, status: "declined" as const };
+}
+
+/**
+ * Administrator unlink of an already-approved guardian ↔ learner link.
+ * The row is removed, so the guardian loses portal access to that learner
+ * immediately and may file a fresh request later.
+ */
+export async function unlinkLearnerLink(adminId: string, linkId: string, reason?: string) {
+  const row = await prisma.$transaction(async (tx) => {
+    const found = await tx.parentStudentLink.findFirst({
+      where: { id: linkId, approvedBy: { not: null } },
+      select: {
+        parentId: true,
+        relationship: true,
+        approvedBy: true,
+        student: { select: learnerSelect },
+      },
+    });
+    if (!found) {
+      throw new AppError(404, "LINK_NOT_FOUND", "That learner is not linked to a guardian");
+    }
+    await tx.parentStudentLink.delete({ where: { id: linkId } });
+    await writeAudit(
+      {
+        userId: adminId,
+        actionType: "delete",
+        sourceTable: LINK_TABLE,
+        sourceId: linkId,
+        reason:
+          reason?.trim() ||
+          `Unlinked guardian from ${found.student.user.fullName} (LRN ${found.student.lrn})`,
+        oldValue: {
+          relationship: found.relationship,
+          studentId: found.student.userId,
+          approvedBy: found.approvedBy,
+        },
+      },
+      tx,
+    );
+    return found;
+  });
+
+  await fanoutNotification({
+    userId: row.parentId,
+    sourceTable: LINK_TABLE,
+    action: "unlink",
+    sourceId: linkId,
+    message: `${row.student.user.fullName} (LRN ${row.student.lrn}) is no longer linked to your account. Ask the school office if this was a mistake.`,
+  });
+
+  return { id: linkId, status: "unlinked" as const };
 }

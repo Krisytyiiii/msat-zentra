@@ -2,11 +2,12 @@
 
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Clock, Loader2, Link2, X } from "lucide-react";
+import { Check, Clock, Loader2, Link2, Unlink, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
 import { Textarea } from "@/components/ui/textarea";
+import { FilterTabs } from "@/components/ui/filter-tabs";
 import { KanbanBoard } from "@/components/ui/kanban-board";
 import { KanbanOverlay } from "@/components/ui/kanban-overlay";
 import { InsightCallout } from "@/components/ui/insight-callout";
@@ -24,50 +25,80 @@ import {
   fetchLinkRequests,
   messageOf,
   rejectLinkRequest,
+  unlinkLinkRequest,
   type AdminLinkRequest,
+  type LinkRequestStatus,
 } from "./api";
 import { formatRelativeTime } from "./types";
 
 const HEAD_CLASS =
   "px-4 py-2.5 text-left text-[12px] font-medium tracking-[0.02em] whitespace-nowrap text-muted-foreground";
 
+const STATUS_OPTIONS: { value: LinkRequestStatus; label: string }[] = [
+  { value: "pending", label: "Pending" },
+  { value: "linked", label: "Linked" },
+];
+
+type DialogMode = "decline" | "unlink";
+
 /**
  * Guardian requests to be linked to a learner by LRN. A parent files one from
  * the parent workspace; approving stamps the link so the portal can read the
  * learner immediately, declining removes it and lets the parent ask again.
+ * The "Linked" lane lists approved links so the administrator can unlink a
+ * child from a guardian account (the guardian loses portal access at once).
  */
 export function LinkRequestsQueue({ filterTabs }: { filterTabs?: React.ReactNode }) {
   const qc = useQueryClient();
+  const [status, setStatus] = React.useState<LinkRequestStatus>("pending");
   const [page, setPage] = React.useState(1);
   const [queryInput, setQueryInput] = React.useState("");
-  const [rejectTarget, setRejectTarget] = React.useState<AdminLinkRequest | null>(null);
-  const [rejectReason, setRejectReason] = React.useState("");
+  const [dialog, setDialog] = React.useState<{
+    mode: DialogMode;
+    row: AdminLinkRequest;
+  } | null>(null);
+  const [reason, setReason] = React.useState("");
 
   const { data, isPending, isError, refetch } = useQuery({
-    queryKey: [...LINK_REQUESTS_KEY, page],
-    queryFn: ({ signal }) => fetchLinkRequests(page, PAGE_SIZE, signal),
+    queryKey: [...LINK_REQUESTS_KEY, status, page],
+    queryFn: ({ signal }) => fetchLinkRequests(page, PAGE_SIZE, status, signal),
     // There is no realtime stream on the admin desk; poll while the tab is open.
     refetchInterval: 20_000,
   });
 
   const act = useMutation({
     mutationFn: ({
+      mode,
       id,
-      approve,
-      reason,
+      reason: why,
     }: {
+      mode: DialogMode | "approve";
       id: string;
-      approve: boolean;
       reason?: string;
       name?: string;
-    }) => (approve ? approveLinkRequest(id) : rejectLinkRequest(id, reason)),
-    onSuccess: (_res, { approve, name }) => {
-      toast.success({
-        title: approve ? "Learner linked" : "Request declined",
-        description: approve
-          ? `${name ?? "The learner"} is now visible in the parent workspace.`
-          : `${name ?? "The learner"} was not linked.`,
-      });
+    }) =>
+      mode === "approve"
+        ? approveLinkRequest(id)
+        : mode === "decline"
+          ? rejectLinkRequest(id, why)
+          : unlinkLinkRequest(id, why),
+    onSuccess: (_res, { mode, name }) => {
+      toast.success(
+        mode === "approve"
+          ? {
+              title: "Learner linked",
+              description: `${name ?? "The learner"} is now visible in the parent workspace.`,
+            }
+          : mode === "decline"
+            ? {
+                title: "Request declined",
+                description: `${name ?? "The learner"} was not linked.`,
+              }
+            : {
+                title: "Learner unlinked",
+                description: `${name ?? "The learner"} is no longer linked to this guardian.`,
+              },
+      );
       void qc.invalidateQueries({ queryKey: LINK_REQUESTS_KEY });
       void qc.invalidateQueries({ queryKey: ACCOUNT_APPROVALS_KEY });
       void qc.invalidateQueries({ queryKey: ["admin-notifications"] });
@@ -85,6 +116,7 @@ export function LinkRequestsQueue({ filterTabs }: { filterTabs?: React.ReactNode
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const actingId = act.isPending ? act.variables?.id : undefined;
+  const linked = status === "linked";
 
   const visibleRows = React.useMemo(() => {
     const q = queryInput.trim().toLowerCase();
@@ -99,20 +131,37 @@ export function LinkRequestsQueue({ filterTabs }: { filterTabs?: React.ReactNode
   return (
     <>
       <KanbanBoard
-        title="Learner link requests"
+        title={linked ? "Linked learners" : "Learner link requests"}
         icon={<Link2 size={14} className="text-primary" aria-hidden />}
         bare
-        description="Parents asking to link a child to their account by LRN."
-        ariaLabel="Pending guardian learner link requests"
+        description={
+          linked
+            ? "Guardian accounts currently linked to a learner. Unlink to revoke access."
+            : "Parents asking to link a child to their account by LRN."
+        }
+        ariaLabel={
+          linked ? "Approved guardian learner links" : "Pending guardian learner link requests"
+        }
         headerToolbar={
           <>
             {filterTabs}
+            <FilterTabs
+              label="Link status"
+              variant="tags"
+              value={status}
+              onChange={(next: LinkRequestStatus) => {
+                setStatus(next);
+                setPage(1);
+                setQueryInput("");
+              }}
+              options={STATUS_OPTIONS}
+            />
             <SearchField
               className="w-56"
               placeholder="Search parent, learner or LRN…"
               value={queryInput}
               onChange={setQueryInput}
-              aria-label="Search learner link requests"
+              aria-label="Search learner link records"
             />
           </>
         }
@@ -123,10 +172,12 @@ export function LinkRequestsQueue({ filterTabs }: { filterTabs?: React.ReactNode
         }
       >
         {isPending ? (
-          <p className="py-4 text-[13px] text-muted-foreground">Loading link requests…</p>
+          <p className="py-4 text-[13px] text-muted-foreground">
+            {linked ? "Loading linked learners…" : "Loading link requests…"}
+          </p>
         ) : isError ? (
           <p className="py-4 text-sm text-muted-foreground">
-            Could not load link requests.{" "}
+            Could not load learner links.{" "}
             <button type="button" className="underline" onClick={() => void refetch()}>
               Retry
             </button>
@@ -136,8 +187,13 @@ export function LinkRequestsQueue({ filterTabs }: { filterTabs?: React.ReactNode
             <InsightCallout role="status" className="w-full max-w-xl text-left">
               {queryInput.trim() ? (
                 <>
-                  <strong>No link requests match &ldquo;{queryInput.trim()}&rdquo;.</strong> Clear
-                  the filter to see the whole queue.
+                  <strong>No {linked ? "links" : "link requests"} match &ldquo;
+                  {queryInput.trim()}&rdquo;.</strong> Clear the filter to see the whole queue.
+                </>
+              ) : linked ? (
+                <>
+                  <Link2 size={14} className="mr-1 inline" aria-hidden />
+                  No guardian is linked to a learner yet.
                 </>
               ) : (
                 <>
@@ -165,7 +221,7 @@ export function LinkRequestsQueue({ filterTabs }: { filterTabs?: React.ReactNode
                     Relationship
                   </th>
                   <th scope="col" className={HEAD_CLASS}>
-                    Requested
+                    {linked ? "Linked" : "Requested"}
                   </th>
                   <th scope="col" className={`${HEAD_CLASS} text-right`}>
                     <span className="sr-only">Actions</span>
@@ -220,42 +276,63 @@ export function LinkRequestsQueue({ filterTabs }: { filterTabs?: React.ReactNode
                         {formatRelativeTime(row.requestedAt)}
                       </td>
                       <td className="px-4 py-2.5 text-right align-middle whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            type="button"
-                            className="h-6 gap-1 px-2 text-[12px]"
-                            disabled={act.isPending}
-                            onClick={() =>
-                              act.mutate({
-                                id: row.id,
-                                approve: true,
-                                name: row.student.name,
-                              })
-                            }
-                            aria-label={`Approve link to ${row.student.name}`}
-                          >
-                            {busy && act.variables?.approve ? (
-                              <Loader2 size={12} className="animate-spin" aria-hidden />
-                            ) : (
-                              <Check size={12} aria-hidden />
-                            )}
-                            Approve
-                          </Button>
+                        {linked ? (
                           <Button
                             type="button"
                             variant="outline"
                             className="h-6 gap-1 px-2 text-[12px] text-destructive hover:text-destructive"
                             disabled={act.isPending}
                             onClick={() => {
-                              setRejectReason("");
-                              setRejectTarget(row);
+                              setReason("");
+                              setDialog({ mode: "unlink", row });
                             }}
-                            aria-label={`Decline link to ${row.student.name}`}
+                            aria-label={`Unlink ${row.student.name} from ${row.parent.name}`}
                           >
-                            <X size={12} aria-hidden />
-                            Decline
+                            {busy && act.variables?.mode === "unlink" ? (
+                              <Loader2 size={12} className="animate-spin" aria-hidden />
+                            ) : (
+                              <Unlink size={12} aria-hidden />
+                            )}
+                            Unlink
                           </Button>
-                        </div>
+                        ) : (
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              type="button"
+                              className="h-6 gap-1 px-2 text-[12px]"
+                              disabled={act.isPending}
+                              onClick={() =>
+                                act.mutate({
+                                  mode: "approve",
+                                  id: row.id,
+                                  name: row.student.name,
+                                })
+                              }
+                              aria-label={`Approve link to ${row.student.name}`}
+                            >
+                              {busy && act.variables?.mode === "approve" ? (
+                                <Loader2 size={12} className="animate-spin" aria-hidden />
+                              ) : (
+                                <Check size={12} aria-hidden />
+                              )}
+                              Approve
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="h-6 gap-1 px-2 text-[12px] text-destructive hover:text-destructive"
+                              disabled={act.isPending}
+                              onClick={() => {
+                                setReason("");
+                                setDialog({ mode: "decline", row });
+                              }}
+                              aria-label={`Decline link to ${row.student.name}`}
+                            >
+                              <X size={12} aria-hidden />
+                              Decline
+                            </Button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -267,12 +344,14 @@ export function LinkRequestsQueue({ filterTabs }: { filterTabs?: React.ReactNode
       </KanbanBoard>
 
       <KanbanOverlay
-        open={rejectTarget !== null}
-        onClose={() => setRejectTarget(null)}
-        title="Decline learner link request"
+        open={dialog !== null}
+        onClose={() => setDialog(null)}
+        title={dialog?.mode === "unlink" ? "Unlink learner" : "Decline learner link request"}
         description={
-          rejectTarget
-            ? `${rejectTarget.parent.name} will be told the link to ${rejectTarget.student.name} was not approved.`
+          dialog
+            ? dialog.mode === "unlink"
+              ? `${dialog.row.parent.name} will lose access to ${dialog.row.student.name}'s records immediately.`
+              : `${dialog.row.parent.name} will be told the link to ${dialog.row.student.name} was not approved.`
             : undefined
         }
         icon={<X size={14} className="text-red-500" aria-hidden />}
@@ -285,7 +364,7 @@ export function LinkRequestsQueue({ filterTabs }: { filterTabs?: React.ReactNode
               variant="outline"
               size="sm"
               disabled={act.isPending}
-              onClick={() => setRejectTarget(null)}
+              onClick={() => setDialog(null)}
             >
               Cancel
             </Button>
@@ -295,34 +374,38 @@ export function LinkRequestsQueue({ filterTabs }: { filterTabs?: React.ReactNode
               variant="destructive"
               disabled={act.isPending}
               onClick={() => {
-                const target = rejectTarget;
+                const target = dialog;
                 if (!target) return;
                 act.mutate(
                   {
-                    id: target.id,
-                    approve: false,
-                    reason: rejectReason.trim() || undefined,
-                    name: target.student.name,
+                    mode: target.mode,
+                    id: target.row.id,
+                    reason: reason.trim() || undefined,
+                    name: target.row.student.name,
                   },
-                  { onSuccess: () => setRejectTarget(null) },
+                  { onSuccess: () => setDialog(null) },
                 );
               }}
             >
               {act.isPending ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-              Decline request
+              {dialog?.mode === "unlink" ? "Unlink learner" : "Decline request"}
             </Button>
           </div>
         }
       >
         <div className="flex flex-col gap-2">
-          <label htmlFor="link-reject-reason" className="text-sm font-medium">
+          <label htmlFor="link-dialog-reason" className="text-sm font-medium">
             Reason <span className="font-normal text-muted-foreground">(optional)</span>
           </label>
           <Textarea
-            id="link-reject-reason"
-            value={rejectReason}
-            onChange={(e) => setRejectReason(e.target.value)}
-            placeholder="e.g. The LRN does not match this guardian's records."
+            id="link-dialog-reason"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder={
+              dialog?.mode === "unlink"
+                ? "e.g. The guardian asked to be removed from this learner."
+                : "e.g. The LRN does not match this guardian's records."
+            }
             rows={3}
           />
         </div>

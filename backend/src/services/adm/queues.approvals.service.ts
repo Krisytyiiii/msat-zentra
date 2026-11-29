@@ -31,6 +31,7 @@ export async function listApprovals(ctx: AdmContext, query: ApprovalsQuery) {
             : {}),
         }
       : {}),
+    ...(ctx.schoolYearId ? { term: { schoolYearId: ctx.schoolYearId } } : {}),
     ...(q
       ? {
           OR: [

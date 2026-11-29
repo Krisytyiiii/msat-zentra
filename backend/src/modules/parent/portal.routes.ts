@@ -27,13 +27,6 @@ import {
 import {
   getLearnerSubjectRecord,
 } from "../../services/portal/learnerRecord.service.js";
-import {
-  cancelLearnerLink,
-  listParentLinkRequests,
-  requestLearnerLink,
-} from "../../services/parent/link.service.js";
-import { linkRequestSchema } from "./link.schemas.js";
-
 const router = Router();
 
 function termIdOf(req: { query: Record<string, unknown> }): string | undefined {
@@ -75,38 +68,6 @@ router.get("/me", async (req, res, next) => {
 router.get("/children", async (req, res, next) => {
   try {
     res.json({ children: await listLinkedChildren(req.user!.id) });
-  } catch (e) {
-    next(e);
-  }
-});
-
-/* ---- Guardian link requests ---------------------------------------------
- * A parent with no linked child (or adding another one) files an LRN-based
- * request here. It stays invisible to portal reads until the administrator
- * approves it from the Pending approvals desk; approval fanouts a notification
- * so the workspace can refetch and pick the new child up.
- */
-router.get("/link-requests", async (req, res, next) => {
-  try {
-    res.json({ requests: await listParentLinkRequests(req.user!.id) });
-  } catch (e) {
-    next(e);
-  }
-});
-
-router.post("/link-requests", validate("body", linkRequestSchema), async (req, res, next) => {
-  try {
-    const body = req.body as { lrn: string; relationship: string };
-    res.status(201).json({ request: await requestLearnerLink(req.user!.id, body) });
-  } catch (e) {
-    next(e);
-  }
-});
-
-router.delete("/link-requests/:id", async (req, res, next) => {
-  try {
-    await cancelLearnerLink(req.user!.id, String(req.params.id));
-    res.status(204).end();
   } catch (e) {
     next(e);
   }

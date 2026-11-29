@@ -91,10 +91,15 @@ router.post("/google/exchange", validate("body", googleExchangeSchema), async (r
   try {
     const { supabaseAccessToken, role, intent } = req.body as {
       supabaseAccessToken: string;
-      role: GooglePortalRole;
+      role?: GooglePortalRole;
       intent: "login" | "signup";
     };
-    const result = await exchangeGoogleSession(supabaseAccessToken, role, intent, clientIp(req));
+    const result = await exchangeGoogleSession(
+      supabaseAccessToken,
+      role ?? null,
+      intent,
+      clientIp(req),
+    );
     if (result.status === "active") {
       setRefreshCookie(res, result.refreshToken, { secure: isSecureContext() });
       res.json({ accessToken: result.accessToken, role: result.role });

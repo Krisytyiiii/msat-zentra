@@ -102,6 +102,7 @@ export interface AdminLinkRequest {
   id: string;
   relationship: string;
   requestedAt: string;
+  approved: boolean;
   parent: { id: string; name: string; email: string };
   student: {
     studentId: string;
@@ -120,10 +121,17 @@ export interface AdminLinkRequestsResponse {
   totalPages: number;
 }
 
-export function fetchLinkRequests(page: number, pageSize: number, signal?: AbortSignal) {
+export type LinkRequestStatus = "pending" | "linked";
+
+export function fetchLinkRequests(
+  page: number,
+  pageSize: number,
+  status: LinkRequestStatus = "pending",
+  signal?: AbortSignal,
+) {
   return apiClient
     .get<AdminLinkRequestsResponse>(LINK_REQUESTS_BASE, {
-      params: { page, pageSize },
+      params: { page, pageSize, status },
       signal,
     })
     .then((res) => res.data);
@@ -139,3 +147,9 @@ export function rejectLinkRequest(id: string, reason?: string): Promise<void> {
     .then(() => undefined);
 }
 
+/** Remove an approved guardian ↔ learner link (the guardian loses access). */
+export function unlinkLinkRequest(id: string, reason?: string): Promise<void> {
+  return apiClient
+    .delete(`${LINK_REQUESTS_BASE}/${id}`, { params: reason ? { reason } : {} })
+    .then(() => undefined);
+}

@@ -46,6 +46,7 @@ import {
   cancelLearnerLink,
   rejectLearnerLink,
   requestLearnerLink,
+  unlinkLearnerLink,
 } from "../src/services/parent/link.service.js";
 import { fanoutNotification, fanoutToRole } from "../src/lib/notify.js";
 
@@ -175,5 +176,40 @@ describe("guardian learner link requests", () => {
         message: expect.stringContaining("was not approved"),
       }),
     );
+  });
+
+  it("unlinks an approved guardian link and tells the guardian", async () => {
+    mocks.linkFindFirstTx.mockResolvedValue({
+      parentId: "parent",
+      relationship: "Mother",
+      approvedBy: "admin-2",
+      student,
+    });
+    mocks.linkDelete.mockResolvedValue({});
+
+    await expect(unlinkLearnerLink("admin", "link-1", "Guardian request")).resolves.toEqual({
+      id: "link-1",
+      status: "unlinked",
+    });
+    expect(mocks.linkFindFirstTx).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "link-1", approvedBy: { not: null } } }),
+    );
+    expect(mocks.linkDelete).toHaveBeenCalledWith({ where: { id: "link-1" } });
+    expect(fanoutNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "parent",
+        action: "unlink",
+        message: expect.stringContaining("no longer linked"),
+      }),
+    );
+  });
+
+  it("refuses to unlink a link that is not approved", async () => {
+    mocks.linkFindFirstTx.mockResolvedValue(null);
+    await expect(unlinkLearnerLink("admin", "link-1")).rejects.toMatchObject({
+      status: 404,
+      code: "LINK_NOT_FOUND",
+    });
+    expect(mocks.linkDelete).not.toHaveBeenCalled();
   });
 });

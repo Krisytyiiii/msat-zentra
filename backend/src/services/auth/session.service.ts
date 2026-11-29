@@ -24,6 +24,12 @@ export interface RegisterInput {
   lrn?: string;
   employeeId?: string;
   department?: string;
+  /**
+   * Skip the admin "awaiting approval" fan-out on creation. Mobile student
+   * sign-up is two steps, so the account is only announced once its LRN is
+   * attached (otherwise the desk gets a "grade unknown" row first).
+   */
+  deferNotify?: boolean;
 }
 
 export async function register(input: RegisterInput) {
@@ -72,8 +78,45 @@ export async function register(input: RegisterInput) {
     },
   });
 
-  void notifyPendingSignup(user);
+  if (!input.deferNotify) void notifyPendingSignup(user);
   return { id: user.id, email: user.email, role: user.role, status: user.status };
+}
+
+/**
+ * Finish a mobile student sign-up by attaching the LRN (and optional contact
+ * number) to the pending account the first step created. The caller proves
+ * ownership with a signup token, so no password is re-sent.
+ */
+export async function completeStudentSignup(
+  userId: string,
+  input: { lrn: string; contactNumber?: string },
+) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    throw new AppError(401, "INVALID_SIGNUP_TOKEN", "This sign-up is no longer valid. Start again.");
+  }
+  if (user.status !== "pending" || user.role !== "student") {
+    throw new AppError(409, "SIGNUP_NOT_PENDING", "This account is not awaiting student details.");
+  }
+
+  const updated = await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      lrn: input.lrn.trim(),
+      contactNumber: encryptContact(input.contactNumber) ?? user.contactNumber,
+    },
+  });
+
+  await writeAudit({
+    userId: updated.id,
+    actionType: "update",
+    sourceTable: "users",
+    sourceId: updated.id,
+    reason: "Mobile student sign-up details completed",
+  });
+
+  void notifyPendingSignup(updated);
+  return { status: "pending" as const, id: updated.id, email: updated.email };
 }
 
 /**
@@ -124,7 +167,11 @@ export async function notifyPendingSignup(user: {
 export interface LoginInput {
   email: string;
   password: string;
-  /** Omit for automatic detection; administrators must use their own portal. */
+  /**
+   * Portal the form belongs to. The unified /login form omits it, so the
+   * account's own role decides which desk it enters (credentials are still
+   * verified against that account). Administrators must use their own portal.
+   */
   role?: "student" | "staff" | "parent" | "admin";
   /** Public caller IP, when known — feeds the administrator presence globe. */
   ip?: string | null;
@@ -135,8 +182,9 @@ export async function login(input: LoginInput) {
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) throw new AppError(401, "INVALID_CREDENTIALS", "Invalid credentials");
 
-  // Web portals still enforce their requested role. Unified mobile sign-in
-  // accepts any known non-admin account, never the dedicated admin portal.
+  // Web portals still enforce their requested role. Unified sign-in accepts
+  // any known non-admin account; the administrator only enters through
+  // `/login/admin`, which sends `role: "admin"`.
   const allowedRoles = role === undefined
     ? KNOWN_ROLES.filter((known) => known !== "admin")
     : roleKindToRoles[role] ?? [];

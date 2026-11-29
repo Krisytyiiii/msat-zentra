@@ -79,7 +79,7 @@ export async function getAdminNavQueues(): Promise<AdminNavQueues> {
           FROM "User"
           WHERE status = 'pending'
           UNION ALL
-          -- Guardian learner link requests waiting on the same approval desk.
+          -- Guardian learner link requests wait on the same approval desk.
           SELECT xmin::text::bigint AS version
           FROM "ParentStudentLink"
           WHERE "approvedBy" IS NULL
