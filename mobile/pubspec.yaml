@@ -21,6 +21,10 @@ dependencies:
   google_fonts: ^6.2.1
   flutter_svg: ^2.3.0
   url_launcher: ^6.3.3
+  # Google sign-in/sign-up: the app receives the Supabase OAuth callback through
+  # a custom URL scheme and verifies the PKCE verifier locally.
+  app_links: ^7.1.2
+  crypto: ^3.0.5
   image_picker: ^1.1.2
   share_plus: ^11.0.0
   signature: ^6.1.0

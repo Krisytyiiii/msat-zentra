@@ -140,4 +140,49 @@ void main() {
       expect(auth.state.loggedIn, isTrue);
     },
   );
+
+  test('Google session adoption persists tokens and the verified role', () async {
+    final api = _LoginApi();
+    final auth = AuthNotifier(api);
+    addTearDown(auth.dispose);
+    addTearDown(api.dio.close);
+    await Future<void>.delayed(Duration.zero);
+    await Hive.box(AppConfig.termScopeBox).put('termId', 'old-term');
+
+    expect(
+      await auth.adoptGoogleSession(
+        accessToken: 'google-access',
+        refreshToken: 'google-refresh',
+        role: 'student',
+      ),
+      isTrue,
+    );
+    expect(api.token, 'google-access');
+    expect(api.savedRefresh, 'google-refresh');
+    expect(api.requests, isEmpty);
+    expect(auth.state.role, 'student');
+    expect(auth.state.portal, 'student');
+    expect(Hive.box(AppConfig.portalBox).get('role'), 'student');
+    expect(Hive.box(AppConfig.portalBox).get('portal'), 'student');
+    expect(Hive.box(AppConfig.termScopeBox).get('termId'), isNull);
+  });
+
+  test('Google session adoption rejects a role with no mobile workspace', () async {
+    final api = _LoginApi();
+    final auth = AuthNotifier(api);
+    addTearDown(auth.dispose);
+    addTearDown(api.dio.close);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(
+      await auth.adoptGoogleSession(
+        accessToken: 'google-access',
+        role: 'nurse',
+      ),
+      isFalse,
+    );
+    expect(api.saves, 0);
+    expect(auth.state.loggedIn, isFalse);
+    expect(Hive.box(AppConfig.portalBox).isEmpty, isTrue);
+  });
 }

@@ -28,6 +28,20 @@
 		<true/>
 		<key>NSCameraUsageDescription</key>
 		<string>Zentra uses the camera to scan student QR codes for class attendance.</string>
+		<!-- Google OAuth returns through the Supabase PKCE callback. -->
+		<key>CFBundleURLTypes</key>
+		<array>
+			<dict>
+				<key>CFBundleTypeRole</key>
+				<string>Editor</string>
+				<key>CFBundleURLSchemes</key>
+				<array>
+					<string>msat-zentra</string>
+				</array>
+			</dict>
+		</array>
+		<key>FlutterDeepLinkingEnabled</key>
+		<false/>
 		<!-- Push notifications: lets APNs wake the app to hand a tapped
 		     notification to its destination screen. -->
 		<key>UIBackgroundModes</key>

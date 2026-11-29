@@ -130,46 +130,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
         data: {'email': email, 'password': password},
       );
       final data = res.data is Map ? res.data as Map : const {};
-      final access = data['accessToken']?.toString();
-      if (access == null || access.isEmpty) {
-        state = const AuthState(
-          error: 'We couldn’t complete your sign-in. Please try again shortly.',
-        );
-        return false;
-      }
-      final role = data['role']?.toString();
-      final portal = mobilePortalForRole(role);
-      if (portal == null) {
-        state = AuthState(
-          error: role == null
-              ? 'We couldn’t complete your sign-in. Please try again shortly.'
-              : 'This account does not have a mobile workspace. Please use the web app.',
-        );
-        return false;
-      }
       // The backend only sets the refresh token as an httpOnly cookie, so fall
       // back to the Set-Cookie header when the body has no refreshToken.
-      final refresh =
-          api.refreshCookieFrom(res) ?? data['refreshToken']?.toString();
-      await api.saveSession(access: access, refresh: refresh);
-      final box = Hive.box(AppConfig.portalBox);
-      final userId = sessionSubject(access);
-      if (userId != null) await box.put('userId', userId);
-      await box.put('portal', portal);
-      await box.put('role', role!);
-      if (portal != 'staff') {
-        // Staff term headers never apply to portals; clear stale scope.
-        await Hive.box(AppConfig.termScopeBox).clear();
-      }
-      // A new sign-in never inherits the previous account's read cache.
-      QueryCache.active?.purgeAll();
-      CacheWarmup.reset();
-      state = AuthState(loggedIn: true, role: role, portal: portal);
-      // Register this device for push notifications now that a session exists.
-      // Force a re-send: signing in on a device that already held a token must
-      // re-point that token to this account (multi-device / account switch).
-      PushService.instance.register(force: true);
-      return true;
+      return await _adoptSession(
+        access: data['accessToken']?.toString(),
+        refresh:
+            api.refreshCookieFrom(res) ?? data['refreshToken']?.toString(),
+        role: data['role']?.toString(),
+      );
     } on DioException catch (e) {
       try {
         api.throwApi(e);
@@ -181,6 +149,68 @@ class AuthNotifier extends StateNotifier<AuthState> {
       state = AuthState(error: userMessage(e));
       return false;
     }
+  }
+
+  /// Completes a Google sign-in whose account was verified by the backend.
+  /// Same persisted session/cache/push hand-off as a password sign-in.
+  Future<bool> adoptGoogleSession({
+    required String accessToken,
+    required String role,
+    String? refreshToken,
+  }) async {
+    ++_sessionRevision;
+    state = const AuthState(loading: true);
+    try {
+      return await _adoptSession(
+        access: accessToken,
+        refresh: refreshToken,
+        role: role,
+      );
+    } catch (e) {
+      state = AuthState(error: userMessage(e));
+      return false;
+    }
+  }
+
+  Future<bool> _adoptSession({
+    required String? access,
+    required String? refresh,
+    required String? role,
+  }) async {
+    if (access == null || access.isEmpty) {
+      state = const AuthState(
+        error: 'We couldn’t complete your sign-in. Please try again shortly.',
+      );
+      return false;
+    }
+    final portal = mobilePortalForRole(role);
+    if (portal == null) {
+      state = AuthState(
+        error: role == null
+            ? 'We couldn’t complete your sign-in. Please try again shortly.'
+            : 'This account does not have a mobile workspace. Please use the web app.',
+      );
+      return false;
+    }
+    await api.saveSession(access: access, refresh: refresh);
+    final box = Hive.box(AppConfig.portalBox);
+    final userId = sessionSubject(access);
+    if (userId != null) await box.put('userId', userId);
+    await box.put('portal', portal);
+    await box.put('role', role!);
+    if (portal != 'staff') {
+      // Staff term headers never apply to portals; clear stale scope.
+      await Hive.box(AppConfig.termScopeBox).clear();
+    }
+    // A new sign-in never inherits the previous account's read cache.
+    QueryCache.active?.purgeAll();
+    CacheWarmup.reset();
+    state = AuthState(loggedIn: true, role: role, portal: portal);
+    // Register this device for push notifications now that a session exists.
+    // Force a re-send: signing in on a device that already held a token must
+    // re-point that token to this account (multi-device / account switch).
+    PushService.instance.register(force: true);
+    return true;
   }
 
   Future<void> logout() async {

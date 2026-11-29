@@ -33,6 +33,8 @@ import 'adviser/adviser_schedule_page.dart';
 import 'adviser/student_detail_page.dart';
 import 'auth/first_time_gate.dart';
 import 'auth/login_page.dart';
+import 'auth/register_complete_page.dart';
+import 'auth/register_page.dart';
 import 'auth/term_select_page.dart';
 import 'bama/bama_chat_page.dart';
 import 'bama/bama_conversations.dart';
@@ -60,6 +62,11 @@ import 'coordinator/coordinator_meeting_form.dart';
 import 'coordinator/coordinator_monitoring.dart';
 import 'coordinator/coordinator_settings.dart';
 import 'coordinator/coordinator_notifications.dart';
+
+/// Google sign-up stays reachable while signed out; an authenticated visit is
+/// redirected by the router like `/login`.
+bool _isRegisterRoute(String location) =>
+    location == '/register' || location.startsWith('/register/');
 
 String? coordinatorRedirect(String? role, String location, bool hasTerm) {
   if (role == 'adm_coordinator') {
@@ -304,7 +311,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       final container = ProviderScope.containerOf(context);
       final token = await container.read(apiClientProvider).accessToken();
       final loc = state.matchedLocation;
-      if (token == null && loc != '/login') return '/login';
+      final registerRoute = _isRegisterRoute(loc);
+      if (token == null && loc != '/login' && !registerRoute) return '/login';
       if (token != null) {
         final role =
             container.read(authProvider).role ??
@@ -321,8 +329,9 @@ final routerProvider = Provider<GoRouter>((ref) {
             Hive.box(AppConfig.portalBox).get('portal') as String? ??
             'staff';
         if (portal == 'student' || portal == 'parent') {
-          if (loc.startsWith('/portal/') || loc.startsWith('/$portal/'))
+          if (loc.startsWith('/portal/') || loc.startsWith('/$portal/')) {
             return null;
+          }
           return '/$portal/overview';
         }
         if (loc.startsWith('/student') ||
@@ -331,12 +340,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           return hasTerm ? '/gate' : '/term';
         }
       }
-      if (token != null && loc == '/login') return hasTerm ? '/gate' : '/term';
+      if (token != null && (loc == '/login' || registerRoute)) {
+        return hasTerm ? '/gate' : '/term';
+      }
       if (token != null && !hasTerm && loc != '/term') return '/term';
       // Role gate for adviser routes (cached role set by overviewProvider).
       final role = container.read(authProvider).role;
-      if (loc.startsWith('/adviser/') && role == 'subject_teacher')
+      if (loc.startsWith('/adviser/') && role == 'subject_teacher') {
         return '/workspace/classes';
+      }
       // Root redirects to defaults.
       if (loc == '/adviser') return '/workspace/overview';
       if (loc == '/teacher') return '/workspace/overview';
@@ -418,6 +430,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       ...persistentStaffRoutes([
       GoRoute(path: '/login', builder: (context, _) => const LoginPage()),
+      GoRoute(
+        path: '/register',
+        builder: (context, state) => RegisterPage(
+          reason: state.uri.queryParameters['reason'],
+        ),
+      ),
+      GoRoute(
+        path: '/register/complete',
+        builder: (context, _) => const RegisterCompletePage(),
+      ),
       GoRoute(
         path: '/coordinator',
         redirect: (_, _) => '/coordinator/overview',
@@ -575,14 +597,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           Future<void> Function(String) onResume = (_) async {};
           ValueChanged<BamaConversation> onDelete = (_) {};
           if (extra is Map) {
-            if (extra['conversations'] is List)
+            if (extra['conversations'] is List) {
               convos = (extra['conversations'] as List)
                   .whereType<BamaConversation>()
                   .toList();
-            if (extra['onResume'] is Future<void> Function(String))
+            }
+            if (extra['onResume'] is Future<void> Function(String)) {
               onResume = extra['onResume'] as Future<void> Function(String);
-            if (extra['onDelete'] is ValueChanged<BamaConversation>)
+            }
+            if (extra['onDelete'] is ValueChanged<BamaConversation>) {
               onDelete = extra['onDelete'] as ValueChanged<BamaConversation>;
+            }
           }
           return AdviserShell(
             selected: AdviserRoute.bama,
@@ -602,8 +627,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           // Pushed from AdvisoryListPage with the full object; fallback to
           // deep-link stub (detail fetches live data itself). Detail screens
           // sit outside the shell: one header, the learner's name.
-          if (extra is AdvisoryStudent)
+          if (extra is AdvisoryStudent) {
             return StudentDetailPage(student: extra);
+          }
           final id = state.pathParameters['id'] ?? '';
           return StudentDetailPage(
             student: AdvisoryStudent(

@@ -8,6 +8,56 @@ import 'package:zentra_mobile/core/api_client.dart';
 import 'package:zentra_mobile/core/session.dart';
 import 'package:zentra_mobile/features/auth/login_background.dart';
 import 'package:zentra_mobile/features/auth/login_page.dart';
+import 'package:zentra_mobile/features/auth/google_auth.dart';
+
+class _FakeGoogle implements GoogleAuthService {
+  _FakeGoogle({this.configured = true});
+
+  @override
+  bool configured;
+  final _controller = StreamController<GoogleAuthResult>.broadcast();
+  GoogleAuthResult? buffered;
+  int started = 0;
+  bool cancelled = false;
+
+  @override
+  Stream<GoogleAuthResult> get results => _controller.stream;
+
+  @override
+  GoogleAuthResult? consumeBufferedResult() {
+    final result = buffered;
+    buffered = null;
+    return result;
+  }
+
+  @override
+  Future<void> startSignIn() async {
+    if (!configured) {
+      throw const GoogleAuthException(
+        'Google sign-in is not configured in this build. Use your email and password.',
+      );
+    }
+    started++;
+  }
+
+  @override
+  Future<void> startSignUp({required String portal}) async {
+    started++;
+  }
+
+  @override
+  Future<void> completeStudentSignup({
+    required String lrn,
+    String? contactNumber,
+  }) async {}
+
+  @override
+  Future<void> cancel() async {
+    cancelled = true;
+  }
+
+  void emit(GoogleAuthResult result) => _controller.add(result);
+}
 
 class _NoSessionApi extends ApiClient {
   @override
@@ -20,6 +70,8 @@ class _TestAuth extends AuthNotifier {
   int calls = 0;
   String? submittedEmail;
   String? successfulRole;
+  String? adoptedRole;
+  int googleAdoptions = 0;
   final pending = Completer<bool>();
 
   @override
@@ -36,6 +88,23 @@ class _TestAuth extends AuthNotifier {
         : const AuthState(error: 'Check your credentials.');
     return result;
   }
+
+  @override
+  Future<bool> adoptGoogleSession({
+    required String accessToken,
+    required String role,
+    String? refreshToken,
+  }) async {
+    googleAdoptions++;
+    adoptedRole = role;
+    successfulRole = role;
+    state = AuthState(
+      loggedIn: true,
+      role: role,
+      portal: mobilePortalForRole(role),
+    );
+    return true;
+  }
 }
 
 Future<_TestAuth> _mount(
@@ -44,6 +113,7 @@ Future<_TestAuth> _mount(
   double textScale = 1,
   double keyboard = 0,
   String? successfulRole,
+  _FakeGoogle? google,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -51,9 +121,19 @@ Future<_TestAuth> _mount(
   addTearDown(tester.view.resetDevicePixelRatio);
   final auth = _TestAuth();
   auth.successfulRole = successfulRole;
+  final fakeGoogle = google ?? _FakeGoogle();
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (_, _) => const LoginPage()),
+      GoRoute(
+        path: '/register',
+        builder: (_, _) => const Scaffold(body: Text('Opened /register')),
+      ),
+      GoRoute(
+        path: '/register/complete',
+        builder: (_, _) =>
+            const Scaffold(body: Text('Opened /register/complete')),
+      ),
       for (final path in [
         '/student/overview',
         '/parent/overview',
@@ -69,7 +149,10 @@ Future<_TestAuth> _mount(
   addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [authProvider.overrideWith((ref) => auth)],
+      overrides: [
+        authProvider.overrideWith((ref) => auth),
+        googleAuthServiceProvider.overrideWithValue(fakeGoogle),
+      ],
       child: MaterialApp.router(
         routerConfig: router,
         builder: (context, child) => MediaQuery(
@@ -247,19 +330,97 @@ void main() {
     });
   }
 
-  testWidgets('Google explains that mobile OAuth is unavailable', (
+  testWidgets('Google sign-in explains when the build has no Supabase config', (
     tester,
   ) async {
-    await _mount(tester);
+    final google = _FakeGoogle(configured: false);
+    await _mount(tester, google: google);
     await tester.ensureVisible(find.text('Sign in with Google'));
     await tester.tap(find.text('Sign in with Google'));
     await tester.pump();
     expect(
       find.text(
-        'Google sign-in is not available in the mobile app yet. Use your email and password.',
+        'Google sign-in is not configured in this build. Use your email and password.',
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Google sign-in adopts the verified session and routes', (
+    tester,
+  ) async {
+    final google = _FakeGoogle();
+    final auth = await _mount(tester, google: google);
+    await tester.ensureVisible(find.text('Sign in with Google'));
+    await tester.tap(find.text('Sign in with Google'));
+    await tester.pump();
+    expect(google.started, 1);
+    expect(find.text('Connecting to Google…'), findsOneWidget);
+
+    google.emit(
+      const GoogleAuthResult.active(
+        role: 'student',
+        accessToken: 'app-access',
+        refreshToken: 'app-refresh',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(auth.googleAdoptions, 1);
+    expect(auth.adoptedRole, 'student');
+    expect(find.text('Opened /student/overview'), findsOneWidget);
+  });
+
+  testWidgets('Google sign-in keeps a pending account on the sign-in page', (
+    tester,
+  ) async {
+    final google = _FakeGoogle();
+    await _mount(tester, google: google);
+    await tester.ensureVisible(find.text('Sign in with Google'));
+    await tester.tap(find.text('Sign in with Google'));
+    await tester.pump();
+
+    google.emit(const GoogleAuthResult.pending());
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('waiting for school approval'),
+      findsOneWidget,
+    );
+    expect(find.text('Welcome back'), findsOneWidget);
+  });
+
+  testWidgets('a Google account with no Zentra account opens sign-up', (
+    tester,
+  ) async {
+    final google = _FakeGoogle();
+    await _mount(tester, google: google);
+    await tester.ensureVisible(find.text('Sign in with Google'));
+    await tester.tap(find.text('Sign in with Google'));
+    await tester.pump();
+
+    google.emit(
+      const GoogleAuthResult(status: GoogleAuthStatus.noAccount),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Opened /register'), findsOneWidget);
+  });
+
+  testWidgets('a student who needs an LRN opens the completion step', (
+    tester,
+  ) async {
+    final google = _FakeGoogle();
+    await _mount(tester, google: google);
+    await tester.ensureVisible(find.text('Sign in with Google'));
+    await tester.tap(find.text('Sign in with Google'));
+    await tester.pump();
+
+    google.emit(
+      const GoogleAuthResult(
+        status: GoogleAuthStatus.needsProfile,
+        role: 'student',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Opened /register/complete'), findsOneWidget);
   });
 
   for (final size in [

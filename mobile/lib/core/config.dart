@@ -15,6 +15,25 @@ class AppConfig {
 
   static const appScheme = 'msat-zentra';
 
+  /// OAuth callback registered in the Supabase dashboard's redirect allow list
+  /// (`msat-zentra://login-callback`). The path/host must match the Android
+  /// intent filter and the iOS URL scheme.
+  static const googleRedirectUri = '$appScheme://login-callback';
+
+  /// Supabase Auth project shared with the web app. These are public client
+  /// values (the web bundles equivalents), injected at build time:
+  ///   --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
+  static const supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: '',
+  );
+  static const supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+    defaultValue: '',
+  );
+  static const googleAuthConfigured =
+      supabaseUrl != '' && supabaseAnonKey != '';
+
   /// Matches backend JWT TTLs (see backend/.env.example).
   static const accessTokenKey = 'zentra.access';
   static const refreshTokenKey = 'zentra.refresh';

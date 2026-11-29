@@ -1,15 +1,19 @@
 // Workspace-matched sign-in: same desk palette, hairline borders and controls
 // the signed-in shells use (Light/Dark/System), with a compact editorial layout.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/session.dart';
 import '../../design/brand.dart';
+import '../../shared/user_messages.dart';
 import 'auth_flow_ui.dart';
+import 'google_auth.dart';
+import 'google_auth_button.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -23,13 +27,31 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final _form = GlobalKey<FormState>();
   final _passwordFocus = FocusNode();
   bool _busy = false;
+  bool _googleBusy = false;
   bool _showPassword = false;
   String? _error;
+  String? _notice;
+  StreamSubscription<GoogleAuthResult>? _googleSub;
 
   bool get _working => _busy;
 
   @override
+  void initState() {
+    super.initState();
+    final google = ref.read(googleAuthServiceProvider);
+    _googleSub = google.results.listen(_handleGoogleResult);
+    // A deep link can complete before the page subscribes (cold start).
+    final buffered = google.consumeBufferedResult();
+    if (buffered != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _handleGoogleResult(buffered);
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    _googleSub?.cancel();
     _email.dispose();
     _pass.dispose();
     _passwordFocus.dispose();
@@ -42,6 +64,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     setState(() {
       _busy = true;
       _error = null;
+      _notice = null;
     });
     try {
       final ok = await ref
@@ -63,15 +86,102 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     }
   }
 
-  void _googleSignIn() {
+  Future<void> _googleSignIn() async {
     if (_working) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Google sign-in is not available in the mobile app yet. Use your email and password.',
-        ),
-      ),
-    );
+    setState(() {
+      _busy = true;
+      _googleBusy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await ref.read(googleAuthServiceProvider).startSignIn();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _googleBusy = false;
+        _error = e is GoogleAuthException ? e.message : userMessage(e);
+      });
+    }
+  }
+
+  Future<void> _handleGoogleResult(GoogleAuthResult result) async {
+    // The login page stays mounted underneath a pushed sign-up page; only the
+    // current route owns the OAuth result so a sign-up is never handled twice.
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    // A live result is also buffered for cold starts; clear it so a page pushed
+    // afterwards (for example the sign-up screen) cannot replay it.
+    ref.read(googleAuthServiceProvider).consumeBufferedResult();
+    switch (result.status) {
+      case GoogleAuthStatus.active:
+        final ok = await ref
+            .read(authProvider.notifier)
+            .adoptGoogleSession(
+              accessToken: result.accessToken!,
+              role: result.role!,
+              refreshToken: result.refreshToken,
+            );
+        if (!mounted) return;
+        if (ok) {
+          TextInput.finishAutofillContext();
+          context.go(mobileLoginDestination(result.role));
+        } else {
+          setState(() {
+            _busy = false;
+            _googleBusy = false;
+            _error =
+                ref.read(authProvider).error ??
+                'We couldn’t complete your sign-in. Please try again.';
+          });
+        }
+      case GoogleAuthStatus.pending:
+        setState(() {
+          _busy = false;
+          _googleBusy = false;
+          _notice =
+              'Your account is waiting for school approval. Sign in with Google once the school office has approved it.';
+        });
+      case GoogleAuthStatus.noAccount:
+        setState(() {
+          _busy = false;
+          _googleBusy = false;
+        });
+        context.push('/register?reason=no-account');
+      case GoogleAuthStatus.needsProfile:
+        setState(() {
+          _busy = false;
+          _googleBusy = false;
+        });
+        if (result.role == 'student') {
+          context.push('/register/complete');
+        } else {
+          setState(() {
+            _notice =
+                'Finish your teacher sign-up on the web app, then sign in here with Google.';
+          });
+        }
+      case GoogleAuthStatus.cancelled:
+        setState(() {
+          _busy = false;
+          _googleBusy = false;
+        });
+      case GoogleAuthStatus.error:
+        setState(() {
+          _busy = false;
+          _googleBusy = false;
+          _error = result.message ?? defaultUserError;
+        });
+    }
+  }
+
+  Future<void> _cancelGoogle() async {
+    await ref.read(googleAuthServiceProvider).cancel();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _googleBusy = false;
+    });
   }
 
   @override
@@ -229,6 +339,42 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   ? 'Enter your password.'
                   : null,
             ),
+            if (_notice != null) ...[
+              const SizedBox(height: 12),
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.primary.withValues(alpha: 0.09),
+                    border: Border.all(
+                      color: colors.primary.withValues(alpha: 0.3),
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        size: 15,
+                        color: colors.primary,
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          _notice!,
+                          style: TextStyle(color: colors.primary, fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 12),
               Semantics(
@@ -298,14 +444,41 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               ],
             ),
             const SizedBox(height: 16),
-            OutlinedButton.icon(
+            GoogleAuthButton(
+              label: 'Sign in with Google',
+              busy: _googleBusy,
               onPressed: _working ? null : _googleSignIn,
-              icon: SvgPicture.string(
-                _googleLogoSvg,
-                width: 17,
-                height: 17,
+            ),
+            if (_googleBusy)
+              Center(
+                child: TextButton(
+                  onPressed: _cancelGoogle,
+                  child: const Text('Cancel Google sign-in'),
+                ),
               ),
-              label: const Text('Sign in with Google'),
+            const SizedBox(height: 10),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'No account yet?',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                TextButton(
+                  onPressed: _working
+                      ? null
+                      : () => context.push('/register'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
+                  child: const Text('Create one'),
+                ),
+              ],
             ),
             if (showSchool) ...[
               const SizedBox(height: 22),
@@ -383,13 +556,3 @@ class _FieldLabel extends StatelessWidget {
     ),
   );
 }
-
-// Same four-color "G" as the web login button (LoginForm.tsx GoogleIcon).
-const _googleLogoSvg = '''
-<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 48 48">
-  <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-  <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-  <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-  <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-</svg>
-''';

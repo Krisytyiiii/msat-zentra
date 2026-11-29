@@ -13,16 +13,37 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:4000
 flutter run --dart-define=API_BASE_URL=http://192.168.1.10:4000
 ```
 
-`mobile/.env.example` is the preferred recipe once you also need Firebase:
+`mobile/.env.example` is the preferred recipe once you also need Firebase and
+Google auth:
 
 ```bash
-cp .env.example .env   # fill API_BASE_URL + FIREBASE_*
+cp .env.example .env   # fill API_BASE_URL + FIREBASE_* + SUPABASE_*
 flutter run --dart-define-from-file=.env
 ```
 
 A `--dart-define` flag still wins over the file, so
 `flutter run --dart-define-from-file=.env --dart-define=API_BASE_URL=http://10.0.2.2:4000`
 works on the emulator.
+
+### Google sign-in / sign-up
+
+Students and guardians can sign in or request an account with Google. The app
+uses the same Supabase Auth project and Google OAuth client as the web app; the
+only extra setup is the mobile redirect URL:
+
+1. Fill `SUPABASE_URL` and `SUPABASE_ANON_KEY` from the web project
+   (`NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
+2. In the Supabase dashboard → Authentication → URL Configuration → Additional
+   Redirect URLs, add exactly `msat-zentra://login-callback`.
+3. Build with `--dart-define-from-file=.env` so the values are compiled in.
+
+The app performs the PKCE round-trip itself (`/auth/v1/authorize` → system
+browser → `msat-zentra://login-callback` → `/auth/v1/token`) and then posts the
+Supabase access token to the existing `/api/mobile/auth/google/exchange` and
+`/api/mobile/auth/google/complete` endpoints. No Google Cloud changes are
+needed. Sign-up offers **Student** and **Parent/Guardian** only; students add
+their LRN before the registrar reviews the account. Full setup and
+troubleshooting: `docs/guides/google-sign-in.md`.
 
 ### Push notifications
 
@@ -41,7 +62,7 @@ present. Setup, delivery flow and the tap-routing table live in
 - `lib/core/api_client.dart` — Dio port of `frontend/src/lib/api/client.ts` (Bearer + x-school-year-id/x-term-id, single-flight refresh). Refresh is cookie-based (`zentra.refresh`, httpOnly, `Path=/api/auth`): the client captures it from `Set-Cookie` on login/refresh and replays it as a `Cookie` header, since native has no cookie jar.
 - `lib/core/session.dart` — login, school-years, term scope, overview role gate
 - `lib/core/sync_outbox.dart` — Hive offline queue (PLAN.md O9: LWW + idempotent by opId)
-- `lib/features/auth/` — login, term select, first-time claim/verify gate. The login screen's **Sign in with Google** button forwards to the web OAuth URL (`GET /api/auth/google?role=staff`) in the system browser; backend support for that route is still pending, so the button is wired but not yet functional.
+- `lib/features/auth/` — login, Google sign-in/sign-up (student + guardian), term select, first-time claim/verify gate. The Google flow uses Supabase PKCE in the system browser and posts the verified token to `/api/mobile/auth/google/*`; see `docs/guides/google-sign-in.md`.
 - `lib/features/adviser/` — advisory list (Name/LRN/Risk/Factor), student detail, per-subject attendance, section schedule
 - `lib/features/teacher/` — my classes, gradebook workspace (components/assessments/scores), attendance
 - `lib/features/bama/` — Chat with Bama guided wizard (port of `bama-flow.ts` + `useAnecdotalFlow.ts`), Hive draft resume
