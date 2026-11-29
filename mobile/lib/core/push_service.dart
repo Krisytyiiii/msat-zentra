@@ -21,6 +21,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'api_client.dart';
+import 'cache/cache_policy.dart' show notificationPathPrefix;
+import 'cache/query_cache.dart';
 import 'config.dart';
 import 'notifications.dart'
     show
@@ -139,6 +141,7 @@ class PushService with WidgetsBindingObserver {
 
   ApiClient? _api;
   void Function(String route)? _navigate;
+  void Function(ZNotification notification)? _onNotification;
   bool _started = false;
   bool _starting = false;
   bool _observing = false;
@@ -154,9 +157,21 @@ class PushService with WidgetsBindingObserver {
   void attach({
     required ApiClient api,
     required void Function(String route) navigate,
+    void Function(ZNotification notification)? onNotification,
   }) {
     _api = api;
     _navigate = navigate;
+    _onNotification = onNotification;
+  }
+
+  /// A push means a write landed: drop the reads it invalidates before the
+  /// user opens the linked screen. The app callback also refreshes the badge.
+  void _invalidate(ZNotification n) {
+    QueryCache.active?.invalidateForNotification(
+      sourceTable: n.sourceTable,
+      type: n.type,
+    );
+    _onNotification?.call(n);
   }
 
   /// Boots Firebase, the local-notifications channel and message listeners.
@@ -212,6 +227,7 @@ class PushService with WidgetsBindingObserver {
     if (message == null) return null;
     _initialMessage = null;
     final n = _notificationFromMessage(message);
+    _invalidate(n);
     await _markRead(n.id);
     return pushDestination(n);
   }
@@ -247,6 +263,9 @@ class PushService with WidgetsBindingObserver {
       }
     }
     if (route.isEmpty) return;
+    // A tap can arrive from a notification the background isolate drew; the
+    // inbox is the one read we know is stale.
+    QueryCache.active?.invalidatePath(notificationPathPrefix);
     await _markRead(id);
     _navigate?.call(route);
   }
@@ -372,6 +391,7 @@ class PushService with WidgetsBindingObserver {
 
   void _showForeground(RemoteMessage message) {
     final n = _notificationFromMessage(message);
+    _invalidate(n);
     final route = pushDestination(n);
     final body = n.message.isEmpty
         ? 'You have a new Zentra update.'
@@ -418,6 +438,7 @@ class PushService with WidgetsBindingObserver {
 
   void _open(RemoteMessage message) {
     final n = _notificationFromMessage(message);
+    _invalidate(n);
     unawaited(_handlePayload(_encodePayload(n, pushDestination(n))));
   }
 

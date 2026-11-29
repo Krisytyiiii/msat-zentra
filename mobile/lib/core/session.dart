@@ -10,6 +10,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'api_client.dart';
 import 'config.dart';
 import 'push_service.dart';
+import 'cache/cache_warmup.dart';
+import 'cache/query_cache.dart';
 import '../shared/models.dart';
 import '../shared/user_messages.dart';
 
@@ -49,13 +51,24 @@ String mobileLoginDestination(String? role) => switch (role) {
 // Only a local routing hint. API authorization always verifies the JWT server-side.
 String? sessionRoleHint(String? cached, String? token) {
   if (cached != null && cached.isNotEmpty) return cached;
+  return _claim(token, 'role');
+}
+
+/// The account id embedded in the access token. The read cache scopes every
+/// key by it, so it is persisted in Hive at sign-in/restore (the token itself
+/// lives in secure storage and can only be read asynchronously).
+String? sessionSubject(String? token) => _claim(token, 'sub');
+
+String? _claim(String? token, String name) {
   try {
     final parts = token?.split('.') ?? [];
     if (parts.length != 3) return null;
     final claims = jsonDecode(
       utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
     );
-    return claims is Map ? claims['role']?.toString() : null;
+    if (claims is! Map) return null;
+    final value = claims[name]?.toString();
+    return value == null || value.isEmpty ? null : value;
   } catch (_) {
     return null;
   }
@@ -79,6 +92,23 @@ class AuthNotifier extends StateNotifier<AuthState> {
     if (token == null || revision != _sessionRevision || !mounted) return;
     final box = Hive.box(AppConfig.portalBox);
     final role = sessionRoleHint(box.get('role') as String?, token);
+    // Cache identity is best-effort; a Hive failure must not block a session
+    // restore (the API still authorizes every request server-side).
+    try {
+      final userId = sessionSubject(token);
+      if (role != null && box.get('role') != role) {
+        // Keep the cache key (and the coordinator header check) in sync even
+        // when an older install only stored the role inside the token.
+        await box.put('role', role);
+      }
+      if (userId != null && box.get('userId') != userId) {
+        await box.put('userId', userId);
+        // A token minted for another account is an account hand-off.
+        QueryCache.active?.purgeAll();
+      }
+    } catch (_) {
+      // The read cache simply stays scoped by the previous identity.
+    }
     // Role is re-hydrated lazily via overview for staff; portal sessions
     // persist both values so cold-start redirects land in the right shell.
     state = AuthState(
@@ -123,12 +153,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
           api.refreshCookieFrom(res) ?? data['refreshToken']?.toString();
       await api.saveSession(access: access, refresh: refresh);
       final box = Hive.box(AppConfig.portalBox);
+      final userId = sessionSubject(access);
+      if (userId != null) await box.put('userId', userId);
       await box.put('portal', portal);
       await box.put('role', role!);
       if (portal != 'staff') {
         // Staff term headers never apply to portals; clear stale scope.
         await Hive.box(AppConfig.termScopeBox).clear();
       }
+      // A new sign-in never inherits the previous account's read cache.
+      QueryCache.active?.purgeAll();
+      CacheWarmup.reset();
       state = AuthState(loggedIn: true, role: role, portal: portal);
       // Register this device for push notifications now that a session exists.
       // Force a re-send: signing in on a device that already held a token must
@@ -152,6 +187,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
     ++_sessionRevision;
     // Stop pushes to this device before the access token is discarded.
     await PushService.instance.unregister();
+    QueryCache.active?.purgeAll();
+    CacheWarmup.reset();
     await api.logout();
     await Hive.box(AppConfig.portalBox).clear();
     state = const AuthState();
@@ -185,11 +222,15 @@ class TermNotifier extends StateNotifier<Term?> {
     await box.put('termId', t.id);
     await box.put('scope', t.toJson());
     state = t;
+    // Keys are term-scoped, so the previous term's reads can never be hit
+    // again. Drop them instead of letting them occupy the bounded box.
+    QueryCache.active?.onTermChanged();
   }
 
   Future<void> clear() async {
     await Hive.box(AppConfig.termScopeBox).clear();
     state = null;
+    QueryCache.active?.purgeAll();
   }
 }
 

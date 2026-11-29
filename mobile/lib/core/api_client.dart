@@ -13,6 +13,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import 'config.dart';
 import 'save_history.dart';
+import 'cache/cache_interceptor.dart';
+import 'cache/query_cache.dart';
 import '../shared/models.dart';
 
 final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
@@ -29,6 +31,12 @@ class ApiClient {
       connectTimeout: const Duration(seconds: 15),
       receiveTimeout: const Duration(seconds: 20),
     ));
+    // First in the chain: a cache hit is answered before the secure-storage
+    // token read, and a miss continues into the auth interceptor.
+    final cache = QueryCache.active;
+    if (cache != null) {
+      dio.interceptors.add(CacheInterceptor(cache, dio));
+    }
     dio.interceptors.add(InterceptorsWrapper(
       onRequest: (opts, handler) async {
         final token = await _storage.read(key: AppConfig.accessTokenKey);
@@ -73,6 +81,9 @@ class ApiClient {
             _refreshFlight = null;
             if (token != null) {
               req.headers['Authorization'] = 'Bearer $token';
+              // The retry must test the fresh token against the server, not a
+              // cached payload from before the refresh.
+              req.extra[CacheInterceptor.bypassKey] = true;
               final res = await dio.fetch(req);
               return handler.resolve(res);
             }

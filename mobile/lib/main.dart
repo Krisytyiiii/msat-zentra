@@ -2,15 +2,20 @@
 // Reuses the SAME Express + Prisma API as the Next.js web app.
 // Run: flutter run --dart-define=API_BASE_URL=http://10.0.2.2:4000
 
+import 'dart:async';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'core/api_client.dart';
+import 'core/cache/cache_warmup.dart';
+import 'core/cache/query_cache.dart';
 import 'core/config.dart';
+import 'core/notifications.dart' show notificationsProvider;
 import 'core/push_service.dart';
-import 'core/session.dart' show authProvider;
+import 'core/session.dart' show authProvider, termProvider;
 import 'core/sync_outbox.dart';
 import 'design/theme.dart';
 import 'design/splash_screen.dart';
@@ -28,7 +33,20 @@ Future<void> main() async {
   await Hive.openBox(AppConfig.cacheBox);
   await Hive.openBox(AppConfig.bamaBox);
   await Hive.openBox(AppConfig.saveHistoryBox);
+  await Hive.openBox(AppConfig.queryCacheBox);
   await openThemeSettingsBox();
+  // Read cache: installed before runApp so every ApiClient built later adds
+  // the interceptor. A cold start can then paint the landing screen from disk.
+  final readCache = QueryCache(
+    box: Hive.box(AppConfig.queryCacheBox),
+    portalBox: Hive.box(AppConfig.portalBox),
+    termBox: Hive.box(AppConfig.termScopeBox),
+    schema: AppConfig.queryCacheSchema,
+  );
+  if (AppConfig.queryCacheEnabled) {
+    await readCache.pruneOnBoot();
+    QueryCache.install(readCache);
+  }
   // Must be registered before runApp; the OS may deliver a background frame
   // as soon as the process starts.
   FirebaseMessaging.onBackgroundMessage(zentraPushBackgroundHandler);
@@ -42,11 +60,75 @@ class ZentraApp extends ConsumerStatefulWidget {
   ConsumerState<ZentraApp> createState() => _ZentraAppState();
 }
 
-class _ZentraAppState extends ConsumerState<ZentraApp> {
+class _ZentraAppState extends ConsumerState<ZentraApp>
+    with WidgetsBindingObserver {
+  Timer? _warmTimer;
+  DateTime? _pausedAt;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _bootPush());
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _bootPush();
+      _scheduleWarmup();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _warmTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _pausedAt = DateTime.now();
+      return;
+    }
+    if (state != AppLifecycleState.resumed) return;
+    final pausedAt = _pausedAt;
+    _pausedAt = null;
+    // A quick app switch should not throw away a screen that was just loaded.
+    // After a real pause, every entry revalidates when it is next read.
+    if (pausedAt == null ||
+        DateTime.now().difference(pausedAt) > const Duration(seconds: 15)) {
+      QueryCache.active?.markResumed();
+      // The inbox is the one read that can change while the app is closed;
+      // refresh the badge even when no push was delivered.
+      ref.invalidate(notificationsProvider);
+    }
+    _scheduleWarmup();
+  }
+
+  /// Debounced so a login + term selection + lazy role restore only warms the
+  /// final scope once.
+  void _scheduleWarmup() {
+    _warmTimer?.cancel();
+    _warmTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) unawaited(_warmCache());
+    });
+  }
+
+  Future<void> _warmCache() async {
+    final auth = ref.read(authProvider);
+    if (!auth.loggedIn) return;
+    final portal = auth.portal ?? 'staff';
+    final term = portal == 'staff' ? ref.read(termProvider) : null;
+    if (portal == 'staff' && auth.role != 'adm_coordinator' && term == null) {
+      return;
+    }
+    final box = Hive.box(AppConfig.portalBox);
+    await CacheWarmup.run(
+      api: ref.read(apiClientProvider),
+      userId: QueryCache.active?.userId,
+      role: auth.role,
+      portal: portal,
+      termId: portal == 'staff' ? term?.id : box.get('termId')?.toString(),
+      childId: box.get('childId')?.toString(),
+    );
   }
 
   /// Boots FCM after the router exists, then replays a tap that cold-started
@@ -55,6 +137,12 @@ class _ZentraAppState extends ConsumerState<ZentraApp> {
     PushService.instance.attach(
       api: ref.read(apiClientProvider),
       navigate: (route) => ref.read(routerProvider).go(route),
+      onNotification: (_) {
+        // The push payload invalidated the read cache; drop the mounted inbox
+        // query too so the unread badge updates without waiting for a refetch.
+        if (!mounted) return;
+        ref.invalidate(notificationsProvider);
+      },
     );
     await PushService.instance.start();
     final initial = await PushService.instance.takeInitialRoute();
@@ -70,6 +158,10 @@ class _ZentraAppState extends ConsumerState<ZentraApp> {
       if (next.loggedIn && next.role != null) {
         PushService.instance.register();
       }
+      if (next.loggedIn) _scheduleWarmup();
+    });
+    ref.listen(termProvider, (previous, next) {
+      if (next != null) _scheduleWarmup();
     });
     final router = ref.watch(routerProvider);
     final mode = ref.watch(themeSettingsProvider.select((s) => s.mode));

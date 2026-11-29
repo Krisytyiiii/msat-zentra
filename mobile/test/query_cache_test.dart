@@ -1,0 +1,241 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:zentra_mobile/core/cache/cache_policy.dart';
+import 'package:zentra_mobile/core/cache/query_cache.dart';
+import 'package:zentra_mobile/core/config.dart';
+
+const _storeBox = 'zentra.test.query';
+
+QueryCache makeCache({
+  String user = 'user-1',
+  String role = 'adviser',
+  String? year = 'year-1',
+  String? term = 'term-1',
+}) {
+  final portal = Hive.box(AppConfig.portalBox);
+  final termBox = Hive.box(AppConfig.termScopeBox);
+  portal.put('userId', user);
+  portal.put('role', role);
+  if (year == null) {
+    termBox.delete('schoolYearId');
+  } else {
+    termBox.put('schoolYearId', year);
+  }
+  if (term == null) {
+    termBox.delete('termId');
+  } else {
+    termBox.put('termId', term);
+  }
+  return QueryCache(
+    box: Hive.box(_storeBox),
+    portalBox: portal,
+    termBox: termBox,
+    schema: 1,
+  );
+}
+
+RequestOptions req({
+  String path = '/api/teacher/advisory/students',
+  Map<String, dynamic>? query,
+}) => RequestOptions(path: path, method: 'GET', queryParameters: query);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    await Hive.openBox(_storeBox, bytes: Uint8List(0));
+    await Hive.openBox(AppConfig.portalBox, bytes: Uint8List(0));
+    await Hive.openBox(AppConfig.termScopeBox, bytes: Uint8List(0));
+  });
+
+  setUp(() async {
+    await Hive.box(_storeBox).clear();
+    QueryCache.install(null);
+  });
+
+  tearDownAll(() async {
+    QueryCache.install(null);
+    await Hive.close();
+  });
+
+  test('policy allowlist covers the desks and excludes documents', () {
+    final overview = cachePolicyForGet('/api/teacher/overview');
+    expect(overview, isNotNull);
+    expect(overview!.disk, isTrue);
+
+    final myLoad = cachePolicyForGet('/api/teacher/my-load');
+    expect(myLoad, isNotNull);
+
+    final roster = cachePolicyForGet('/api/teacher/advisory/students');
+    expect(roster, isNotNull);
+
+    final gradebook = cachePolicyForGet('/api/teacher/grading/classes/a|b');
+    expect(gradebook, isNotNull);
+    expect(gradebook!.disk, isFalse);
+
+    final pdf = cachePolicyForGet('/api/anecdotal/abc/pdf');
+    expect(pdf, isNull);
+    expect(cachePolicyForGet('/api/teacher/settings/photo'), isNull);
+    expect(cachePolicyForGet('/api/auth/login'), isNull);
+    expect(cachePolicyForGet('/api/student/home'), isNotNull);
+    expect(cachePolicyForGet('/api/parent/children/abc/home'), isNotNull);
+    expect(cachePolicyForGet('/api/parent/children'), isNotNull);
+  });
+
+  test('keys are scoped by account, role, term and query order', () {
+    final cache = makeCache();
+    final base = cache.keyFor(req());
+    expect(base, isNotNull);
+    expect(cache.keyFor(req()), base);
+
+    portalUserId('user-2');
+    expect(cache.keyFor(req()), isNot(base));
+
+    final other = makeCache(term: 'term-2');
+    expect(other.keyFor(req()), isNot(base));
+
+    final coordinator = makeCache(role: 'adm_coordinator');
+    expect(coordinator.keyFor(req()), isNot(base));
+
+    final cache3 = makeCache();
+    expect(
+      cache3.keyFor(req(query: {'b': 2, 'a': 1})),
+      cache3.keyFor(req(query: {'a': 1, 'b': 2})),
+    );
+    expect(
+      cache3.keyFor(req(query: {'a': 1})),
+      isNot(cache3.keyFor(req(query: {'a': 2}))),
+    );
+  });
+
+  test('no cached identity means no cache key', () {
+    final cache = makeCache();
+    Hive.box(AppConfig.portalBox).delete('userId');
+    expect(cache.keyFor(req()), isNull);
+  });
+
+  test('freshness, resume staleness and maxStale', () {
+    final cache = makeCache();
+    final key = cache.keyFor(req())!;
+    final policy = const CachePolicy(
+      ttl: Duration(minutes: 1),
+      mode: CacheMode.grace,
+    );
+    final entry = cache.write(key, '/api/teacher/advisory/students', {
+      'students': [],
+    }, policy);
+    expect(entry, isNotNull);
+    expect(cache.isFresh(entry!, policy), isTrue);
+    expect(cache.read(key, policy)!.body, contains('students'));
+
+    cache.markResumed();
+    expect(cache.isFresh(entry, policy), isFalse);
+
+    final expired = const CachePolicy(
+      ttl: Duration(minutes: 1),
+      mode: CacheMode.grace,
+      maxStale: Duration.zero,
+    );
+    cache.markResumed();
+    expect(cache.read(key, expired), isNull);
+  });
+
+  test('purging one account leaves the other account readable', () {
+    final cache = makeCache(user: 'user-1');
+    final keyA = cache.keyFor(req())!;
+    cache.write(keyA, '/api/teacher/advisory/students', {'a': 1}, _policy);
+    portalUserId('user-2');
+    final keyB = cache.keyFor(req())!;
+    cache.write(keyB, '/api/teacher/advisory/students', {'b': 2}, _policy);
+
+    cache.purgeCurrentUser();
+    expect(cache.read(keyB, _policy), isNull);
+    expect(cache.read(keyA, _policy), isNotNull);
+  });
+
+  test('path invalidation only drops the matching reads', () {
+    final cache = makeCache();
+    final students = cache.keyFor(req())!;
+    final inbox = cache.keyFor(req(path: '/api/notifications/'))!;
+    cache.write(students, '/api/teacher/advisory/students', {'a': 1}, _policy);
+    cache.write(inbox, '/api/notifications/', {'rows': []}, _policy);
+
+    cache.invalidatePath('/api/notifications');
+    expect(cache.read(students, _policy), isNotNull);
+    expect(cache.read(inbox, _policy), isNull);
+  });
+
+  test('push invalidation drops the inbox and the source reads', () {
+    final cache = makeCache();
+    final inbox = cache.keyFor(req(path: '/api/notifications/'))!;
+    final interventions = cache.keyFor(
+      req(path: '/api/teacher/advisory/interventions'),
+    )!;
+    final students = cache.keyFor(req())!;
+    cache.write(inbox, '/api/notifications/', {'rows': []}, _policy);
+    cache.write(interventions, '/api/teacher/advisory/interventions', {
+      'rows': [],
+    }, _policy);
+    cache.write(students, '/api/teacher/advisory/students', {
+      'rows': [],
+    }, _policy);
+
+    cache.invalidateForNotification(
+      sourceTable: 'interventions',
+      type: 'intervention_detected',
+    );
+    expect(cache.read(inbox, _policy), isNull);
+    expect(cache.read(interventions, _policy), isNull);
+    expect(cache.read(students, _policy), isNotNull);
+  });
+
+  test(
+    'disk tier survives a new store instance and prunes old schemas',
+    () async {
+      final cache = makeCache();
+      final key = cache.keyFor(req(path: '/api/teacher/overview'))!;
+      cache.write(key, '/api/teacher/overview', {
+        'kpi': {},
+      }, _policy.copyWith(disk: true));
+
+      final reopened = makeCache();
+      final hit = reopened.read(key, _policy.copyWith(disk: true));
+      expect(hit, isNotNull);
+      expect(hit!.body, contains('kpi'));
+
+      await Hive.box(_storeBox)
+          .put('v0|legacy', {'v': 0, 'at': 0, 'ms': 1, 'b': '{}'});
+      await reopened.pruneOnBoot();
+      expect(Hive.box(_storeBox).get('v0|legacy'), isNull);
+    },
+  );
+
+  test('term change only keeps the selected teacher scope', () {
+    final cache = makeCache(term: 'term-1');
+    final term1 = cache.keyFor(req(path: '/api/teacher/overview'))!;
+    cache.write(term1, '/api/teacher/overview', {'term': 1}, _policy);
+
+    Hive.box(AppConfig.termScopeBox).put('termId', 'term-2');
+    cache.onTermChanged();
+    expect(cache.read(term1, _policy), isNull);
+
+    final term2 = cache.keyFor(req(path: '/api/teacher/overview'))!;
+    cache.write(term2, '/api/teacher/overview', {'term': 2}, _policy);
+    expect(cache.read(term2, _policy), isNotNull);
+  });
+
+  test('oversized payloads are not stored', () {
+    final cache = makeCache();
+    final key = cache.keyFor(req(path: '/api/teacher/overview'))!;
+    final huge = {'rows': List.filled(600000, 'x').join()};
+    expect(cache.write(key, '/api/teacher/overview', huge, _policy), isNull);
+    expect(cache.read(key, _policy), isNull);
+  });
+}
+
+const _policy = CachePolicy(ttl: Duration(minutes: 1), mode: CacheMode.grace);
+
+void portalUserId(String id) => Hive.box(AppConfig.portalBox).put('userId', id);

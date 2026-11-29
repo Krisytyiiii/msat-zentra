@@ -29,4 +29,15 @@ class AppConfig {
   static const cacheBox = 'zentra.cache';
   static const bamaBox = 'zentra.bama';
   static const saveHistoryBox = 'zentra.save-history';
+
+  /// Read-cache store (raw GET payloads). Separate from [cacheBox], which is
+  /// the attendance draft box and must never be wiped by cache housekeeping.
+  static const queryCacheBox = 'zentra.query';
+  static const queryCacheSchema = 1;
+
+  /// Compile-time kill switch: `--dart-define=ZENTRA_QUERY_CACHE=false`.
+  static const queryCacheEnabled = bool.fromEnvironment(
+    'ZENTRA_QUERY_CACHE',
+    defaultValue: true,
+  );
 }

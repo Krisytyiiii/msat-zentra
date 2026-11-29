@@ -63,7 +63,6 @@ final teachingWeekProvider = FutureProvider.autoDispose<TeachingWeek>((
     final response = await api.dio.get(
       '/api/teacher/my-load',
       cancelToken: cancel,
-      options: Options(headers: {'x-zentra-fresh': '1'}),
     );
     final json = Map<String, dynamic>.from(response.data as Map);
     final classes = [
