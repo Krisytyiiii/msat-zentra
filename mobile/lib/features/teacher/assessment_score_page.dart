@@ -323,7 +323,8 @@ class _ScoreState extends ConsumerState<AssessmentScorePage> {
   }
 
   bool _changed(RecordLearner learner) {
-    if (learner.locked) return false;
+    // A locked final is only the SF10 auto-fill basis: it does not freeze the
+    // assessment scores, so locked learners stay editable like everyone else.
     final raw = _controllers[learner.id]?.text.trim() ?? '';
     final baseline = _queued[learner.id] ?? _saved[learner.id];
     if (raw.isEmpty && baseline == null) return false;
@@ -1073,9 +1074,7 @@ class _ScoreState extends ConsumerState<AssessmentScorePage> {
   Widget _row(RecordLearner learner, RecordAssessment assessment) {
     final changed = _changed(learner);
     final error = _rowErrors[learner.id];
-    final status = learner.locked
-        ? 'Locked'
-        : error != null
+    final status = error != null
         ? 'Failed'
         : changed
         ? 'Unsaved'
@@ -1099,6 +1098,7 @@ class _ScoreState extends ConsumerState<AssessmentScorePage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ZIdentityTile(
                 name: learner.displayName,
@@ -1129,7 +1129,10 @@ class _ScoreState extends ConsumerState<AssessmentScorePage> {
                 ),
               ),
               const SizedBox(width: 8),
-              Flexible(
+              // Status stays pinned to the card's top-right corner, level with
+              // the learner's name instead of floating at the row's centre.
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
                 child: ZStatusPill(
                   text: status,
                   tone: error != null
@@ -1156,8 +1159,7 @@ class _ScoreState extends ConsumerState<AssessmentScorePage> {
                 child: TextFormField(
                   key: ValueKey('assessment-score-${learner.id}'),
                   controller: _controllers[learner.id],
-                  enabled:
-                      !_saving && !_reviewing && !_stale && !learner.locked,
+                  enabled: !_saving && !_reviewing && !_stale,
                   decoration: InputDecoration(
                     labelText: 'Score',
                     suffixText: '/ ${gradeNumber(assessment.maxScore)}',

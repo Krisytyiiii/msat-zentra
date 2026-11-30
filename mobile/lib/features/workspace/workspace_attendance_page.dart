@@ -458,6 +458,8 @@ class _AttendanceState extends ConsumerState<WorkspaceAttendancePage>
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       ZIdentityTile(
                                         name: pair.subjectName,
@@ -495,10 +497,18 @@ class _AttendanceState extends ConsumerState<WorkspaceAttendancePage>
                                       ),
                                       if (pair.gradeLevel != null) ...[
                                         const SizedBox(width: 8),
-                                        ZStatusPill(
-                                          text: pair.gradeLevel!,
-                                          tone: StatusTone.blue,
-                                          label: 'Grade level',
+                                        // Grade stays pinned to the card's
+                                        // top-right rather than floating at the
+                                        // row's vertical centre.
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 1,
+                                          ),
+                                          child: ZStatusPill(
+                                            text: pair.gradeLevel!,
+                                            tone: StatusTone.blue,
+                                            label: 'Grade level',
+                                          ),
                                         ),
                                       ],
                                     ],

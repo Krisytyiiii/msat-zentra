@@ -430,7 +430,14 @@ class _GradebookCard extends StatelessWidget {
               if (pct != null)
                 ClipRRect(
                   borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(value: pct, minHeight: 6),
+                  child: LinearProgressIndicator(
+                    value: pct,
+                    minHeight: 6,
+                    // The desk base's primary is near-black; the completion
+                    // line uses the app's blue accent instead.
+                    color: const Color(0xFF2563EB),
+                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                  ),
                 ),
               const SizedBox(height: 4),
               Text(

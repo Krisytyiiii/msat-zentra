@@ -448,6 +448,7 @@ class _AdvisoryListState extends ConsumerState<AdvisoryListPage> {
                 child: Column(
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         ZIdentityTile(
                           name: student.name,
@@ -461,9 +462,14 @@ class _AdvisoryListState extends ConsumerState<AdvisoryListPage> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        RiskBadge(
-                          key: ValueKey('risk-${student.studentId}'),
-                          level: student.riskLevel,
+                        // Risk status stays pinned to the card's top-right
+                        // rather than floating at the row's centre.
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: RiskBadge(
+                            key: ValueKey('risk-${student.studentId}'),
+                            level: student.riskLevel,
+                          ),
                         ),
                       ],
                     ),
@@ -565,11 +571,15 @@ Widget advisoryLearnerPreview() => MaterialApp(
       padding: EdgeInsets.all(12),
       child: _LearnerCard(
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: _Identity(name: 'Preview learner', lrn: '000000000000'),
             ),
-            RiskBadge(level: 'Low'),
+            Padding(
+              padding: EdgeInsets.only(top: 1),
+              child: RiskBadge(level: 'Low'),
+            ),
           ],
         ),
       ),

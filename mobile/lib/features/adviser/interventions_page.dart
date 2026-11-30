@@ -517,6 +517,7 @@ class _InterventionsPageState extends ConsumerState<InterventionsPage>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Builder(
                                 builder: (_) {
@@ -562,7 +563,12 @@ class _InterventionsPageState extends ConsumerState<InterventionsPage>
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              RiskBadge(level: row.level),
+                              // Risk status stays pinned to the card's top-right
+                              // rather than floating at the row's centre.
+                              Padding(
+                                padding: const EdgeInsets.only(top: 1),
+                                child: RiskBadge(level: row.level),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 8),

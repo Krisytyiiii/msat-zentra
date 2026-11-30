@@ -442,18 +442,21 @@ void main() {
     },
   );
 
-  testWidgets('unchanged values do not write and locked cells cannot edit', (
+  testWidgets('unchanged values do not write and locked cells stay editable', (
     tester,
   ) async {
     final api = GradeApi();
     addTearDown(() => api.dio.close(force: true));
-    await mount(tester, api);
-    await tester.tap(score());
-    await tester.pumpAndSettle();
-    final locked = tester.widget<TextFormField>(
-      find.byKey(const ValueKey('assessment-score-locked')),
+    // Mount the editor directly: this test is about the lock gate, not the
+    // Class Record navigation covered by the deep-link suite.
+    await mount(
+      tester,
+      api,
+      initialLocation: '/workspace/classes/subject%7Csection/assessments/quiz',
     );
-    expect(locked.enabled, isFalse);
+    final locked = find.byKey(const ValueKey('assessment-score-locked'));
+    expect(tester.widget<TextFormField>(locked).enabled, isTrue);
+    // Nothing changed yet: saving stays disabled and nothing is written.
     expect(
       tester
           .widget<FilledButton>(
@@ -464,6 +467,18 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(api.requests.where((r) => r.method == 'POST'), isEmpty);
+    // A locked final no longer freezes its assessment scores.
+    await tester.enterText(locked, '19');
+    await tester.pump();
+    await saveScores(tester);
+    await tester.pumpAndSettle();
+    final post = api.requests.singleWhere((r) => r.method == 'POST');
+    expect(post.path, '/api/grades/assessments/quiz/scores');
+    expect(post.data, {
+      'scores': [
+        {'studentId': 'locked', 'rawScore': 19},
+      ],
+    });
   });
 
   testWidgets('failed save retains entered score for retry', (tester) async {

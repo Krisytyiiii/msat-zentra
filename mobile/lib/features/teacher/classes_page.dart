@@ -313,6 +313,7 @@ class _ClassesPageState extends ConsumerState<ClassesPage>
           child: Column(
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ZIdentityTile(
                     name: entry.subject,
@@ -342,10 +343,15 @@ class _ClassesPageState extends ConsumerState<ClassesPage>
                     ),
                   ),
                   const SizedBox(width: 8),
-                  ZStatusPill(
-                    text: entry.grade,
-                    tone: StatusTone.blue,
-                    label: 'Grade level',
+                  // Grade stays pinned to the card's top-right rather than
+                  // floating at the row's vertical centre.
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: ZStatusPill(
+                      text: entry.grade,
+                      tone: StatusTone.blue,
+                      label: 'Grade level',
+                    ),
                   ),
                 ],
               ),

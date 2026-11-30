@@ -74,9 +74,7 @@ class AdmCaseCard extends StatelessWidget {
           child: Column(
             children: [
               Row(
-                crossAxisAlignment: topRight == null
-                    ? CrossAxisAlignment.center
-                    : CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ZIdentityTile(
                     key: const ValueKey('adm-avatar'),
@@ -109,18 +107,23 @@ class AdmCaseCard extends StatelessWidget {
                   ),
                   if (showStatusPill) ...[
                     const SizedBox(width: 8),
+                    // Status stays pinned to the card's top-right rather than
+                    // floating at the row's vertical centre.
                     Flexible(
-                      child: Align(
-                        alignment: Alignment.topRight,
-                        heightFactor: 1,
-                        child:
-                            topRight ??
-                            ZStatusPill(
-                              text: approved ? 'Approved' : 'Pending',
-                              tone: approved
-                                  ? StatusTone.green
-                                  : StatusTone.amber,
-                            ),
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Align(
+                          alignment: Alignment.topRight,
+                          heightFactor: 1,
+                          child:
+                              topRight ??
+                              ZStatusPill(
+                                text: approved ? 'Approved' : 'Pending',
+                                tone: approved
+                                    ? StatusTone.green
+                                    : StatusTone.amber,
+                              ),
+                        ),
                       ),
                     ),
                   ],
