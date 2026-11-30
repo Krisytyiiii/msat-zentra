@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zentra_mobile/design/adviser_navigation.dart';
 import 'package:zentra_mobile/features/parent/parent_link_prompt.dart';
 import 'package:zentra_mobile/features/parent/parent_portal_pages.dart';
 import 'package:zentra_mobile/services/portal_service.dart';
@@ -20,16 +21,33 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ParentOverviewPage)),
+    );
 
     expect(find.byType(ParentLinkPrompt), findsOneWidget);
     expect(find.text('No linked learners'), findsOneWidget);
     expect(find.text('Link a learner'), findsOneWidget);
+    // The prompt is centred in the space under the desk header.
+    expect(
+      find.ancestor(
+        of: find.byType(ParentLinkPrompt),
+        matching: find.byType(Center),
+      ),
+      findsWidgets,
+    );
 
     await tester.tap(find.text('Link a learner'));
     await tester.pumpAndSettle();
+    // The portal bottom bar is hidden while the link sheet is open.
+    expect(container.read(portalNavigationHiddenProvider), isTrue);
 
     expect(find.text('Send link request'), findsOneWidget);
     expect(find.byKey(const ValueKey('link-learner-lrn')), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(container.read(portalNavigationHiddenProvider), isFalse);
   });
 
   testWidgets('overview greets the guardian and names the monitored learner',

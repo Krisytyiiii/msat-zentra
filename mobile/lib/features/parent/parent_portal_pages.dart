@@ -19,6 +19,21 @@ import '../home/overview_components.dart';
 import '../portal/portal_widgets.dart';
 import 'parent_link_prompt.dart';
 
+/// The childless link prompt, vertically centred in the space the desk header
+/// leaves while keeping clearance for the floating portal navigation.
+Widget _linkPromptFill(BuildContext context) => SliverFillRemaining(
+  hasScrollBody: false,
+  child: Padding(
+    padding: EdgeInsets.fromLTRB(
+      12,
+      8,
+      12,
+      112 + MediaQuery.paddingOf(context).bottom,
+    ),
+    child: const Center(child: ParentLinkPrompt()),
+  ),
+);
+
 // ---------------------------------------------------------------------------
 // Parent Home Page (Dashboard)
 // ---------------------------------------------------------------------------
@@ -106,13 +121,9 @@ class _ParentOverviewState extends ConsumerState<ParentOverviewPage> {
   Widget _noChildBody() {
     return RefreshIndicator(
       onRefresh: _refresh,
-      child: ListView(
+      child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        children: const [
-          SizedBox(height: 24),
-          ParentLinkPrompt(),
-        ],
+        slivers: [_linkPromptFill(context)],
       ),
     );
   }
@@ -432,15 +443,7 @@ class _ParentGradesState extends ConsumerState<ParentGradesPage> {
                 child: _header(context, const AsyncValue.data(null), compact: compact),
               ),
             ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                child: ParentLinkPrompt(),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: SizedBox(height: 112 + MediaQuery.paddingOf(context).bottom),
-            ),
+            _linkPromptFill(context),
           ],
         ),
       );
@@ -685,15 +688,7 @@ class _ParentAttendanceState extends ConsumerState<ParentAttendancePage> {
                 child: _header(context, const AsyncValue.data(null), compact: compact),
               ),
             ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                child: ParentLinkPrompt(),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: SizedBox(height: 112 + MediaQuery.paddingOf(context).bottom),
-            ),
+            _linkPromptFill(context),
           ],
         ),
       );
@@ -1001,15 +996,7 @@ class _ParentScheduleState extends ConsumerState<ParentSchedulePage> {
                 child: _header(context, const AsyncValue.data(null), compact: compact),
               ),
             ),
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
-                child: ParentLinkPrompt(),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: SizedBox(height: 112 + MediaQuery.paddingOf(context).bottom),
-            ),
+            _linkPromptFill(context),
           ],
         ),
       );
@@ -1311,15 +1298,7 @@ class _ParentModulesState extends ConsumerState<ParentModulesPage> {
                 child: _header(context, const AsyncValue.data(null), compact: compact),
               ),
             ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                child: ParentLinkPrompt(),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: SizedBox(height: 112 + MediaQuery.paddingOf(context).bottom),
-            ),
+            _linkPromptFill(context),
           ],
         ),
       );
@@ -1552,15 +1531,7 @@ class _ParentSessionsState extends ConsumerState<ParentSessionsPage> {
                 child: _header(context, const AsyncValue.data(null), compact: compact),
               ),
             ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                child: ParentLinkPrompt(),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: SizedBox(height: 112 + MediaQuery.paddingOf(context).bottom),
-            ),
+            _linkPromptFill(context),
           ],
         ),
       );

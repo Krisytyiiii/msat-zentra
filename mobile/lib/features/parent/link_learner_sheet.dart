@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/adviser_navigation.dart';
 import '../../design/desk_theme.dart';
 import '../../design/overview_theme.dart';
 import '../../services/portal_service.dart';
@@ -11,24 +12,35 @@ import '../../shared/user_messages.dart';
 /// Modal form a guardian uses to ask the school office to link a learner to
 /// this account by LRN. Approval happens on the administrator's desk; this
 /// sheet only files the request.
-Future<void> showLinkLearnerSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (ctx) {
-      final media = MediaQuery.of(ctx);
-      return Padding(
-        padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
-        child: ConstrainedBox(
-          // Content-height sheet: only scrolls when it has to.
-          constraints: BoxConstraints(maxHeight: media.size.height * 0.85),
-          child: const LinkLearnerSheet(),
-        ),
-      );
-    },
-  );
+Future<void> showLinkLearnerSheet(BuildContext context) async {
+  // The sheet is pushed on the shell Navigator, which sits below the portal
+  // Scaffold's bottom bar — hide that bar so it never shows over the sheet.
+  final navigation = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(portalNavigationHiddenProvider.notifier);
+  navigation.state = true;
+  try {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        final media = MediaQuery.of(ctx);
+        return Padding(
+          padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+          child: ConstrainedBox(
+            // Content-height sheet: only scrolls when it has to.
+            constraints: BoxConstraints(maxHeight: media.size.height * 0.85),
+            child: const LinkLearnerSheet(),
+          ),
+        );
+      },
+    );
+  } finally {
+    navigation.state = false;
+  }
 }
 
 const _relationships = ['Mother', 'Father', 'Guardian', 'Sibling', 'Other'];

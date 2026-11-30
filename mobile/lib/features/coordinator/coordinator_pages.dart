@@ -917,58 +917,36 @@ class _ListState extends ConsumerState<CoordinatorListPage>
     overflow: TextOverflow.ellipsis,
   );
 
-  Widget _progressFooter(AdmCaseRow row) {    final completed = row.stage == 'completion';
-    final pillColor = completed
-        ? zLift(context, const Color(0xFF15803D))
-        : zLift(context, const Color(0xFF2563EB));
-    final pillBackground = completed
-        ? zWash(context, const Color(0xFFF0FDF4))
-        : zWash(context, const Color(0xFFEFF6FF));
-    final pillBorder = completed
-        ? zWash(context, const Color(0xFFBBF7D0))
-        : zWash(context, const Color(0xFFBFDBFE));
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: pillBackground,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: pillBorder),
-          ),
-          child: Text(
-            completed ? 'Completed' : 'In progress',
+  /// Enrolled cards carry the progress state in the top-right corner like the
+  /// other desks' status badge (it used to sit in the footer).
+  Widget _enrolledStatusPill(AdmCaseRow row) => ZStatusPill(
+    text: row.stage == 'completion' ? 'Completed' : 'In progress',
+    tone: row.stage == 'completion' ? StatusTone.green : StatusTone.blue,
+  );
+
+  Widget _progressFooter(AdmCaseRow row) => Align(
+    alignment: Alignment.centerRight,
+    child: Text.rich(
+      TextSpan(
+        text: '${row.modulesSubmitted}/${row.modulesTotal}',
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: zInk(context),
+        ),
+        children: [
+          TextSpan(
+            text: ' modules',
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: pillColor,
+              fontWeight: FontWeight.w400,
+              color: zMutedInk(context),
             ),
           ),
-        ),
-        const Spacer(),
-        Text.rich(
-          TextSpan(
-            text: '${row.modulesSubmitted}/${row.modulesTotal}',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: zInk(context),
-            ),
-            children: [
-              TextSpan(
-                text: ' modules',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w400,
-                  color: zMutedInk(context),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+        ],
+      ),
+    ),
+  );
 
   Widget _certificationFooter(AdmCaseRow row) {
     if (row.grade.isEmpty) return const SizedBox.shrink();
@@ -1245,7 +1223,8 @@ class _ListState extends ConsumerState<CoordinatorListPage>
                                       caseData: _caseJson(row),
                                       showStatusPill:
                                           widget.desk == 'referrals' ||
-                                          widget.desk == 'certifications',
+                                          widget.desk == 'certifications' ||
+                                          widget.desk == 'enrolled',
                                       topRight: switch (widget.desk) {
                                         'referrals' => ZStatusPill(
                                           text: row.status.label,
@@ -1255,6 +1234,7 @@ class _ListState extends ConsumerState<CoordinatorListPage>
                                         ),
                                         'certifications' =>
                                           _certificationStatusPill(row),
+                                        'enrolled' => _enrolledStatusPill(row),
                                         _ => null,
                                       },
                                       footer: switch (widget.desk) {
