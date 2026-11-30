@@ -27,3 +27,9 @@ String saveHistoryKey(String owner, String id) =>
 
 String saveReceiptKey(String owner, String id) =>
     '${Uri.encodeComponent(owner)}.receipt.$id';
+
+/// Temp (client-minted) assessment id → the id the server actually created.
+/// Written before the queued create is acknowledged so a retry never creates a
+/// duplicate and queued scores can be re-pointed at the real row.
+String saveAssessmentMapKey(String owner, String tempId) =>
+    '${Uri.encodeComponent(owner)}.assessment.$tempId';

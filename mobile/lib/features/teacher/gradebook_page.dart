@@ -217,9 +217,15 @@ class _State extends ConsumerState<GradebookPage> {
           audience: audience,
           onAssessmentSave: (title, max, selectedAudience, dateGiven) async {
             _checkScope(version);
-            // The id is minted here so an offline create and the scores entered
-            // against it share one id, and a retried create is idempotent.
+            // The temp id is local only: it links the queued create with the
+            // scores entered against it while offline. The real server id wins
+            // whenever it is known (online, or after a later sync).
             final assessmentId = const Uuid().v4();
+            final knownIds = [
+              for (final assessment
+                  in _data?.assessments ?? const <RecordAssessment>[])
+                assessment.id,
+            ];
             final tasks = ref.read(saveTasksProvider);
             final outbox = ref.read(outboxProvider);
             final api = ref.read(apiClientProvider);
@@ -228,13 +234,14 @@ class _State extends ConsumerState<GradebookPage> {
             final expected = '${term?.schoolYearId}:${term?.id}';
             final checkOnline = ref.read(connectivityCheckProvider);
             final body = <String, dynamic>{
-              'id': assessmentId,
               'componentType': type,
               'title': title,
               'maxScore': max,
               'audience': selectedAudience,
               'dateGiven': dateGiven.toUtc().toIso8601String(),
             };
+            String? liveId;
+            var attemptedOnline = false;
             late final SaveTask task;
             task = tasks.submit(
               title: 'Assessment · $title',
@@ -245,6 +252,7 @@ class _State extends ConsumerState<GradebookPage> {
               recovery: {
                 'scope': expected,
                 'assessmentId': assessmentId,
+                'classId': classId,
                 'assessment': Map<String, dynamic>.from(body),
               },
               action: () async {
@@ -255,10 +263,10 @@ class _State extends ConsumerState<GradebookPage> {
                   online = false;
                 }
                 if (online) {
+                  attemptedOnline = true;
                   try {
-                    await service.add(
+                    liveId = await service.add(
                       classId,
-                      id: assessmentId,
                       type: type,
                       title: title,
                       maxScore: max,
@@ -267,15 +275,26 @@ class _State extends ConsumerState<GradebookPage> {
                     );
                     return const SaveTaskResult(saved: 1);
                   } on DioException catch (error) {
-                    // A real HTTP rejection is a form error; only a lost
-                    // connection falls back to the durable queue.
-                    if (error.response != null) throw api.toApiException(error);
+                    // A client-side HTTP rejection is a form error. A lost
+                    // connection or a server 5xx may still have created the
+                    // row, so it goes to the queue and is reconciled first.
+                    final status = error.response?.statusCode;
+                    if (status != null && status < 500) {
+                      throw api.toApiException(error);
+                    }
                   }
                 }
                 final operationId = await outbox.enqueue(
                   method: 'POST',
                   path: Outbox.assessmentCreatePath(classId),
                   body: body,
+                  meta: {
+                    'assessmentId': assessmentId,
+                    'classId': classId,
+                    'knownAssessmentIds': knownIds,
+                    // The online attempt may already have created the row.
+                    'attempted': attemptedOnline,
+                  },
                 );
                 await tasks.trackQueued(task, operationId, 1);
                 return const SaveTaskResult(
@@ -292,7 +311,18 @@ class _State extends ConsumerState<GradebookPage> {
                 task.error ?? 'The assessment could not be saved.',
               );
             }
-            createdId = assessmentId;
+            final finalId = liveId ?? assessmentId;
+            if (liveId != null) {
+              // Use the server's own id so the score editor opens the real row.
+              task.recovery['assessmentId'] = liveId;
+              final assessment = task.recovery['assessment'];
+              if (assessment is Map) assessment['id'] = liveId;
+              task.route =
+                  '/workspace/classes/${Uri.encodeComponent(classId)}'
+                  '/assessments/${Uri.encodeComponent(liveId!)}';
+              tasks.checkpoint(task);
+            }
+            createdId = finalId;
             setState(() => _audience = selectedAudience);
             _invalidate();
             await _load(silent: true);

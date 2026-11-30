@@ -121,7 +121,10 @@ class GradebookService {
       if (schoolYearId != null && op['schoolYearId'] != schoolYearId) continue;
       final body = op['body'];
       if (body is! Map) continue;
-      final id = body['id']?.toString();
+      final meta = op['meta'];
+      final id =
+          (meta is Map ? meta['assessmentId']?.toString() : null) ??
+          body['id']?.toString();
       final type = body['componentType']?.toString();
       if (id == null || id.isEmpty || type == null || !known.add(id)) continue;
       final rawDate = body['dateGiven']?.toString();
@@ -160,7 +163,6 @@ class GradebookService {
 
   Future<String> add(
     String classId, {
-    required String id,
     required String type,
     required String title,
     required double maxScore,
@@ -170,7 +172,6 @@ class GradebookService {
     final response = await api.dio.post(
       '/api/teacher/grading/classes/${Uri.encodeComponent(classId)}/assessments',
       data: {
-        'id': id,
         'componentType': type,
         'title': title,
         'maxScore': maxScore,

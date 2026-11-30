@@ -23,6 +23,7 @@ class SyncApi extends ApiClient {
   bool fail = false, partial = false;
   final requests = <RequestOptions>[];
   Completer<void>? hold;
+  Object? Function(RequestOptions options)? respond;
 
   SyncApi() {
     dio.interceptors.clear();
@@ -31,7 +32,12 @@ class SyncApi extends ApiClient {
         onRequest: (options, handler) async {
           requests.add(options);
           if (hold != null) await hold!.future;
-          if (fail) {
+          final custom = respond?.call(options);
+          if (custom != null) {
+            handler.resolve(
+              Response(requestOptions: options, statusCode: 200, data: custom),
+            );
+          } else if (fail) {
             handler.reject(DioException(requestOptions: options));
           } else {
             handler.resolve(
@@ -90,6 +96,96 @@ void main() {
     await Hive.box(AppConfig.termScopeBox).clear();
   });
   tearDownAll(Hive.close);
+
+  test(
+    'recoverAssessments adopts the server row for old temp scores',
+    () async {
+      const temp = 'TEMP-ASSESSMENT';
+      const real = 'REAL-ASSESSMENT';
+      final api = SyncApi()
+        ..respond = (options) {
+          if (options.method == 'GET' &&
+              options.path.contains('/grading/classes/')) {
+            return <String, dynamic>{
+              'assignment': <String, dynamic>{},
+              'students': <Object>[],
+              'components': [
+                {
+                  'type': 'WRITTEN_WORK',
+                  'assessments': [
+                    {
+                      'id': real,
+                      'title': 'Offline quiz',
+                      'maxScore': 20,
+                      'dateGiven': '2026-11-10',
+                      'audience': 'regular',
+                    },
+                  ],
+                },
+              ],
+            };
+          }
+          return null;
+        };
+      final c = await container(api: api);
+      addTearDown(c.dispose);
+      await Hive.box(AppConfig.termScopeBox)
+          .putAll({'schoolYearId': 'year', 'termId': 'term'});
+      final tasks = c.read(saveTasksProvider);
+      final outbox = c.read(outboxProvider);
+      final body = <String, dynamic>{
+        'componentType': 'WRITTEN_WORK',
+        'title': 'Offline quiz',
+        'maxScore': 20,
+        'audience': 'regular',
+        'dateGiven': '2026-11-10T00:00:00.000Z',
+      };
+
+      final create = tasks.submit(
+        title: 'Assessment · Offline quiz',
+        subtitle: 'Subject · Written Work',
+        route: '/workspace/classes/c1/assessments/$temp',
+        recovery: {
+          'scope': 'year:term',
+          'assessmentId': temp,
+          'classId': 'c1',
+          'assessment': body,
+        },
+        action: () async => const SaveTaskResult(saved: 1),
+      );
+      await create.finished;
+
+      late final SaveTask scoreTask;
+      scoreTask = tasks.submit(
+        title: 'Scores · Offline quiz',
+        subtitle: 'Subject · 1 learner',
+        route: '/workspace/classes/c1/assessments/$temp',
+        recovery: {'scope': 'year:term', 'assessmentId': temp},
+        action: () async {
+          final operationId = await outbox.enqueue(
+            method: 'POST',
+            path: Outbox.assessmentScorePath(temp),
+            body: {'studentId': 'r1', 'rawScore': 9},
+          );
+          await tasks.trackQueued(scoreTask, operationId, 1);
+          return const SaveTaskResult(queued: 1, message: '1 queued');
+        },
+      );
+      await scoreTask.finished;
+      expect(outbox.pending.single['path'], Outbox.assessmentScorePath(temp));
+
+      await tasks.recoverAssessments();
+
+      expect(
+        Hive.box(AppConfig.saveHistoryBox)
+            .get(saveAssessmentMapKey('alice', temp)),
+        real,
+      );
+      expect(outbox.pending.single['path'], Outbox.assessmentScorePath(real));
+      expect(scoreTask.recovery['assessmentId'], real);
+      expect(scoreTask.route, contains(real));
+    },
+  );
 
   test('all entries survive restart, not just the latest five', () async {
     final first = await container();

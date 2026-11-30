@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:zentra_mobile/core/api_client.dart';
 import 'package:zentra_mobile/core/config.dart';
+import 'package:zentra_mobile/core/save_history.dart';
 import 'package:zentra_mobile/core/sync_outbox.dart';
 import 'package:zentra_mobile/features/teacher/gradebook_data.dart';
 import 'package:zentra_mobile/features/teacher/score_saves.dart';
@@ -83,6 +84,7 @@ void main() {
     await Hive.openBox(AppConfig.termScopeBox, bytes: Uint8List(0));
     await Hive.openBox(AppConfig.outboxBox, bytes: Uint8List(0));
     await Hive.openBox(AppConfig.cacheBox, bytes: Uint8List(0));
+    await Hive.openBox(AppConfig.saveHistoryBox, bytes: Uint8List(0));
   });
 
   setUp(() async {
@@ -90,6 +92,7 @@ void main() {
     await Hive.box(AppConfig.termScopeBox).clear();
     await Hive.box(AppConfig.outboxBox).clear();
     await Hive.box(AppConfig.cacheBox).clear();
+    await Hive.box(AppConfig.saveHistoryBox).clear();
     Hive.box(AppConfig.portalBox)
       ..put('userId', 'user-1')
       ..put('role', 'adviser');
@@ -217,6 +220,259 @@ void main() {
     expect(record.assessments.single.title, 'Offline quiz');
     expect(record.assessments.single.type, 'WRITTEN_WORK');
     expect(record.assessments.single.maxScore, 20);
+  });
+
+  test(
+    'a create records the server id and re-points its queued scores',
+    () async {
+      const createPath = '/api/teacher/grading/classes/c1/assessments';
+      const temp = 'TEMP-ASSESSMENT';
+      const real = 'REAL-ASSESSMENT';
+      final box = Hive.box(AppConfig.outboxBox);
+      await box.add({
+        'opId': 'create',
+        'owner': 'user-1',
+        'method': 'POST',
+        'path': createPath,
+        'body': {
+          'componentType': 'WRITTEN_WORK',
+          'title': 'Offline quiz',
+          'maxScore': 20,
+          'audience': 'regular',
+          'dateGiven': '2026-11-10T00:00:00.000Z',
+        },
+        'meta': {
+          'assessmentId': temp,
+          'classId': 'c1',
+          'knownAssessmentIds': <String>[],
+          'attempted': false,
+        },
+        'termId': 'term-1',
+        'schoolYearId': 'year-1',
+      });
+      for (var i = 1; i <= 4; i++) {
+        await box.add({
+          'opId': 'score$i',
+          'owner': 'user-1',
+          'method': 'POST',
+          'path': Outbox.assessmentScorePath(temp),
+          'body': {'studentId': 's$i', 'rawScore': 90},
+          'termId': 'term-1',
+          'schoolYearId': 'year-1',
+        });
+      }
+
+      final adapter = _Adapter((options) {
+        if (options.method == 'GET') return _classRecord();
+        if (options.path.endsWith('/assessments')) return {'id': real};
+        return <String, dynamic>{};
+      });
+      final api = _TokenApi();
+      api.dio.httpClientAdapter = adapter;
+      final outbox = Outbox(api);
+
+      final done = await outbox.flush();
+
+      expect(done, 5);
+      expect(outbox.pendingCount, 0);
+      expect(adapter.paths, contains(createPath));
+      expect(
+        adapter.paths.where(
+          (path) => path == '/api/grades/assessments/$real/score',
+        ),
+        hasLength(4),
+      );
+      expect(
+        adapter.paths.where(
+          (path) => path == '/api/grades/assessments/$temp/score',
+        ),
+        isEmpty,
+      );
+      expect(
+        Hive.box(AppConfig.saveHistoryBox)
+            .get(saveAssessmentMapKey('user-1', temp)),
+        real,
+      );
+    },
+  );
+
+  test(
+    'a lost create response adopts the existing server assessment',
+    () async {
+      const temp = 'TEMP-ASSESSMENT';
+      const real = 'REAL-ASSESSMENT';
+      final box = Hive.box(AppConfig.outboxBox);
+      await box.add({
+        'opId': 'create',
+        'owner': 'user-1',
+        'method': 'POST',
+        'path': Outbox.assessmentCreatePath('c1'),
+        'body': {
+          'componentType': 'WRITTEN_WORK',
+          'title': 'Offline quiz',
+          'maxScore': 20,
+          'audience': 'regular',
+          'dateGiven': '2026-11-10T00:00:00.000Z',
+        },
+        'meta': {
+          'assessmentId': temp,
+          'classId': 'c1',
+          'knownAssessmentIds': <String>['old'],
+          'attempted': true,
+        },
+        'termId': 'term-1',
+        'schoolYearId': 'year-1',
+      });
+      await box.add({
+        'opId': 'score1',
+        'owner': 'user-1',
+        'method': 'POST',
+        'path': Outbox.assessmentScorePath(temp),
+        'body': {'studentId': 's1', 'rawScore': 90},
+        'termId': 'term-1',
+        'schoolYearId': 'year-1',
+      });
+
+      var createPosts = 0;
+      final adapter = _Adapter((options) {
+        if (options.method == 'GET') {
+          return {
+            'assignment': <String, dynamic>{},
+            'students': <Object>[],
+            'components': [
+              {
+                'type': 'WRITTEN_WORK',
+                'assessments': [
+                  {
+                    'id': real,
+                    'title': 'Offline quiz',
+                    'maxScore': 20,
+                    'dateGiven': '2026-11-10',
+                    'audience': 'regular',
+                  },
+                ],
+              },
+            ],
+          };
+        }
+        if (options.path.endsWith('/assessments')) createPosts++;
+        return <String, dynamic>{};
+      });
+      final api = _TokenApi();
+      api.dio.httpClientAdapter = adapter;
+      final outbox = Outbox(api);
+
+      await outbox.flush();
+
+      expect(
+        createPosts,
+        0,
+        reason: 'must adopt the row, not create a duplicate',
+      );
+      expect(outbox.pendingCount, 0);
+      expect(adapter.paths.last, '/api/grades/assessments/$real/score');
+      expect(
+        Hive.box(AppConfig.saveHistoryBox)
+            .get(saveAssessmentMapKey('user-1', temp)),
+        real,
+      );
+    },
+  );
+
+  test('two identical offline creates still create two assessments', () async {
+    const temp1 = 'TEMP-1';
+    const temp2 = 'TEMP-2';
+    const real1 = 'REAL-1';
+    const real2 = 'REAL-2';
+    final body = <String, dynamic>{
+      'componentType': 'WRITTEN_WORK',
+      'title': 'Offline quiz',
+      'maxScore': 20,
+      'audience': 'regular',
+      'dateGiven': '2026-11-10T00:00:00.000Z',
+    };
+    for (final temp in [temp1, temp2]) {
+      await Hive.box(AppConfig.outboxBox).add({
+        'opId': 'create-$temp',
+        'owner': 'user-1',
+        'method': 'POST',
+        'path': Outbox.assessmentCreatePath('c1'),
+        'body': body,
+        'meta': {
+          'assessmentId': temp,
+          'classId': 'c1',
+          'knownAssessmentIds': <String>[],
+        },
+        'termId': 'term-1',
+        'schoolYearId': 'year-1',
+      });
+    }
+
+    var created = 0;
+    final adapter = _Adapter((options) {
+      if (options.method == 'GET') {
+        if (created == 0) return _classRecord();
+        return {
+          'assignment': <String, dynamic>{},
+          'students': <Object>[],
+          'components': [
+            {
+              'type': 'WRITTEN_WORK',
+              'assessments': [
+                {
+                  'id': real1,
+                  'title': 'Offline quiz',
+                  'maxScore': 20,
+                  'dateGiven': '2026-11-10',
+                  'audience': 'regular',
+                },
+              ],
+            },
+          ],
+        };
+      }
+      if (options.path.endsWith('/assessments')) {
+        created++;
+        return {'id': created == 1 ? real1 : real2};
+      }
+      return <String, dynamic>{};
+    });
+    final api = _TokenApi();
+    api.dio.httpClientAdapter = adapter;
+    final outbox = Outbox(api);
+
+    await outbox.flush();
+
+    expect(created, 2, reason: 'the adopted row must not swallow the second');
+    final history = Hive.box(AppConfig.saveHistoryBox);
+    expect(history.get(saveAssessmentMapKey('user-1', temp1)), real1);
+    expect(history.get(saveAssessmentMapKey('user-1', temp2)), real2);
+  });
+
+  test('a stored assessment mapping fixes scores after a crash', () async {
+    const temp = 'TEMP-ASSESSMENT';
+    const real = 'REAL-ASSESSMENT';
+    await Hive.box(AppConfig.saveHistoryBox)
+        .put(saveAssessmentMapKey('user-1', temp), real);
+    await Hive.box(AppConfig.outboxBox).add({
+      'opId': 'score1',
+      'owner': 'user-1',
+      'method': 'POST',
+      'path': Outbox.assessmentScorePath(temp),
+      'body': {'studentId': 's1', 'rawScore': 90},
+      'termId': 'term-1',
+      'schoolYearId': 'year-1',
+    });
+
+    final adapter = _Adapter((options) => <String, dynamic>{});
+    final api = _TokenApi();
+    api.dio.httpClientAdapter = adapter;
+    final outbox = Outbox(api);
+
+    await outbox.flush();
+
+    expect(adapter.paths, ['/api/grades/assessments/$real/score']);
+    expect(outbox.pendingCount, 0);
   });
 
   test('a dropped score save is queued instead of failing', () async {

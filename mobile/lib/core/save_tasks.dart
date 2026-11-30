@@ -37,7 +37,10 @@ class SaveTask {
   }) : recovery = recovery ?? {};
 
   final String id, title, subtitle;
-  final String? route;
+
+  /// Mutable so an offline assessment's temp route can be re-pointed at the
+  /// server id once the create syncs.
+  String? route;
   final Map<String, dynamic> recovery;
   final Future<SaveTaskResult> Function()? action;
   final void Function(SaveTask)? onSettled;
@@ -181,14 +184,16 @@ class SaveTasks extends ChangeNotifier {
       }
     }
     _tasks.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    _remapAssessmentTasks();
     _reconcile();
     _watch = box.watch().listen((event) {
       if (generation != _generation || _disposed) return;
-      if (event.key.toString().startsWith(
-        '${Uri.encodeComponent(owner)}.receipt.',
-      )) {
+      final key = event.key.toString();
+      if (key.startsWith('${Uri.encodeComponent(owner)}.receipt.')) {
         _reconcile();
         _notify();
+      } else if (key.startsWith('${Uri.encodeComponent(owner)}.assessment.')) {
+        _remapAssessmentTasks();
       }
     });
     _notify();
@@ -359,7 +364,11 @@ class SaveTasks extends ChangeNotifier {
     syncError = null;
     _notify();
     try {
+      // Recover temp-id scores left by the pre-reconciliation build first, so
+      // the flush can drain them against the real assessment.
+      await recoverAssessments();
       final done = await _ref.read(outboxProvider).flush();
+      _remapAssessmentTasks();
       if (done > 0) {
         syncRevision++;
         lastSyncedAt = DateTime.now();
@@ -421,6 +430,109 @@ class SaveTasks extends ChangeNotifier {
     // Queued state changed: visible desks must drop the local overlay now.
     syncRevision++;
     _notify();
+  }
+
+  /// One-time recovery for scores queued by an older build against a temp
+  /// assessment id. The create already synced under a server id, so read the
+  /// class record and adopt the matching row, then re-point the queued scores.
+  Future<void> recoverAssessments() async {
+    final box = _box;
+    final owner = _owner;
+    if (box == null || owner == null) return;
+    final pendingTemps = <String>{};
+    for (final task in _tasks) {
+      if (task.queued <= 0) continue;
+      final temp = task.recovery['assessmentId']?.toString();
+      if (temp != null && temp.isNotEmpty) pendingTemps.add(temp);
+    }
+    if (pendingTemps.isEmpty) return;
+    final outbox = _ref.read(outboxProvider);
+    final known = <String>{};
+    final mapPrefix = '${Uri.encodeComponent(owner)}.assessment.';
+    for (final key in box.keys) {
+      final name = key.toString();
+      if (!name.startsWith(mapPrefix)) continue;
+      final value = box.get(key);
+      if (value is String && value.isNotEmpty) known.add(value);
+    }
+    var changed = false;
+    for (final temp in pendingTemps) {
+      if (box.get(saveAssessmentMapKey(owner, temp)) != null) continue;
+      // Only a create that already synced (done) needs recovery; a create
+      // that is still queued is reconciled by Outbox._flush with its own
+      // known-assessment snapshot.
+      final create = _tasks
+          .where(
+            (task) =>
+                task.status == SaveTaskStatus.done &&
+                task.recovery['assessmentId']?.toString() == temp &&
+                task.recovery['assessment'] is Map,
+          )
+          .firstOrNull;
+      if (create == null) continue;
+      final body = Map<String, dynamic>.from(
+        create.recovery['assessment'] as Map,
+      );
+      final classId =
+          create.recovery['classId']?.toString() ??
+          _classIdFromRoute(create.route);
+      if (classId == null || classId.isEmpty) continue;
+      final scope = create.recovery['scope']?.toString() ?? '';
+      final parts = scope.split(':');
+      final year = parts.length == 2 ? parts[0] : null;
+      final term = parts.length == 2 ? parts[1] : null;
+      try {
+        final real = await outbox.reconcileAssessment(
+          classId: classId,
+          body: body,
+          knownAssessmentIds: known.toList(),
+          schoolYearId: year,
+          termId: term,
+        );
+        if (real == null || real.isEmpty) continue;
+        await box.put(saveAssessmentMapKey(owner, temp), real);
+        await outbox.remapAssessmentScores(owner, temp, real);
+        changed = true;
+      } catch (_) {
+        // Offline/transport: keep the queued scores for the next attempt.
+      }
+    }
+    if (changed) {
+      _remapAssessmentTasks();
+      syncRevision++;
+      _notify();
+    }
+  }
+
+  void _remapAssessmentTasks() {
+    final box = _box;
+    final owner = _owner;
+    if (box == null || owner == null) return;
+    var changed = false;
+    for (final task in _tasks) {
+      final temp = task.recovery['assessmentId']?.toString();
+      if (temp == null || temp.isEmpty) continue;
+      final real = box.get(saveAssessmentMapKey(owner, temp));
+      if (real is! String || real.isEmpty || real == temp) continue;
+      task.recovery['assessmentId'] = real;
+      final assessment = task.recovery['assessment'];
+      if (assessment is Map) assessment['id'] = real;
+      final route = task.route;
+      if (route != null) task.route = route.replaceAll(temp, real);
+      _persist(task);
+      changed = true;
+    }
+    if (changed) _notify();
+  }
+
+  String? _classIdFromRoute(String? route) {
+    if (route == null) return null;
+    const marker = '/assessments/';
+    final index = route.indexOf(marker);
+    if (index < 0) return null;
+    const prefix = '/workspace/classes/';
+    if (!route.startsWith(prefix) || index <= prefix.length) return null;
+    return Uri.decodeComponent(route.substring(prefix.length, index));
   }
 
   /// Dismiss only acknowledged work, never failed edits or offline operations.
