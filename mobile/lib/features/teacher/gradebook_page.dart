@@ -1,8 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../design/adviser_navigation.dart';
 
@@ -10,6 +12,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import '../../core/api_client.dart';
 import '../../core/config.dart';
+import '../../core/connectivity.dart';
+import '../../core/save_tasks.dart';
 import '../../core/session.dart';
 import '../../core/sync_outbox.dart';
 import '../../shared/models.dart';
@@ -213,15 +217,82 @@ class _State extends ConsumerState<GradebookPage> {
           audience: audience,
           onAssessmentSave: (title, max, selectedAudience, dateGiven) async {
             _checkScope(version);
-            createdId = await _service.add(
-              classId,
-              type: type,
-              title: title,
-              maxScore: max,
-              audience: selectedAudience,
-              dateGiven: dateGiven,
+            // The id is minted here so an offline create and the scores entered
+            // against it share one id, and a retried create is idempotent.
+            final assessmentId = const Uuid().v4();
+            final tasks = ref.read(saveTasksProvider);
+            final outbox = ref.read(outboxProvider);
+            final api = ref.read(apiClientProvider);
+            final service = _service;
+            final term = ref.read(termProvider);
+            final expected = '${term?.schoolYearId}:${term?.id}';
+            final checkOnline = ref.read(connectivityCheckProvider);
+            final body = <String, dynamic>{
+              'id': assessmentId,
+              'componentType': type,
+              'title': title,
+              'maxScore': max,
+              'audience': selectedAudience,
+              'dateGiven': dateGiven.toUtc().toIso8601String(),
+            };
+            late final SaveTask task;
+            task = tasks.submit(
+              title: 'Assessment · $title',
+              subtitle:
+                  '${_data?.assignment['subjectName'] ?? 'Class Record'} · ${assessmentTypes[type] ?? type}',
+              route:
+                  '/workspace/classes/${Uri.encodeComponent(classId)}/assessments/${Uri.encodeComponent(assessmentId)}',
+              recovery: {
+                'scope': expected,
+                'assessmentId': assessmentId,
+                'assessment': Map<String, dynamic>.from(body),
+              },
+              action: () async {
+                var online = false;
+                try {
+                  online = await checkOnline();
+                } catch (_) {
+                  online = false;
+                }
+                if (online) {
+                  try {
+                    await service.add(
+                      classId,
+                      id: assessmentId,
+                      type: type,
+                      title: title,
+                      maxScore: max,
+                      audience: selectedAudience,
+                      dateGiven: dateGiven,
+                    );
+                    return const SaveTaskResult(saved: 1);
+                  } on DioException catch (error) {
+                    // A real HTTP rejection is a form error; only a lost
+                    // connection falls back to the durable queue.
+                    if (error.response != null) throw api.toApiException(error);
+                  }
+                }
+                final operationId = await outbox.enqueue(
+                  method: 'POST',
+                  path: Outbox.assessmentCreatePath(classId),
+                  body: body,
+                );
+                await tasks.trackQueued(task, operationId, 1);
+                return const SaveTaskResult(
+                  queued: 1,
+                  message: '1 assessment queued',
+                );
+              },
             );
+            await task.finished;
             if (!mounted || version != _scopeVersion) return;
+            if (task.status == SaveTaskStatus.failed) {
+              throw ApiException(
+                'SAVE_FAILED',
+                task.error ?? 'The assessment could not be saved.',
+              );
+            }
+            createdId = assessmentId;
             setState(() => _audience = selectedAudience);
             _invalidate();
             await _load(silent: true);
@@ -255,6 +326,15 @@ class _State extends ConsumerState<GradebookPage> {
           previous?.schoolYearId != next?.schoolYearId) {
         _resetScope();
       }
+    });
+    // A background sync turned queued rows into saved ones; repaint the record
+    // so the queued assessment/score overlays disappear.
+    ref.listen(saveTasksProvider.select((tasks) => tasks.syncRevision), (
+      previous,
+      next,
+    ) {
+      if (previous == next || !mounted || _editorOpen) return;
+      _load(silent: true);
     });
     final data = _data;
     final canPop = ModalRoute.of(context)?.canPop ?? false;

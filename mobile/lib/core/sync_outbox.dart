@@ -41,7 +41,8 @@ class Outbox {
         : null;
     final expectedScope = Zone.current[#saveTaskScope];
     if (expectedScope != null &&
-        '${scope?.get('schoolYearId')}:${scope?.get('termId')}' != expectedScope) {
+        '${scope?.get('schoolYearId')}:${scope?.get('termId')}' !=
+            expectedScope) {
       throw ApiException(
         'SCOPE_CHANGED',
         'The selected term changed. Review your changes before saving.',
@@ -64,6 +65,79 @@ class Outbox {
     for (final v in _box.values) Map<String, dynamic>.from(v as Map),
   ];
   int get pendingCount => _box.length;
+
+  /// Canonical create path so the Class Record overlay and the queue agree.
+  static String assessmentCreatePath(String classId) =>
+      '/api/teacher/grading/classes/${Uri.encodeComponent(classId)}/assessments';
+
+  static String assessmentScorePath(String assessmentId) =>
+      '/api/grades/assessments/${Uri.encodeComponent(assessmentId)}/score';
+
+  /// Assessments created offline and not yet acknowledged by the server.
+  List<Map<String, dynamic>> pendingAssessmentCreates(String classId) {
+    if (!Hive.isBoxOpen(AppConfig.outboxBox)) return const [];
+    final path = assessmentCreatePath(classId);
+    final result = <Map<String, dynamic>>[];
+    for (final value in _box.values) {
+      if (value is! Map) continue;
+      final op = Map<String, dynamic>.from(value);
+      if (op['method']?.toString().toUpperCase() != 'POST') continue;
+      if (op['path'] != path) continue;
+      result.add(op);
+    }
+    return result;
+  }
+
+  bool hasPendingAssessmentCreate(String assessmentId) {
+    if (!Hive.isBoxOpen(AppConfig.outboxBox)) return false;
+    for (final value in _box.values) {
+      if (value is! Map) continue;
+      final op = Map<String, dynamic>.from(value);
+      if (op['method']?.toString().toUpperCase() != 'POST') continue;
+      if (op['path']?.toString().endsWith('/assessments') != true) continue;
+      final body = op['body'];
+      if (body is Map && body['id']?.toString() == assessmentId) return true;
+    }
+    return false;
+  }
+
+  /// Removes specific queued operations (by their op ids). Used when the
+  /// server permanently rejects a queued save and the teacher discards it, so
+  /// one bad operation cannot keep blocking every later write.
+  Future<void> discardOperations(Iterable<String> opIds) async {
+    if (!Hive.isBoxOpen(AppConfig.outboxBox)) return;
+    final ids = opIds.toSet();
+    if (ids.isEmpty) return;
+    final doomed = <dynamic>[];
+    for (final key in _box.keys.toList()) {
+      final value = _box.get(key);
+      if (value is! Map) continue;
+      final op = Map<String, dynamic>.from(value);
+      if (ids.contains(op['opId']?.toString())) doomed.add(key);
+    }
+    if (doomed.isNotEmpty) await _box.deleteAll(doomed);
+  }
+
+  /// Removes a queued assessment and every score queued against it, so a
+  /// permanent server rejection cannot keep blocking the FIFO queue.
+  Future<void> discardAssessmentCreate(String assessmentId) async {
+    if (!Hive.isBoxOpen(AppConfig.outboxBox)) return;
+    final scorePath = assessmentScorePath(assessmentId);
+    final doomed = <dynamic>[];
+    for (final key in _box.keys.toList()) {
+      final value = _box.get(key);
+      if (value is! Map) continue;
+      final op = Map<String, dynamic>.from(value);
+      final path = op['path']?.toString() ?? '';
+      final body = op['body'];
+      final isCreate =
+          path.endsWith('/assessments') &&
+          body is Map &&
+          body['id']?.toString() == assessmentId;
+      if (isCreate || path == scorePath) doomed.add(key);
+    }
+    if (doomed.isNotEmpty) await _box.deleteAll(doomed);
+  }
 
   /// Concurrent sync taps share one FIFO run.
   Future<int> flush() =>

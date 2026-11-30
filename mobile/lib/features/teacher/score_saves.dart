@@ -19,6 +19,7 @@ class ScoreSaveRequest {
     required this.assessmentId,
     required this.jobs,
     required this.queuedIds,
+    this.queuedAssessment = false,
   });
 
   final String assessmentId;
@@ -29,6 +30,10 @@ class ScoreSaveRequest {
   /// Learners that already have an outbox operation: they must stay queued so
   /// the per-cell FIFO order is preserved.
   final Set<String> queuedIds;
+
+  /// The assessment itself is still an outbox create. Its scores must queue
+  /// behind it, even while the device is online.
+  final bool queuedAssessment;
   final savedScores = <String, double>{};
   final queuedScores = <String, double>{};
 }
@@ -82,7 +87,7 @@ Future<ScoreSaveOutcome> runScoreSave({
     final id = job['studentId'] as String;
     // Existing per-cell queued operations retain FIFO ordering; the outbox
     // cannot safely interpret partial-success bulk responses.
-    if (offline || request.queuedIds.contains(id)) {
+    if (offline || request.queuedAssessment || request.queuedIds.contains(id)) {
       await requireScope();
       final operationId = await outbox.enqueue(
         method: 'POST',
@@ -124,7 +129,24 @@ Future<ScoreSaveOutcome> runScoreSave({
       }
       onProgress?.call();
     } on DioException catch (error) {
-      throw api.toApiException(error);
+      // The batch may have been accepted but the acknowledgement lost; every
+      // score row upserts, so queueing the whole batch is safe and keeps the
+      // teacher's work instead of failing the task.
+      if (error.response != null) throw api.toApiException(error);
+      for (final job in batch) {
+        await requireScope();
+        final id = job['studentId'] as String;
+        final operationId = await outbox.enqueue(
+          method: 'POST',
+          path:
+              '/api/grades/assessments/${Uri.encodeComponent(request.assessmentId)}/score',
+          body: job,
+        );
+        await onQueued?.call(operationId, 1);
+        queuedScores[id] = (job['rawScore'] as num).toDouble();
+        request.jobs.remove(job);
+      }
+      onProgress?.call();
     }
   }
   return ScoreSaveOutcome(

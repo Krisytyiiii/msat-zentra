@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api_client.dart';
 import '../../core/connectivity.dart';
+import '../../core/save_tasks.dart';
 import '../../core/session.dart';
 import '../../design/status_palette.dart';
 import '../../design/overview_theme.dart';
@@ -232,6 +233,13 @@ class _AttendanceState extends ConsumerState<WorkspaceAttendancePage>
         philippineTime(ref.read(attendanceClockProvider)()),
       );
       _load();
+    });
+    ref.listen(saveTasksProvider.select((tasks) => tasks.syncRevision), (
+      previous,
+      next,
+    ) {
+      if (previous == next || !mounted) return;
+      _load(silent: true);
     });
     final desk = overviewScreenTheme(Theme.of(context));
     return Theme(

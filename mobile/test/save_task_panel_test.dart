@@ -7,7 +7,9 @@ import 'package:zentra_mobile/core/save_tasks.dart';
 import 'package:zentra_mobile/shared/save_task_panel.dart';
 
 void main() {
-  testWidgets('hidden navigation hides the pill without losing saves', (tester) async {
+  testWidgets('hidden navigation hides the pill without losing saves', (
+    tester,
+  ) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     Future<void> mount(bool enabled) => tester.pumpWidget(
@@ -19,11 +21,13 @@ void main() {
       ),
     );
     await mount(true);
-    container.read(saveTasksProvider).submit(
-      title: 'Scores',
-      subtitle: 'Class',
-      action: () async => const SaveTaskResult(saved: 1),
-    );
+    container
+        .read(saveTasksProvider)
+        .submit(
+          title: 'Scores',
+          subtitle: 'Class',
+          action: () async => const SaveTaskResult(saved: 1),
+        );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('save-task-pill')), findsOneWidget);
     await mount(false);
@@ -80,6 +84,43 @@ void main() {
     expect(find.text('Attendance · Mathematics'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('save-task-dismiss')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('save-task-pill')), findsNothing);
+  });
+
+  testWidgets('a queued assessment can be discarded with its scores', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(body: SaveTaskHost(child: SizedBox())),
+        ),
+      ),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SaveTaskHost)),
+    );
+    container
+        .read(saveTasksProvider)
+        .submit(
+          title: 'Assessment · Quiz',
+          subtitle: 'Rizal · Written Work',
+          recovery: const {'assessmentId': 'a1'},
+          action: () async =>
+              const SaveTaskResult(queued: 1, message: '1 assessment queued'),
+        );
+    await tester.pumpAndSettle();
+    expect(find.text('1 waiting to sync'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('save-task-expand')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Discard queued assessment'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Discard queued assessment'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard queued assessment?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('save-task-pill')), findsNothing);
   });

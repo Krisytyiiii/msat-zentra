@@ -133,6 +133,11 @@ class SaveTasks extends ChangeNotifier {
   bool _expanded = false, _disposed = false, _initialized = false;
   bool syncing = false;
   String? syncError;
+
+  /// Bumped after a background/manual flush actually acknowledged queued work;
+  /// visible desks listen to it and reload their now-stale queued state.
+  int syncRevision = 0;
+  DateTime? lastSyncedAt;
   Box? _box;
   StreamSubscription<BoxEvent>? _watch;
   Future<void> _ready = Future.value();
@@ -354,7 +359,11 @@ class SaveTasks extends ChangeNotifier {
     syncError = null;
     _notify();
     try {
-      await _ref.read(outboxProvider).flush();
+      final done = await _ref.read(outboxProvider).flush();
+      if (done > 0) {
+        syncRevision++;
+        lastSyncedAt = DateTime.now();
+      }
       _reconcile();
     } catch (error) {
       syncError = userMessage(error);
@@ -362,6 +371,56 @@ class SaveTasks extends ChangeNotifier {
       syncing = false;
       _notify();
     }
+  }
+
+  /// Discards a queued offline assessment and every task/score queued against
+  /// it. Only used when the server rejected the create or the teacher
+  /// explicitly gives up; a permanent rejection must not block the FIFO queue.
+  Future<void> discardQueuedAssessment(SaveTask task) async {
+    final assessmentId = task.recovery['assessmentId']?.toString();
+    if (assessmentId == null || assessmentId.isEmpty) return;
+    await _ref.read(outboxProvider).discardAssessmentCreate(assessmentId);
+    final doomed = _tasks
+        .where(
+          (candidate) =>
+              candidate.recovery['assessmentId']?.toString() == assessmentId,
+        )
+        .toList();
+    if (doomed.isEmpty) doomed.add(task);
+    await _discardTasks(doomed);
+  }
+
+  /// Discards one queued/failed save (attendance, scores) by removing only its
+  /// operations. An assessment routes through [discardQueuedAssessment] so its
+  /// scores go with it.
+  Future<void> discardTask(SaveTask task) async {
+    if (task.recovery['assessmentId'] is String) {
+      await discardQueuedAssessment(task);
+      return;
+    }
+    await _ref.read(outboxProvider).discardOperations(task.operations.keys);
+    await _discardTasks([task]);
+  }
+
+  Future<void> _discardTasks(List<SaveTask> doomed) async {
+    for (final candidate in doomed) {
+      _tasks.remove(candidate);
+      final owner = candidate.owner;
+      final box = _box;
+      if (owner == null || box == null) continue;
+      final operations = Map<String, int>.from(candidate.operations);
+      final id = candidate.id;
+      _writes = _writes.catchError((_) {}).then((_) async {
+        await box.delete(saveHistoryKey(owner, id));
+        for (final operation in operations.keys) {
+          await box.delete(saveReceiptKey(owner, operation));
+        }
+      });
+    }
+    if (_tasks.isEmpty) _expanded = false;
+    // Queued state changed: visible desks must drop the local overlay now.
+    syncRevision++;
+    _notify();
   }
 
   /// Dismiss only acknowledged work, never failed edits or offline operations.

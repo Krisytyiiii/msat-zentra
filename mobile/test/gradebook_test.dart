@@ -575,6 +575,49 @@ void main() {
     expect(operation['body'], {'studentId': 'roster:r1', 'rawScore': 10.0});
   });
 
+  testWidgets('saving scores returns to the Grade Record', (tester) async {
+    final api = GradeApi();
+    addTearDown(() => api.dio.close(force: true));
+    await mount(
+      tester,
+      api,
+      initialLocation: '/workspace/classes/subject%7Csection/assessments/quiz',
+    );
+    expect(find.byType(AssessmentScorePage), findsOneWidget);
+
+    await tester.enterText(scoreInput, '9.5');
+    await tester.pump();
+    await saveScores(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AssessmentScorePage), findsNothing);
+    expect(find.text('Grade Record'), findsOneWidget);
+  });
+
+  testWidgets('queued offline scores also return to the Grade Record', (
+    tester,
+  ) async {
+    final api = GradeApi();
+    addTearDown(() => api.dio.close(force: true));
+    offline = true;
+    await mount(
+      tester,
+      api,
+      initialLocation: '/workspace/classes/subject%7Csection/assessments/quiz',
+    );
+    expect(find.byType(AssessmentScorePage), findsOneWidget);
+
+    await tester.enterText(scoreInput, '10');
+    await tester.pump();
+    await saveScores(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AssessmentScorePage), findsNothing);
+    expect(find.text('Grade Record'), findsOneWidget);
+    expect(find.text('Queued'), findsWidgets);
+    expect(Hive.box(AppConfig.outboxBox).length, 1);
+  });
+
   testWidgets('Regular and ADM pools do not mix learners or assessments', (
     tester,
   ) async {

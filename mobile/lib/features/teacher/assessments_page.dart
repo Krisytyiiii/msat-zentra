@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api_client.dart';
+import '../../core/save_tasks.dart';
 import '../../core/session.dart';
 import '../../design/overview_theme.dart';
 import '../../shared/widgets.dart';
@@ -154,6 +155,13 @@ class _AssessmentsState extends ConsumerState<AssessmentsPage>
         _record = null;
         unawaited(_load());
       }
+    });
+    ref.listen(saveTasksProvider.select((tasks) => tasks.syncRevision), (
+      previous,
+      next,
+    ) {
+      if (previous == next || !mounted) return;
+      unawaited(_load(silent: true));
     });
     final desk = overviewScreenTheme(Theme.of(context));
     return Theme(

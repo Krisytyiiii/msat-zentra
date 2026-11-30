@@ -401,13 +401,15 @@ class _ScoreState extends ConsumerState<AssessmentScorePage> {
     final tasks = ref.read(saveTasksProvider);
     final term = ref.read(termProvider);
     final expected = '${term?.schoolYearId}:${term?.id}';
+    final api = ref.read(apiClientProvider);
+    final outbox = ref.read(outboxProvider);
     final request = ScoreSaveRequest(
       assessmentId: widget.assessmentId,
       jobs: List<Map<String, dynamic>>.from(jobs),
       queuedIds: _queued.keys.toSet(),
+      // The assessment create is still queued: scores must follow it.
+      queuedAssessment: outbox.hasPendingAssessmentCreate(widget.assessmentId),
     );
-    final api = ref.read(apiClientProvider);
-    final outbox = ref.read(outboxProvider);
     final service = _service;
     ScoreSaveOutcome? outcome;
     setState(() {
@@ -427,6 +429,7 @@ class _ScoreState extends ConsumerState<AssessmentScorePage> {
           '/assessments/${Uri.encodeComponent(widget.assessmentId)}',
       recovery: {
         'scope': expected,
+        'assessmentId': widget.assessmentId,
         'scores': List<Map<String, dynamic>>.from(jobs),
       },
       subtitle:
@@ -496,14 +499,14 @@ class _ScoreState extends ConsumerState<AssessmentScorePage> {
       ref.invalidate(overviewProvider);
       ref.invalidate(overviewSecondaryProvider);
     }
-    // Everything the user asked to save was acknowledged (or safely queued):
-    // close the editor as before, but never discard a newer edit.
+    // Everything the user asked to save was acknowledged or safely queued:
+    // return straight to the Grade Record (a queued offline save is no longer
+    // a reason to keep the editor open). Never discard a newer edit.
     if (!task.failed &&
         !_stale &&
         _currentScope == _scope &&
         _rowErrors.isEmpty &&
         _error == null &&
-        _notice?.contains('queued') != true &&
         _dirty.isEmpty) {
       setState(() => _allowPop = true);
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -577,6 +580,16 @@ class _ScoreState extends ConsumerState<AssessmentScorePage> {
   Widget build(BuildContext context) {
     ref.listen(termProvider, (_, _) {
       if (_currentScope != _scope) setState(() => _stale = true);
+    });
+    // A background sync acknowledged queued rows; reload so the queued badge
+    // becomes Saved — never over unsaved edits the teacher is typing.
+    ref.listen(saveTasksProvider.select((tasks) => tasks.syncRevision), (
+      previous,
+      next,
+    ) {
+      if (previous == next || !mounted) return;
+      if (_saving || _reviewing || _dirty.isNotEmpty) return;
+      _load();
     });
     final assessment = _assessment;
     final canPop =
@@ -1100,10 +1113,7 @@ class _ScoreState extends ConsumerState<AssessmentScorePage> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ZIdentityTile(
-                name: learner.displayName,
-                seed: learner.id,
-              ),
+              ZIdentityTile(name: learner.displayName, seed: learner.id),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

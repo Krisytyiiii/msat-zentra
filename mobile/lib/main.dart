@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'core/api_client.dart';
+import 'core/auto_sync.dart';
 import 'core/cache/cache_warmup.dart';
 import 'core/cache/query_cache.dart';
 import 'core/config.dart';
@@ -188,8 +189,9 @@ class _ZentraAppState extends ConsumerState<ZentraApp>
               ? DevicePreviewHost(child: app)
               : app;
           // Facebook-style opening: the mark settles in while the first frame
-          // is built underneath, then dissolves into the app.
-          return SplashGate(child: framed);
+          // is built underneath, then dissolves into the app. AutoSync drains
+          // queued offline work as soon as the connection returns.
+          return SplashGate(child: AutoSync(child: framed));
         },
       ),
     );

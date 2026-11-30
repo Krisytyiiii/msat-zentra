@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api_client.dart';
+import '../../core/save_tasks.dart';
 import '../../core/session.dart';
 import '../../design/adviser_navigation.dart';
 import '../../design/overview_theme.dart';
@@ -359,6 +360,13 @@ class _AttendanceRecordPageState extends ConsumerState<AttendanceRecordPage>
       _learners = [];
       _search.clear();
       _load();
+    });
+    ref.listen(saveTasksProvider.select((tasks) => tasks.syncRevision), (
+      previous,
+      next,
+    ) {
+      if (previous == next || !mounted) return;
+      _load(silent: true);
     });
     final term = ref.watch(termProvider);
     final isAdviser = ref.watch(authProvider).role == 'adviser';

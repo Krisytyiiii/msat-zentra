@@ -39,7 +39,8 @@ class SaveTaskHost extends ConsumerWidget {
           right: 16,
           // Match the navigation's SafeArea minimum (not inset + margin),
           // then clear its 60px height with a consistent 8px gap.
-          bottom: media.viewPadding.bottom.clamp(12.0, double.infinity) +
+          bottom:
+              media.viewPadding.bottom.clamp(12.0, double.infinity) +
               60 +
               8 +
               media.viewInsets.bottom,
@@ -128,16 +129,17 @@ class SaveTaskPanel extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    if (!tasks.expanded) _RoundAction(
-                      key: const ValueKey('save-task-dismiss'),
-                      icon: LucideIcons.x,
-                      tooltip: 'Dismiss saved tasks',
-                      onTap: tasks.settledCount == 0
-                          ? null
-                          : tasks.dismissFinished,
-                      color: colors.onSurfaceVariant,
-                      border: colors.outlineVariant,
-                    ),
+                    if (!tasks.expanded)
+                      _RoundAction(
+                        key: const ValueKey('save-task-dismiss'),
+                        icon: LucideIcons.x,
+                        tooltip: 'Dismiss saved tasks',
+                        onTap: tasks.settledCount == 0
+                            ? null
+                            : tasks.dismissFinished,
+                        color: colors.onSurfaceVariant,
+                        border: colors.outlineVariant,
+                      ),
                     if (!tasks.expanded) const SizedBox(width: 6),
                     _RoundAction(
                       key: const ValueKey('save-task-expand'),
@@ -406,6 +408,8 @@ class _TaskRow extends ConsumerWidget {
                   : task.saved > 0
                   ? '${task.saved} saved'
                   : task.subtitle);
+    final discardAssessment = task.recovery['assessmentId'] is String;
+    final discardable = task.failed || task.queued > 0;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       child: Row(
@@ -466,13 +470,25 @@ class _TaskRow extends ConsumerWidget {
               ],
             ),
           ),
+          if (discardable)
+            IconButton(
+              key: ValueKey('save-task-discard-${task.id}'),
+              tooltip: discardAssessment
+                  ? 'Discard queued assessment'
+                  : 'Discard queued save',
+              onPressed: () =>
+                  _discard(context, ref, assessment: discardAssessment),
+              icon: Icon(LucideIcons.trash2, size: 18, color: colors.error),
+            ),
           if (task.canRetry)
             TextButton(
               key: ValueKey('save-task-retry-${task.id}'),
               onPressed: () => ref.read(saveTasksProvider).retry(task.id),
               child: const Text('Retry'),
             )
-          else if (task.failed && task.route != null)
+          else if (task.failed &&
+              task.route != null &&
+              task.recovery['assessmentId'] == null)
             TextButton(
               onPressed: () {
                 final route = task.route!;
@@ -502,5 +518,42 @@ class _TaskRow extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _discard(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool assessment,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(
+          assessment ? 'Discard queued assessment?' : 'Discard queued save?',
+        ),
+        content: Text(
+          assessment
+              ? 'The assessment and every score waiting to sync for it will be removed. This cannot be undone.'
+              : 'The queued changes will be removed. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final tasks = ref.read(saveTasksProvider);
+    if (assessment) {
+      await tasks.discardQueuedAssessment(task);
+    } else {
+      await tasks.discardTask(task);
+    }
   }
 }

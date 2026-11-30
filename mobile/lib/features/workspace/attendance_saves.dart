@@ -104,7 +104,7 @@ Future<SaveTaskResult> runAttendanceSave({
         for (final row in batch) {'studentId': row.key, 'status': row.value},
       ],
     };
-    if (queue) {
+    Future<void> enqueueBatch() async {
       final id = await outbox.enqueue(
         method: 'POST',
         path: '/api/attendance/bulk',
@@ -112,16 +112,28 @@ Future<SaveTaskResult> runAttendanceSave({
       );
       await onQueued?.call(id, batch.length);
       request.queued += batch.length;
+    }
+
+    if (queue) {
+      await enqueueBatch();
     } else {
+      var saved = false;
       try {
         final response = await api.dio.post('/api/attendance/bulk', data: body);
         if ((response.data as Map)['count'] != batch.length) {
           throw const FormatException('Incomplete attendance acknowledgement');
         }
+        saved = true;
       } on DioException catch (error) {
-        throw api.toApiException(error);
+        // A dropped connection mid-save is the same as starting offline: the
+        // marks must land in the durable queue, not fail the whole task.
+        if (error.response == null) {
+          await enqueueBatch();
+        } else {
+          throw api.toApiException(error);
+        }
       }
-      request.saved += batch.length;
+      if (saved) request.saved += batch.length;
     }
     for (final row in batch) {
       request.records.remove(row.key);

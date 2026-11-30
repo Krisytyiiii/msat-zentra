@@ -711,6 +711,15 @@ class _SheetState extends ConsumerState<AttendanceSheetPage>
         });
       }
     });
+    // A background sync acknowledged the queued marks; reload so the sheet
+    // reflects the server instead of the local queue.
+    ref.listen(saveTasksProvider.select((tasks) => tasks.syncRevision), (
+      previous,
+      next,
+    ) {
+      if (previous == next || !mounted || _saving || _reviewing) return;
+      _load(silent: true);
+    });
     final sheet = _sheet;
     final lock = _lock;
     final preparingQr = widget.openQr && !_finishedInitialQr;
