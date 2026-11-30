@@ -867,6 +867,57 @@ void main() {
     });
   });
 
+  testWidgets('coordinator notifications match the adviser inbox and mark all read', (
+    tester,
+  ) async {
+    final api = CoordinatorApi();
+    addTearDown(api.dio.close);
+    final repo = CoordinatorRepository(api);
+    addTearDown(repo.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          authProvider.overrideWith((_) => CoordinatorAuth(api)),
+          coordinatorRepositoryProvider.overrideWithValue(repo),
+          coordinatorInboxProvider.overrideWith(
+            (ref) async => const [
+              ZNotification(
+                id: 'n1',
+                type: 'device_issued',
+                message: 'A learning device was issued.',
+                isRead: false,
+                createdAt: '2026-11-24T08:00:00Z',
+              ),
+              ZNotification(
+                id: 'n2',
+                type: 'announcement',
+                message: 'Reminder for the desk.',
+                isRead: true,
+                createdAt: '2026-11-23T08:00:00Z',
+              ),
+            ],
+          ),
+        ],
+        child: MaterialApp(
+          theme: zWorkspaceTheme(),
+          home: const CoordinatorNotificationsPage(),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('Device issued'), findsOneWidget);
+    expect(find.text('A learning device was issued.'), findsOneWidget);
+    expect(find.text('Reminder for the desk.'), findsOneWidget);
+    expect(find.byType(RefreshIndicator), findsOneWidget);
+    await tester.tap(find.byTooltip('Actions'));
+    await settle(tester);
+    await tester.tap(find.text('Mark all read'));
+    await settle(tester);
+    expect(api.writes.single.path, '/api/notifications/read-all');
+  });
+
   testWidgets('files counters follow the merged cohort lanes', (tester) async {
     final api = CoordinatorApi()
       ..listRows = [
