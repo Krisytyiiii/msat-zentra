@@ -84,7 +84,15 @@ class CacheWarmup {
       } else if (role == 'adviser' || role == 'subject_teacher') {
         reads.addAll([
           (path: '/api/teacher/overview', query: const {'scope': 'critical'}),
+          (path: '/api/teacher/overview', query: const {'scope': 'secondary'}),
+          (path: '/api/teacher/overview/insights', query: const {'days': 14}),
           (path: '/api/teacher/my-load', query: null),
+          // Everything the offline gate, Bama, and attendance access need
+          // before the first tap (see first_time_gate.dart).
+          (path: '/api/teacher/schedule/teachers/me', query: null),
+          (path: '/api/teacher/advisory/sections', query: null),
+          (path: '/api/teacher/grade-flags/options', query: null),
+          (path: '/api/academics/school-years', query: null),
           (path: '/api/notifications/', query: null),
         ]);
         if (role == 'adviser') {
@@ -99,6 +107,9 @@ class CacheWarmup {
           for (final read in batch) _fetch(api, read.path, read.query),
         ]);
       }
+      if (role == 'adviser' || role == 'subject_teacher') {
+        await _warmClassRecords(api);
+      }
     } catch (_) {
       // Warmup is an optimization; a failure must never block the app.
     } finally {
@@ -109,6 +120,40 @@ class CacheWarmup {
   /// Allows a new account/term to warm even when the previous warmup used the
   /// same role (sign-out then sign-in as another teacher, for example).
   static void reset() => _doneFor = null;
+
+  /// Persists the teacher's class records so Class List / Gradebook open on a
+  /// cold offline launch. Bounded so the disk tier (4 MB) keeps the landing
+  /// reads; classes opened later still write through on their own read.
+  static Future<void> _warmClassRecords(ApiClient api) async {
+    try {
+      final response = await api.dio.get<dynamic>('/api/teacher/my-load');
+      final data = response.data;
+      if (data is! Map) return;
+      final classes = data['classes'];
+      if (classes is! List) return;
+      final ids = <String>[];
+      for (final row in classes.take(6)) {
+        if (row is! Map) continue;
+        final subject = row['subjectId'];
+        final section = row['sectionId'];
+        if (subject is String && section is String) {
+          ids.add('$subject|$section');
+        }
+      }
+      for (var i = 0; i < ids.length; i += 3) {
+        await Future.wait([
+          for (final id in ids.skip(i).take(3))
+            _fetch(
+              api,
+              '/api/teacher/grading/classes/${Uri.encodeComponent(id)}',
+              null,
+            ),
+        ]);
+      }
+    } catch (_) {
+      // Best effort: a screen that cannot be warmed still loads online.
+    }
+  }
 
   static Map<String, dynamic>? _termQuery(String? termId) =>
       termId == null || termId.isEmpty ? null : {'termId': termId};

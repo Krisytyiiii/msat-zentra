@@ -184,6 +184,7 @@ class AttendanceSheet {
     required this.canMark,
     this.assignmentId,
     this.owner,
+    this.marksUnavailable = false,
   });
   final List<AttendanceLearner> learners;
   final Map<String, String> marks;
@@ -191,6 +192,11 @@ class AttendanceSheet {
   final String termId;
   final String? start, end, assignmentId, owner;
   final bool mine, canMark;
+
+  /// True when the sheet opened from cached roster/dates while the marks and
+  /// subject-offer reads were unreachable. Local drafts still apply and any
+  /// save queues through the outbox.
+  final bool marksUnavailable;
 }
 
 class AttendanceService {
@@ -272,32 +278,41 @@ class AttendanceService {
     final end = day(days['termEnd']);
     final gate = attendanceGate(pair, access.config, date, start, end, now);
     final details = await Future.wait([
-      api.dio.get(
-        '/api/attendance/subjects',
-        queryParameters: {'sectionId': pair.sectionId, 'termId': termId},
+      _offlineTolerant(
+        api.dio.get(
+          '/api/attendance/subjects',
+          queryParameters: {'sectionId': pair.sectionId, 'termId': termId},
+        ),
       ),
-      api.dio.get(
-        '/api/teacher/advisory/attendance',
-        queryParameters: {
-          'date': '${date}T00:00:00Z',
-          'sectionId': pair.sectionId,
-          'subjectId': pair.subjectId,
-          'slot': gate.slot,
-        },
+      _offlineTolerant(
+        api.dio.get(
+          '/api/teacher/advisory/attendance',
+          queryParameters: {
+            'date': '${date}T00:00:00Z',
+            'sectionId': pair.sectionId,
+            'subjectId': pair.subjectId,
+            'slot': gate.slot,
+          },
+        ),
       ),
     ]);
-    final offered = ((details[0].data as Map)['subjects'] as List)
-        .cast<Map>()
-        .where((s) => s['subjectId'] == pair.subjectId)
-        .firstOrNull;
-    final data = details[1].data as Map;
+    final offerBody = details[0]?.data;
+    final offered = offerBody is Map
+        ? (offerBody['subjects'] as List? ?? const [])
+              .cast<Map>()
+              .where((s) => s['subjectId'] == pair.subjectId)
+              .firstOrNull
+        : null;
+    final marksBody = details[1]?.data;
+    final data = marksBody is Map ? marksBody : const <String, dynamic>{};
+    final marksUnavailable = details[1] == null;
     final learners = [
       for (final s in roster['students'] as List) AttendanceLearner(s as Map),
     ]..sort((a, b) => a.name.compareTo(b.name));
     return AttendanceSheet(
       learners: learners,
       marks: {
-        for (final m in data['marks'] as List)
+        for (final m in (data['marks'] as List? ?? const []))
           if (attendanceLabels.containsKey(m['status']))
             m['studentId'] as String: m['status'] as String,
       },
@@ -307,15 +322,34 @@ class AttendanceService {
       end: end,
       mine: data['mine'] != false,
       owner: (data['submittedBy'] as Map?)?['name']?.toString(),
-      canMark:
-          access.canMark(pair) &&
-          offered != null &&
-          offered['canMark'] == true &&
-          offered['takenByOther'] != true &&
-          (offered['isMine'] != false ||
-              (offered['myAssignmentId']?.toString().isNotEmpty ?? false)),
+      // Without the offer read (the offline warm has not run yet) the cached
+      // access rules still decide; the server revalidates every queued write.
+      canMark: offerBody is! Map
+          ? access.canMark(pair)
+          : access.canMark(pair) &&
+                offered != null &&
+                offered['canMark'] == true &&
+                offered['takenByOther'] != true &&
+                (offered['isMine'] != false ||
+                    (offered['myAssignmentId']?.toString().isNotEmpty ??
+                        false)),
       assignmentId: (offered?['myAssignmentId'] ?? offered?['assignmentId'])
           ?.toString(),
+      marksUnavailable: marksUnavailable,
     );
+  }
+
+  /// A read that has no server answer (offline / transport failure) becomes
+  /// `null` so the sheet can still open from what the cache already holds.
+  /// Real HTTP answers (401/403/500) still throw.
+  Future<Response<dynamic>?> _offlineTolerant(
+    Future<Response<dynamic>> request,
+  ) async {
+    try {
+      return await request;
+    } on DioException catch (error) {
+      if (error.response == null) return null;
+      rethrow;
+    }
   }
 }

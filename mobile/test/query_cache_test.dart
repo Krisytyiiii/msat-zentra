@@ -72,9 +72,11 @@ void main() {
     final roster = cachePolicyForGet('/api/teacher/advisory/students');
     expect(roster, isNotNull);
 
-    final gradebook = cachePolicyForGet('/api/teacher/grading/classes/a|b');
+    // Class Record / Class List survive a cold offline launch.
+    final gradebook = cachePolicyForGet('/api/teacher/grading/classes/a%7Cb');
     expect(gradebook, isNotNull);
-    expect(gradebook!.disk, isFalse);
+    expect(gradebook!.disk, isTrue);
+    expect(gradebook.maxStale, const Duration(days: 30));
 
     final attendanceRoster = cachePolicyForGet(
       '/api/attendance/section-roster',
@@ -90,6 +92,8 @@ void main() {
     expect(days!.ttl, const Duration(seconds: 60));
     final marks = cachePolicyForGet('/api/teacher/advisory/attendance');
     expect(marks!.ttl, const Duration(seconds: 15));
+    expect(marks.disk, isTrue);
+    expect(marks.maxStale, const Duration(days: 3));
 
     final pdf = cachePolicyForGet('/api/anecdotal/abc/pdf');
     expect(pdf, isNull);
@@ -156,6 +160,23 @@ void main() {
     );
     cache.markResumed();
     expect(cache.read(key, expired), isNull);
+  });
+
+  test('a write marks reads stale but never drops them', () {
+    final cache = makeCache();
+    final key = cache.keyFor(req())!;
+    final entry = cache.write(key, '/api/teacher/advisory/students', {
+      'students': [],
+    }, _policy);
+    expect(cache.isFresh(entry!, _policy), isTrue);
+
+    final epoch = cache.epoch;
+    cache.markAllStale();
+
+    expect(cache.epoch, greaterThan(epoch));
+    expect(cache.isFresh(entry, _policy), isFalse, reason: 'must revalidate');
+    // Offline-first: the payload is still there for the fallback read.
+    expect(cache.read(key, _policy), isNotNull);
   });
 
   test('purging one account leaves the other account readable', () {

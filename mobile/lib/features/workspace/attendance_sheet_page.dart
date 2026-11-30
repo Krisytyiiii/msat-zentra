@@ -969,6 +969,14 @@ class _SheetState extends ConsumerState<AttendanceSheetPage>
                     const SizedBox(height: 6),
                     if (lock != null)
                       Text(lock, style: Theme.of(context).textTheme.bodySmall),
+                    if (sheet.marksUnavailable)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'Offline · saved marks unavailable. Entries you make now will sync.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
                     if (!_access.canMark(widget.pair))
                       Align(
                         alignment: Alignment.centerLeft,

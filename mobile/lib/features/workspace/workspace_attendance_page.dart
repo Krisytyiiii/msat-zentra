@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api_client.dart';
+import '../../core/connectivity.dart';
 import '../../core/session.dart';
 import '../../design/status_palette.dart';
 import '../../design/overview_theme.dart';
@@ -38,6 +39,10 @@ class _AttendanceState extends ConsumerState<WorkspaceAttendancePage>
   bool _opening = false;
   int _generation = 0;
   Timer? _timer;
+  // One offline pre-fetch per teacher + term + day, started after the desk
+  // has painted. It makes each class card's sheet open with no network.
+  String? _warmedScope;
+  bool _warming = false;
 
   @override
   void initState() {
@@ -127,6 +132,10 @@ class _AttendanceState extends ConsumerState<WorkspaceAttendancePage>
         }
         _loading = false;
       });
+      // Pre-fetch the roster, term days, subject offer and today's marks for
+      // every visible class so the sheets open while offline. Background only:
+      // the desk has already painted and a failure here is invisible.
+      unawaited(_warmOffline(access, generation));
     } catch (error) {
       if (mounted && generation == _generation) {
         setState(() {
@@ -136,6 +145,53 @@ class _AttendanceState extends ConsumerState<WorkspaceAttendancePage>
       }
     } finally {
       if (generation == _generation) _fetching = false;
+    }
+  }
+
+  /// Downloads what a class sheet needs (roster, term days, subject offer and
+  /// today's marks) plus the Attendance Record matrix, so every card and its
+  /// record open from the read cache once the teacher is offline. Runs once per
+  /// teacher + term + day and never blocks the desk.
+  Future<void> _warmOffline(AttendanceAccess access, int generation) async {
+    if (_warming || !access.linked || !access.entered || access.pairs.isEmpty) {
+      return;
+    }
+    final selected = ref.read(termProvider);
+    if (selected == null) return;
+    final scope =
+        '${access.teacherId}|${selected.schoolYearId}|${selected.id}|$_date';
+    if (_warmedScope == scope) return;
+    final online = await ref.read(connectivityCheckProvider)();
+    if (!mounted || !online || generation != _generation || _warming) return;
+    _warming = true;
+    try {
+      final api = ref.read(apiClientProvider);
+      final service = AttendanceService(api);
+      final now = ref.read(attendanceClockProvider)();
+      final sections = <String>{};
+      for (final pair in access.pairs) {
+        if (!mounted) return;
+        if (sections.add(pair.sectionId)) {
+          await _quiet(
+            () => api.dio.get(
+              '/api/attendance/section-subject-matrix',
+              queryParameters: {'sectionId': pair.sectionId},
+            ),
+          );
+        }
+        await _quiet(() => service.sheet(access, pair, _date, now));
+      }
+      _warmedScope = scope;
+    } finally {
+      _warming = false;
+    }
+  }
+
+  Future<void> _quiet(Future<Object?> Function() run) async {
+    try {
+      await run();
+    } catch (_) {
+      // Best effort: the screen still loads its own data when online.
     }
   }
 

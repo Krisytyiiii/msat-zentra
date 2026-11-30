@@ -55,16 +55,23 @@ class CachePolicy {
   );
 }
 
+/// How long a stored payload may still be served once the network is gone.
+/// Long enough to survive a school closure or a long stretch of poor signal;
+/// short enough that a returning user is never shown a stale term as current.
+const _offlineWindow = Duration(days: 30);
+
 const _liveDisk = CachePolicy(
   ttl: Duration(seconds: 15),
   mode: CacheMode.grace,
   disk: true,
+  maxStale: _offlineWindow,
   grace: Duration(milliseconds: 300),
 );
 
 const _liveMemory = CachePolicy(
   ttl: Duration(seconds: 15),
   mode: CacheMode.grace,
+  maxStale: _offlineWindow,
   grace: Duration(milliseconds: 300),
 );
 
@@ -72,22 +79,26 @@ const _interactiveDisk = CachePolicy(
   ttl: Duration(seconds: 60),
   mode: CacheMode.grace,
   disk: true,
+  maxStale: _offlineWindow,
 );
 
 const _interactiveMemory = CachePolicy(
   ttl: Duration(seconds: 60),
   mode: CacheMode.grace,
+  maxStale: _offlineWindow,
 );
 
 const _detailDisk = CachePolicy(
   ttl: Duration(minutes: 5),
   mode: CacheMode.stale,
   disk: true,
+  maxStale: _offlineWindow,
 );
 
 const _detailMemory = CachePolicy(
   ttl: Duration(minutes: 5),
   mode: CacheMode.stale,
+  maxStale: _offlineWindow,
 );
 
 const _lookupDisk = CachePolicy(
@@ -118,13 +129,16 @@ final _policies = <(RegExp, CachePolicy)>[
   (RegExp(r'^/api/notifications/?$'), _liveDisk),
 
   // ---- Staff: daily teaching desks ---------------------------------------
+  // Class Record / Class List / assessment lists are what the teacher reopens
+  // most, so they survive a cold start: memory first, disk for a fully offline
+  // launch. Writes revalidate them (see CacheInterceptor._afterWrite).
   (
     RegExp(r'^/api/teacher/grading/classes/[^/]+/assessments$'),
-    _interactiveMemory.copyWith(ttl: const Duration(minutes: 2)),
+    _interactiveDisk.copyWith(ttl: const Duration(minutes: 2)),
   ),
   (
     RegExp(r'^/api/teacher/grading/classes/[^/]+$'),
-    _interactiveMemory.copyWith(ttl: const Duration(minutes: 2)),
+    _interactiveDisk.copyWith(ttl: const Duration(minutes: 2)),
   ),
   (
     RegExp(
@@ -135,7 +149,13 @@ final _policies = <(RegExp, CachePolicy)>[
   (RegExp(r'^/api/teacher/advisory/students/[^/]+$'), _detailMemory),
   (RegExp(r'^/api/teacher/advisory/students$'), _interactiveDisk),
   (RegExp(r'^/api/teacher/advisory/roster(?:/[^/]+)?$'), _liveMemory),
-  (RegExp(r'^/api/teacher/advisory/attendance$'), _liveMemory),
+  // The marking sheet reads existing marks from here. Keep it live online but
+  // on disk for a few days so the roster + marks still paint when a teacher
+  // opens the class with no signal; offline marks queue through the outbox.
+  (
+    RegExp(r'^/api/teacher/advisory/attendance$'),
+    _liveDisk.copyWith(maxStale: const Duration(days: 3)),
+  ),
   (RegExp(r'^/api/teacher/advisory/interventions$'), _liveDisk),
   (RegExp(r'^/api/teacher/advisory/archived$'), _detailMemory),
   (RegExp(r'^/api/teacher/advisory/sections$'), _detailDisk),

@@ -21,6 +21,7 @@ import '../features/settings/settings_data.dart' show teacherProfileProvider;
 import '../shared/models.dart' show Term;
 import '../shared/widgets.dart';
 import '../shared/save_task_panel.dart';
+import '../shared/offline_notice.dart';
 import '../shared/user_messages.dart';
 import 'brand.dart';
 import 'adviser_navigation.dart';
@@ -264,6 +265,16 @@ class _ZentraShellState extends ConsumerState<ZentraShell> {
                       child: _PageSearchResults(
                         destinations: destinations,
                         onOpen: _openDestination,
+                      ),
+                    ),
+                  // Offline is display-only; the pages keep their cached data.
+                  if (showBottomNavigation)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 76 + MediaQuery.paddingOf(context).bottom,
+                      child: const IgnorePointer(
+                        child: Center(child: OfflineNotice()),
                       ),
                     ),
                 ],

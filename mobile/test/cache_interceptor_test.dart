@@ -177,6 +177,17 @@ void main() {
     expect(adapter.calls, 3);
   });
 
+  test('a write keeps payloads readable when the network is gone', () async {
+    await api.dio.get('/api/teacher/advisory/students');
+    await api.dio.post('/api/anecdotal', data: {'title': 'x'});
+
+    // Offline-first: the write revalidated the read, but did not delete it.
+    adapter.offline = true;
+    final offline = await api.dio.get('/api/teacher/advisory/students');
+    expect(offline.data, {'students': <Object>[]});
+    expect(offline.headers.value('x-zentra-cache'), isNotNull);
+  });
+
   test('a notification receipt only drops the inbox', () async {
     await api.dio.get('/api/teacher/advisory/students');
     await api.dio.get('/api/notifications/');

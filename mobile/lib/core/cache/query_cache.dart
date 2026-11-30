@@ -366,6 +366,15 @@ class QueryCache {
     _staleBefore = DateTime.now().millisecondsSinceEpoch;
   }
 
+  /// After a write the pre-write payloads must not count as fresh, but they
+  /// must not be deleted either: a teacher who saves and immediately loses
+  /// signal still needs Overview/Class/Gradebook to open. Bumping the epoch
+  /// keeps an in-flight pre-write response from repopulating the store.
+  void markAllStale() {
+    epoch++;
+    _staleBefore = DateTime.now().millisecondsSinceEpoch;
+  }
+
   /// Removes incompatible, expired and over-cap entries before the first read.
   /// Safe to await during startup; boxes are small by design.
   Future<void> pruneOnBoot() async {

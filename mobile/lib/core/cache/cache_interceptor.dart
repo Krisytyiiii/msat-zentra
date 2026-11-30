@@ -4,8 +4,9 @@
 // secure-storage token read. Reads are served from memory/disk; stale reads
 // race a short grace timer so a normal connection still paints live data,
 // while a slow one shows the cached screen instead of a spinner. Successful
-// writes invalidate the current user's reads (or only the inbox for read
-// receipts), and a network failure falls back to the last good payload.
+// writes mark the current user's reads stale (never delete them, so an offline
+// teacher keeps her data; read receipts only touch the inbox), and a network
+// failure falls back to the last good payload.
 
 import 'dart:async';
 import 'dart:convert';
@@ -181,7 +182,11 @@ class CacheInterceptor extends Interceptor {
       }
       return;
     }
-    cache.purgeCurrentUser();
+    // Offline-first: a write must never throw away the reads a teacher needs
+    // while offline (Overview, Class, Gradebook, Attendance). Marking them
+    // stale still forces every online refetch to hit the server, and the
+    // epoch bump keeps a pre-write response from repopulating the store.
+    cache.markAllStale();
   }
 
   bool _readBypassed(RequestOptions options) {
