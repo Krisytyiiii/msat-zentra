@@ -74,9 +74,6 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage> {
     final slots = home.todaySlots
         .where((s) => query.isEmpty || s.subjectName.toLowerCase().contains(query))
         .toList();
-    final sessions = home.upcomingSessions
-        .where((s) => query.isEmpty || s.sessionType.toLowerCase().contains(query))
-        .toList();
 
     final inProgress = home.grades.where((g) => !g.isFinal).length;
     final attention = <Widget>[
@@ -170,24 +167,6 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage> {
                   ],
                   onOpen: (path) => context.go(path),
                 ),
-              ),
-              const SizedBox(height: 16),
-              OverviewBoard(
-                icon: LucideIcons.calendarCheck,
-                title: 'Upcoming sessions',
-                action: 'View all',
-                onAction: () => context.go('/student/sessions'),
-                child: sessions.isEmpty
-                    ? const OverviewBoardNote('No upcoming sessions.')
-                    : Column(
-                        children: [
-                          for (final session in sessions)
-                            PortalSessionRow(
-                              session: session,
-                              onTap: () => context.go('/student/sessions'),
-                            ),
-                        ],
-                      ),
               ),
             ],
           ),

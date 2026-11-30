@@ -50,7 +50,6 @@ final advisoryInterventionsProvider =
           (await api.dio.get(
             '/api/teacher/advisory/interventions',
             queryParameters: {'page': number, 'pageSize': 16},
-            options: Options(headers: {'x-zentra-fresh': '1'}),
             cancelToken: cancel,
           )).data,
         );
@@ -70,6 +69,10 @@ final advisoryInterventionsProvider =
         }
 
         collect(first);
+        // Page sequentially: every page runs the same live risk cohort scan
+        // server-side, and firing N pages at once would stampede it. The read
+        // cache makes repeat loads cheap; the first load stays one request at
+        // a time.
         for (var i = 2; i <= pages; i++) {
           collect(await page(i));
         }

@@ -135,14 +135,14 @@ final _policies = <(RegExp, CachePolicy)>[
   (RegExp(r'^/api/teacher/advisory/students/[^/]+$'), _detailMemory),
   (RegExp(r'^/api/teacher/advisory/students$'), _interactiveDisk),
   (RegExp(r'^/api/teacher/advisory/roster(?:/[^/]+)?$'), _liveMemory),
-  (RegExp(r'^/api/teacher/advisory/attendance$'), _interactiveMemory),
+  (RegExp(r'^/api/teacher/advisory/attendance$'), _liveMemory),
   (RegExp(r'^/api/teacher/advisory/interventions$'), _liveDisk),
   (RegExp(r'^/api/teacher/advisory/archived$'), _detailMemory),
   (RegExp(r'^/api/teacher/advisory/sections$'), _detailDisk),
   (RegExp(r'^/api/teacher/schedule/config$'), _detailDisk),
   (RegExp(r'^/api/teacher/schedule/my-slots$'), _detailMemory),
   (RegExp(r'^/api/teacher/schedule$'), _detailDisk),
-  (RegExp(r'^/api/teacher/schedule/teachers/me$'), _interactiveMemory),
+  (RegExp(r'^/api/teacher/schedule/teachers/me$'), _interactiveDisk),
   (RegExp(r'^/api/teacher/settings/profile$'), _lookupDisk),
   (RegExp(r'^/api/teacher/settings/adviser-sections$'), _detailDisk),
   (RegExp(r'^/api/teacher/settings/master-teacher$'), _detailMemory),
@@ -157,10 +157,15 @@ final _policies = <(RegExp, CachePolicy)>[
 
   // ---- Staff: referrals / attendance -------------------------------------
   (RegExp(r'^/api/referrals/mine$'), _liveDisk),
-  (RegExp(r'^/api/attendance/section-roster$'), _liveDisk),
-  (RegExp(r'^/api/attendance/section-subject-matrix$'), _liveDisk),
+  // The record/history desks are analytics reads, and reopening either should
+  // not re-download the section matrix and every mark. The marking sheet
+  // forces its own roster reload (see AttendanceService.sheet) and keeps the
+  // live marks endpoint on a 15s TTL, so caching these for a minute does not
+  // make attendance taking stale.
+  (RegExp(r'^/api/attendance/section-roster$'), _interactiveDisk),
+  (RegExp(r'^/api/attendance/section-subject-matrix$'), _interactiveDisk),
   (RegExp(r'^/api/attendance/subjects$'), _interactiveDisk),
-  (RegExp(r'^/api/attendance/subject-days$'), _detailDisk),
+  (RegExp(r'^/api/attendance/subject-days$'), _interactiveDisk),
 
   // ---- ADM desks ----------------------------------------------------------
   (RegExp(r'^/api/adm/dashboard$'), _liveDisk),

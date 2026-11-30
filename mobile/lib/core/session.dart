@@ -226,7 +226,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   void setRole(String role) {
     final portal = state.portal ?? 'staff';
-    Hive.box(AppConfig.portalBox).put('role', role);
+    final box = Hive.box(AppConfig.portalBox);
+    if (box.get('role') != role) box.put('role', role);
+    // The overview restores the role on every refresh. Re-emitting an
+    // identical state would make every authProvider watcher rebuild (and
+    // refetch) on each poll for no reason.
+    if (state.loggedIn && state.role == role && state.portal == portal) return;
     state = AuthState(loggedIn: true, role: role, portal: portal);
   }
 }

@@ -76,6 +76,21 @@ void main() {
     expect(gradebook, isNotNull);
     expect(gradebook!.disk, isFalse);
 
+    final attendanceRoster = cachePolicyForGet(
+      '/api/attendance/section-roster',
+    );
+    expect(attendanceRoster!.ttl, const Duration(seconds: 60));
+    expect(attendanceRoster.disk, isTrue);
+
+    final matrix = cachePolicyForGet('/api/attendance/section-subject-matrix');
+    expect(matrix!.ttl, const Duration(seconds: 60));
+
+    // Marks stay live: the sheet and history poll every 20s.
+    final days = cachePolicyForGet('/api/attendance/subject-days');
+    expect(days!.ttl, const Duration(seconds: 60));
+    final marks = cachePolicyForGet('/api/teacher/advisory/attendance');
+    expect(marks!.ttl, const Duration(seconds: 15));
+
     final pdf = cachePolicyForGet('/api/anecdotal/abc/pdf');
     expect(pdf, isNull);
     expect(cachePolicyForGet('/api/teacher/settings/photo'), isNull);

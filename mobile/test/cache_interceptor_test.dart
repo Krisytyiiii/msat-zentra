@@ -105,6 +105,28 @@ void main() {
     },
   );
 
+  test('the adviser interventions board is cached on repeat reads', () async {
+    final query = {'page': 1, 'pageSize': 16};
+    await api.dio.get(
+      '/api/teacher/advisory/interventions',
+      queryParameters: query,
+    );
+    final cached = await api.dio.get(
+      '/api/teacher/advisory/interventions',
+      queryParameters: query,
+    );
+    expect(adapter.calls, 1);
+    expect(cached.headers.value('x-zentra-cache'), 'hit');
+
+    // A caller that explicitly needs the live server view still bypasses.
+    await api.dio.get(
+      '/api/teacher/advisory/interventions',
+      queryParameters: query,
+      options: Options(headers: {'x-zentra-fresh': '1'}),
+    );
+    expect(adapter.calls, 2);
+  });
+
   test(
     'a response started before a write cannot repopulate the cache',
     () async {

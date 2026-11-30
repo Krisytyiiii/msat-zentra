@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
@@ -248,6 +249,9 @@ class AttendanceService {
       api.dio.get(
         '/api/attendance/section-roster',
         queryParameters: {'sectionId': pair.sectionId},
+        // Marking must see a newly enlisted learner / new ADM exemption now,
+        // even though the record desk caches the same roster for a minute.
+        options: Options(extra: {'cache': 'reload'}),
       ),
       api.dio.get(
         '/api/attendance/subject-days',
