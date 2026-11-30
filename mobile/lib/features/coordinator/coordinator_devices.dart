@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/session.dart';
 import '../../design/overview_theme.dart';
 import '../../design/status_palette.dart';
+import '../../shared/user_messages.dart';
 import '../../shared/widgets.dart';
 import '../../shared/identity_tile.dart';
 
+import '../adviser/student_profile_components.dart';
 import 'coordinator_data.dart';
 import 'coordinator_forms.dart';
 import 'coordinator_models.dart';
@@ -707,19 +711,7 @@ class _IssueState extends ConsumerState<CoordinatorIssueDevicePage> {
     final repo = ref.read(coordinatorRepositoryProvider);
     final saved = await admPush<bool>(
       context,
-      AdmEditPage(
-        title: 'Issue device',
-        description: '${row.student} · ${row.lrn}',
-        repository: repo,
-        fields: const [
-          AdmField('Device type', max: 120),
-          AdmField('Serial number', max: 120),
-          AdmField('Condition notes', required: false, lines: 3),
-        ],
-        action: 'Issue device',
-        onSave: (repo, values) =>
-            repo.issueDevice(row, values[0], values[1], values[2]),
-      ),
+      CoordinatorIssueDeviceForm(row: row, repository: repo),
     );
     if (saved == true && mounted) Navigator.pop(context);
   }
@@ -882,6 +874,374 @@ class _IssueState extends ConsumerState<CoordinatorIssueDevicePage> {
       ),
     );
   }
+}
+
+/// Dedicated Issue device form: learner identity, device details and a pinned
+/// issue action, styled like the ADM meeting and Grade Record screens.
+class CoordinatorIssueDeviceForm extends ConsumerStatefulWidget {
+  const CoordinatorIssueDeviceForm({
+    super.key,
+    required this.row,
+    required this.repository,
+  });
+
+  final AdmCaseRow row;
+  final CoordinatorRepository repository;
+
+  @override
+  ConsumerState<CoordinatorIssueDeviceForm> createState() =>
+      _IssueDeviceFormState();
+}
+
+class _IssueDeviceFormState extends ConsumerState<CoordinatorIssueDeviceForm> {
+  final _form = GlobalKey<FormState>();
+  final _type = TextEditingController();
+  final _serial = TextEditingController();
+  final _notes = TextEditingController();
+  bool _busy = false, _allowPop = false, _dirty = false;
+  String? _error;
+
+  Future<void> _close() async {
+    if (_busy) return;
+    if (_dirty &&
+        !await admConfirm(
+          context,
+          'Discard changes?',
+          'The device details you entered will be lost.',
+        )) {
+      return;
+    }
+    if (mounted) {
+      setState(() => _allowPop = true);
+      Navigator.pop(context);
+    }
+  }
+
+  Future<void> _copyLrn() async {
+    final lrn = widget.row.lrn;
+    if (lrn.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: lrn));
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('LRN copied.')));
+  }
+
+  Future<void> _save() async {
+    if (_busy || !_form.currentState!.validate()) return;
+    if (!identical(
+      widget.repository,
+      ref.read(coordinatorRepositoryProvider),
+    )) {
+      setState(() => _error = 'Your session changed. Reopen this form.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.repository.issueDevice(
+        widget.row,
+        _type.text,
+        _serial.text,
+        _notes.text,
+      );
+      if (!mounted || ref.read(authProvider).role != 'adm_coordinator') return;
+      if (!identical(
+        widget.repository,
+        ref.read(coordinatorRepositoryProvider),
+      )) {
+        return;
+      }
+      invalidateCoordinator(ref);
+      setState(() => _allowPop = true);
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) setState(() => _error = userMessage(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _type.dispose();
+    _serial.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  String? _required(String? text, String label) {
+    final value = text?.trim() ?? '';
+    return value.isEmpty ? 'Enter the $label.' : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = ref.watch(authProvider);
+    if (!auth.loggedIn || auth.role != 'adm_coordinator') {
+      return const Scaffold(body: Center(child: Text('Please sign in again.')));
+    }
+    final row = widget.row;
+    final scope = ref.watch(coordinatorScopeProvider).asData?.value;
+    return Theme(
+      data: overviewScreenTheme(Theme.of(context)),
+      child: Builder(
+        builder: (context) => PopScope(
+          canPop: _allowPop || (!_busy && !_dirty),
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _close();
+          },
+          child: Scaffold(
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            appBar: AppBar(
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              surfaceTintColor: Colors.transparent,
+              scrolledUnderElevation: 0,
+              shape: Border(bottom: BorderSide(color: zLine(context))),
+              centerTitle: true,
+              leadingWidth: 64,
+              leading: ZBackButton(
+                icon: const Icon(Icons.chevron_left),
+                tooltip: 'Back',
+                padding: EdgeInsets.zero,
+                onPressed: _busy ? null : _close,
+              ),
+              title: const Text('Issue device'),
+            ),
+            body: Column(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 760),
+                      child: Form(
+                        key: _form,
+                        onChanged: () => setState(() => _dirty = true),
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(12, 16, 12, 32),
+                          children: [
+                            const ZContentHeader(
+                              title: 'Issue device',
+                              icon: LucideIcons.tablet,
+                              description:
+                                  'Record the device type, serial number and condition before handing it to the learner.',
+                            ),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                if (scope != null &&
+                                    scope.schoolYearName.isNotEmpty)
+                                  ZScopePill(
+                                    text: scope.schoolYearName,
+                                    kind: ScopePillKind.schoolYear,
+                                    compact: true,
+                                  ),
+                                if (scope?.termNumber != null)
+                                  ZScopePill(
+                                    text: 'Term ${scope!.termNumber}',
+                                    kind: ScopePillKind.term,
+                                    compact: true,
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            StudentIdentityCard(
+                              name: row.student.isEmpty
+                                  ? 'ADM case'
+                                  : row.student,
+                              lrn: row.lrn,
+                              subtitle:
+                                  'ADM device issuance · ${admLabel(row.stage)}',
+                              onCopyLrn: _copyLrn,
+                              meta: [
+                                if (row.grade.isNotEmpty)
+                                  ZScopePill(
+                                    text: row.grade,
+                                    kind: ScopePillKind.grade,
+                                    compact: true,
+                                  ),
+                                ZStatusPill(
+                                  text: row.status.label,
+                                  tone: admCaseStatusTone(row.status.key),
+                                ),
+                              ],
+                            ),
+                            const StudentSectionHeader(
+                              icon: LucideIcons.tablet,
+                              title: 'Device details',
+                            ),
+                            StudentSectionCard(
+                              padded: true,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  TextFormField(
+                                    key: const ValueKey('issue-device-type'),
+                                    controller: _type,
+                                    enabled: !_busy,
+                                    maxLength: 120,
+                                    textInputAction: TextInputAction.next,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Device type',
+                                      hintText:
+                                          'Learning tablet · 10.1" Android 14, 64GB',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    validator: (value) =>
+                                        _required(value, 'device type'),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  TextFormField(
+                                    key: const ValueKey('issue-device-serial'),
+                                    controller: _serial,
+                                    enabled: !_busy,
+                                    maxLength: 120,
+                                    textCapitalization:
+                                        TextCapitalization.characters,
+                                    textInputAction: TextInputAction.next,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Serial number',
+                                      hintText: 'Printed on the device label',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    validator: (value) =>
+                                        _required(value, 'serial number'),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  TextFormField(
+                                    key: const ValueKey('issue-device-notes'),
+                                    controller: _notes,
+                                    enabled: !_busy,
+                                    minLines: 3,
+                                    maxLines: 5,
+                                    maxLength: 1000,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Condition notes (optional)',
+                                      hintText:
+                                          'Scratches, missing accessories, screen condition…',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: zWash(
+                                  context,
+                                  const Color(0xFFEAF2FF),
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: zWash(
+                                    context,
+                                    const Color(0xFFD4E4FF),
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    LucideIcons.info,
+                                    size: 16,
+                                    color: zLift(
+                                      context,
+                                      const Color(0xFF2563EB),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'The issue date is recorded automatically. A learner can hold one device at a time.',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        height: 1.4,
+                                        color: zMutedInk(context),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                _footer(context),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _footer(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: zCard(context),
+      border: Border(top: BorderSide(color: zLine(context))),
+    ),
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+    child: SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_error != null) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: zWash(context, const Color(0xFFFFF5F5)),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: zWash(context, const Color(0xFFFBD5D5)),
+                ),
+              ),
+              child: Text(
+                _error!,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: zDangerText(Theme.of(context)),
+                ),
+              ),
+            ),
+          ],
+          FilledButton(
+            onPressed: _busy ? null : _save,
+            style: FilledButton.styleFrom(
+              backgroundColor: zLift(context, const Color(0xFF2563EB)),
+              foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(46),
+            ),
+            child: Text(_busy ? 'Issuing…' : 'Issue device'),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Online only. The device is marked issued only after the server confirms it.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              height: 1.35,
+              color: zMutedInk(context),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _LearnerCandidateCard extends StatelessWidget {

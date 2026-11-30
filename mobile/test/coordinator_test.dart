@@ -814,6 +814,59 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('issue device form validates fields and posts the device details', (
+    tester,
+  ) async {
+    final api = CoordinatorApi();
+    addTearDown(api.dio.close);
+    final repo = CoordinatorRepository(api);
+    addTearDown(repo.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          authProvider.overrideWith((_) => CoordinatorAuth(api)),
+          coordinatorRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: MaterialApp(
+          theme: zWorkspaceTheme(),
+          home: CoordinatorIssueDeviceForm(
+            row: AdmCaseRow.fromJson(listRow()),
+            repository: repo,
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(find.text('Device details'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Issue device'));
+    await settle(tester);
+    expect(find.text('Enter the device type.'), findsOneWidget);
+    expect(find.text('Enter the serial number.'), findsOneWidget);
+    expect(api.writes, isEmpty);
+    await tester.enterText(
+      find.byKey(const ValueKey('issue-device-type')),
+      'Learning tablet · 10.1" Android 14, 64GB',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('issue-device-serial')),
+      'SN-1',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('issue-device-notes')),
+      'Good',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Issue device'));
+    await settle(tester);
+    expect(api.writes.single.path, '/api/adm/devices/issue');
+    expect(api.writes.single.data, {
+      'admLearnerProfileId': 'profile-1',
+      'deviceType': 'Learning tablet · 10.1" Android 14, 64GB',
+      'deviceSerial': 'SN-1',
+      'conditionNotes': 'Good',
+    });
+  });
+
   testWidgets('files counters follow the merged cohort lanes', (tester) async {
     final api = CoordinatorApi()
       ..listRows = [
