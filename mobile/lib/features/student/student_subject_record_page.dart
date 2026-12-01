@@ -9,6 +9,8 @@ import 'package:go_router/go_router.dart';
 import '../../design/overview_theme.dart';
 import '../../design/status_palette.dart';
 import '../../shared/models.dart';
+import '../../shared/offline_notice.dart';
+import '../../shared/user_messages.dart';
 import '../../shared/widgets.dart';
 import '../../services/portal_service.dart';
 
@@ -104,6 +106,9 @@ class _StudentSubjectRecordState extends ConsumerState<StudentSubjectRecordPage>
   }
 
   Future<void> _refresh() async {
+    // Ask for the server's copy: the saved record is what this screen would
+    // otherwise replay from the read cache.
+    markPortalFresh();
     _invalidate();
     try {
       await _future();
@@ -133,16 +138,31 @@ class _StudentSubjectRecordState extends ConsumerState<StudentSubjectRecordPage>
             child: Container(height: 1, color: theme.colorScheme.outline),
           ),
         ),
-        body: record.when(
-          loading: () => const LoadingView(layout: SkeletonLayout.record),
-          error: (error, _) => ErrorView(
-            message: error,
-            onRetry: _invalidate,
-          ),
-          data: (data) => RefreshIndicator(
-            onRefresh: _refresh,
-            child: _body(context, data),
-          ),
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: record.when(
+                loading: () => const LoadingView(layout: SkeletonLayout.record),
+                error: (error, _) => ErrorView(
+                  // No saved copy on this device yet: tell the learner to
+                  // connect once instead of blaming the network generically.
+                  message: isOfflineError(error) ? offlineUnsavedMessage : error,
+                  onRetry: _refresh,
+                ),
+                data: (data) => RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: _body(context, data),
+                ),
+              ),
+            ),
+            // Display-only; the saved record keeps rendering underneath.
+            const Positioned(
+              left: 0,
+              right: 0,
+              top: 8,
+              child: IgnorePointer(child: Center(child: OfflineNotice())),
+            ),
+          ],
         ),
       ),
     );

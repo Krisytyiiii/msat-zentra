@@ -34,6 +34,13 @@ class WarmupAdapter implements HttpClientAdapter {
         'page': 1,
         'totalPages': 1,
       };
+    } else if (options.path.endsWith('/grades')) {
+      // A term grid larger than the warmup cap, so the bound is testable.
+      data = {
+        'grades': [
+          for (var i = 1; i <= 10; i++) {'subjectId': 'subject-$i'},
+        ],
+      };
     } else {
       data = {'ok': true};
     }
@@ -166,5 +173,73 @@ void main() {
       childId: null,
     );
     expect(adapter.paths['/api/adm/case/profile-1'], 1);
+  });
+
+  test('the learner portal saves each subject record and attendance', () async {
+    Hive.box(AppConfig.portalBox).put('userId', 'student-1');
+    Hive.box(AppConfig.portalBox).put('role', 'student');
+    await CacheWarmup.run(
+      api: api,
+      userId: 'student-1',
+      role: 'student',
+      portal: 'student',
+      termId: null,
+      childId: null,
+    );
+
+    // Capped at eight subjects, each with both detail reads.
+    for (var i = 1; i <= 8; i++) {
+      expect(adapter.paths['/api/student/subjects/subject-$i/record'], 1);
+      expect(adapter.paths['/api/student/subjects/subject-$i/attendance'], 1);
+    }
+    expect(adapter.paths['/api/student/subjects/subject-9/record'], isNull);
+
+    // Saved on the disk tier, so a cold offline launch opens them.
+    final keys = Hive.box(_storeBox).keys.whereType<String>().toList();
+    expect(
+      keys.any(
+        (k) => k.contains('|GET|/api/student/subjects/subject-1/record'),
+      ),
+      isTrue,
+    );
+    expect(
+      keys.any(
+        (k) => k.contains('|GET|/api/student/subjects/subject-1/attendance'),
+      ),
+      isTrue,
+    );
+  });
+
+  test('a guardian warmup saves the selected child detail reads', () async {
+    Hive.box(AppConfig.portalBox).put('userId', 'parent-1');
+    Hive.box(AppConfig.portalBox).put('role', 'parent');
+    await CacheWarmup.run(
+      api: api,
+      userId: 'parent-1',
+      role: 'parent',
+      portal: 'parent',
+      termId: null,
+      childId: 'child-1',
+    );
+
+    expect(adapter.paths['/api/parent/children/child-1/grades'], 1);
+    expect(
+      adapter.paths['/api/parent/children/child-1/subjects/subject-1/record'],
+      1,
+    );
+    expect(
+      adapter.paths['/api/parent/children/child-1/subjects/subject-1/attendance'],
+      1,
+    );
+
+    final keys = Hive.box(_storeBox).keys.whereType<String>().toList();
+    expect(
+      keys.any(
+        (k) => k.contains(
+          '|GET|/api/parent/children/child-1/subjects/subject-1/record',
+        ),
+      ),
+      isTrue,
+    );
   });
 }

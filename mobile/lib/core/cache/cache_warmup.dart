@@ -22,6 +22,11 @@ class CacheWarmup {
   /// detail read; a board can hold dozens, so this stays small on purpose.
   static const _admCaseWarmLimit = 10;
 
+  /// How many subjects get their Grade/Attendance Record saved. A term grid is
+  /// normally 6–10 subjects and each costs two reads, so this is capped to keep
+  /// the shared disk tier for the landing desks.
+  static const _subjectWarmLimit = 8;
+
   /// Warms the reads for [role]/[portal] once per account + term. The landing
   /// screen's own request usually lands first; each path is skipped when its
   /// cache entry is already fresh, so warmup never duplicates that work.
@@ -132,6 +137,25 @@ class CacheWarmup {
       if (role == 'adm_coordinator') {
         await _warmAdmCases(api);
       }
+      // Grade Record / Attendance Record: the learner's own detail screens are
+      // the ones that must open with no signal after an app kill.
+      if (portal == 'student') {
+        await _warmLearnerRecords(
+          api,
+          gradesPath: '/api/student/grades',
+          detailBase: '/api/student/subjects',
+          term: _termQuery(termId),
+        );
+      } else if (portal == 'parent' &&
+          childId != null &&
+          childId.isNotEmpty) {
+        await _warmLearnerRecords(
+          api,
+          gradesPath: '/api/parent/children/$childId/grades',
+          detailBase: '/api/parent/children/$childId/subjects',
+          term: _termQuery(termId),
+        );
+      }
     } catch (_) {
       // Warmup is an optimization; a failure must never block the app.
     } finally {
@@ -218,6 +242,49 @@ class CacheWarmup {
       }
     } catch (_) {
       // Best effort: a case that cannot be warmed still loads online.
+    }
+  }
+
+  /// Saves each subject's Grade Record and Attendance Record so both detail
+  /// screens open from the disk copy on a cold offline launch. Bounded and
+  /// best-effort like the class-record warmup; a saved entry is refreshed on
+  /// its own read, so this only needs to run once per account + term.
+  static Future<void> _warmLearnerRecords(
+    ApiClient api, {
+    required String gradesPath,
+    required String detailBase,
+    required Map<String, dynamic>? term,
+  }) async {
+    try {
+      final response = await api.dio.get<dynamic>(
+        gradesPath,
+        queryParameters: term,
+      );
+      final data = response.data;
+      if (data is! Map) return;
+      final grades = data['grades'];
+      if (grades is! List) return;
+      final ids = <String>[];
+      for (final row in grades) {
+        if (ids.length >= _subjectWarmLimit) break;
+        if (row is! Map) continue;
+        final id = row['subjectId'];
+        if (id is String && id.isNotEmpty && !ids.contains(id)) ids.add(id);
+      }
+      for (var i = 0; i < ids.length; i += 3) {
+        await Future.wait([
+          for (final id in ids.skip(i).take(3)) ...[
+            _fetch(api, '$detailBase/${Uri.encodeComponent(id)}/record', term),
+            _fetch(
+              api,
+              '$detailBase/${Uri.encodeComponent(id)}/attendance',
+              term,
+            ),
+          ],
+        ]);
+      }
+    } catch (_) {
+      // Best effort: a record that cannot be warmed still loads online.
     }
   }
 

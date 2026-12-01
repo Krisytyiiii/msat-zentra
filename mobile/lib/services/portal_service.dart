@@ -37,10 +37,28 @@ Map<String, dynamic> _termQuery(Ref ref) {
   return id == null ? const {} : {'termId': id};
 }
 
+/// Pull-to-refresh asks for the server's answer, not the saved copy that the
+/// cache interceptor would otherwise replay. The window is short so a
+/// multi-read desk refetch rides the same bypass; the fresh bodies still
+/// overwrite the store (the interceptor only skips the *read*).
+DateTime? _freshUntil;
+
+void markPortalFresh() {
+  _freshUntil = DateTime.now().add(const Duration(seconds: 10));
+}
+
+bool get _freshBurst => _freshUntil?.isAfter(DateTime.now()) ?? false;
+
 Future<Map<String, dynamic>> _get(Ref ref, String path, {Map<String, dynamic>? query}) async {
   final api = ref.watch(apiClientProvider);
   try {
-    final res = await api.dio.get(path, queryParameters: query);
+    final res = await api.dio.get(
+      path,
+      queryParameters: query,
+      options: _freshBurst
+          ? Options(headers: const {'x-zentra-fresh': '1'})
+          : null,
+    );
     return Map<String, dynamic>.from(res.data as Map);
   } on DioException catch (e) {
     throw api.toApiException(e);

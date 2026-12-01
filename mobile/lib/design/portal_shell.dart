@@ -17,6 +17,7 @@ import '../features/parent/link_learner_sheet.dart';
 import '../features/parent/parent_link_prompt.dart';
 import '../services/portal_service.dart';
 import '../shared/models.dart';
+import '../shared/offline_notice.dart';
 import '../shared/widgets.dart';
 import 'adviser_navigation.dart';
 import 'brand.dart';
@@ -184,7 +185,21 @@ class _PortalShellState extends ConsumerState<PortalShell> {
               : widget.portal == 'parent'
               ? ParentBottomNavigation(selectedPath: widget.selectedPath)
               : StudentBottomNavigation(selectedPath: widget.selectedPath),
-          body: widget.child,
+          body: Stack(
+            children: [
+              Positioned.fill(child: widget.child),
+              // Same offline pill as the staff desks: display-only, the desks
+              // keep rendering their saved payload. Hidden with the bottom bar
+              // so a sheet over the desk never gets a pill floating on it.
+              if (!ref.watch(portalNavigationHiddenProvider))
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 8,
+                  child: IgnorePointer(child: Center(child: OfflineNotice())),
+                ),
+            ],
+          ),
         ),
       ),
     );

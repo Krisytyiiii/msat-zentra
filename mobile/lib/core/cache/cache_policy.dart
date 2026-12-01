@@ -223,8 +223,18 @@ final _policies = <(RegExp, CachePolicy)>[
     RegExp(r'^/api/student/sessions$'),
     _interactiveDisk.copyWith(ttl: const Duration(minutes: 2)),
   ),
-  (RegExp(r'^/api/student/subjects/[^/]+/record$'), _detailMemory),
-  (RegExp(r'^/api/student/subjects/[^/]+/attendance$'), _detailMemory),
+  // Grade Record / Attendance Record are the two detail screens a learner
+  // reopens most, and both are the most useful thing to have with no signal.
+  // Disk-backed so they survive an app kill; the list desks above are already
+  // disk-backed, so navigation to these details works offline too.
+  (
+    RegExp(r'^/api/student/subjects/[^/]+/record$'),
+    _interactiveDisk,
+  ),
+  (
+    RegExp(r'^/api/student/subjects/[^/]+/attendance$'),
+    _interactiveDisk,
+  ),
 
   // ---- Parent portal ------------------------------------------------------
   (RegExp(r'^/api/parent/me$'), _lookupDisk),
@@ -257,11 +267,11 @@ final _policies = <(RegExp, CachePolicy)>[
   ),
   (
     RegExp(r'^/api/parent/children/[^/]+/subjects/[^/]+/record$'),
-    _detailMemory,
+    _interactiveDisk,
   ),
   (
     RegExp(r'^/api/parent/children/[^/]+/subjects/[^/]+/attendance$'),
-    _detailMemory,
+    _interactiveDisk,
   ),
 ];
 

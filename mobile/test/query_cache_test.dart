@@ -133,6 +133,27 @@ void main() {
     expect(cachePolicyForGet('/api/referrals/ref-1/gcform03.pdf'), isNull);
   });
 
+  test('learner Grade/Attendance Record survive a cold offline launch', () {
+    // Both detail screens are the point of the offline copy: an app kill must
+    // not turn a learner's saved record into an error screen. Student and
+    // guardian read the same screens, so both paths are disk-backed.
+    for (final path in [
+      '/api/student/subjects/subject-1/record',
+      '/api/student/subjects/subject-1/attendance',
+      '/api/parent/children/child-1/subjects/subject-1/record',
+      '/api/parent/children/child-1/subjects/subject-1/attendance',
+    ]) {
+      final policy = cachePolicyForGet(path);
+      expect(policy, isNotNull, reason: path);
+      expect(policy!.disk, isTrue, reason: path);
+      expect(policy.maxStale, const Duration(days: 30), reason: path);
+      expect(policy.mode, CacheMode.grace, reason: path);
+    }
+
+    // Documents and exports still never land in the JSON store.
+    expect(cachePolicyForGet('/api/student/subjects/1/record.pdf'), isNull);
+  });
+
   test('keys are scoped by account, role, term and query order', () {
     final cache = makeCache();
     final base = cache.keyFor(req());
