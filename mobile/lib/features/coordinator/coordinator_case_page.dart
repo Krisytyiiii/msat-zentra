@@ -1318,14 +1318,21 @@ class _MeetingCard extends StatelessWidget {
               label: const Text('Add documentation photos (5 MB each)'),
             ),
           ),
-        if (preCertification && !meeting.attended) ...[
+        // A missed booking (outcome recorded, not attended) stays as history:
+        // the server refuses to reschedule it and expects a new booking. Hide
+        // both actions for it instead of offering a write that always fails.
+        if (preCertification &&
+            meeting.parentConfirmedAt == null &&
+            !meeting.attended) ...[
           const SizedBox(height: 4),
           OutlinedButton(
             onPressed: busy ? null : onReschedule,
             child: const Text('Reschedule / arrange home visit'),
           ),
         ],
-        if (preCertification && meeting.outcomeOpen(DateTime.now())) ...[
+        if (preCertification &&
+            meeting.parentConfirmedAt == null &&
+            meeting.outcomeOpen(DateTime.now())) ...[
           const SizedBox(height: 8),
           FilledButton(
             onPressed: busy ? null : onOutcome,

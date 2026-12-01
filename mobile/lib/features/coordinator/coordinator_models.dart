@@ -187,11 +187,37 @@ class AdmCaseRow {
 
   bool get closed => referralStatus == 'dismissed' || referralStatus == 'resolved';
 
-  /// Web `isBookableRow`: a closed case never books; an endorsed hand-off
-  /// (`referral:<id>`) books until intake, a case file while at the parent
-  /// meeting stage.
-  bool get bookable =>
-      !closed && (id.startsWith('referral:') || stage == 'meeting_parents');
+  /// Referral still waiting on the nurse/guidance consultation before it is
+  /// endorsed to ADM — the server rejects booking (`NOT_ENDORSED`) until then.
+  bool get underReview =>
+      referralStatus == 'pending' &&
+      ['nurse', 'guidance_counselor'].contains(consultReviewer);
+
+  /// Mirrors the server's meeting guards (`meetings.booking.service.ts`): a
+  /// closed case never books, a case still under consultation review waits for
+  /// endorsement, a principal-signed case is past booking. An endorsed hand-off
+  /// (`referral:<id>`) books until intake; a case file while at the
+  /// parent-meeting / home-visitation stages.
+  bool get bookable {
+    if (closed || approvedBy.isNotEmpty || underReview) return false;
+    if (id.startsWith('referral:')) return true;
+    return ['meeting_parents', 'home_visitation'].contains(stage);
+  }
+
+  /// Desk-language reason the sheet's Book/Reschedule button is disabled.
+  String? get bookBlockedReason {
+    if (bookable) return null;
+    if (closed) {
+      return 'This referral was cancelled or resolved — no meeting can be booked.';
+    }
+    if (underReview) {
+      return 'Still under consultation review — booking opens once it is endorsed to ADM.';
+    }
+    if (approvedBy.isNotEmpty) {
+      return 'Already signed by the principal — meetings are booked before certification.';
+    }
+    return 'Meetings can only be booked before certification.';
+  }
 
   String get eligibilityLabel => switch (eligibility) {
     'eligible' => 'Eligible',
@@ -232,6 +258,7 @@ class AdmMeeting {
       ),
       venue = admText(j['venue']),
       attended = j['attended'] == true,
+      parentConfirmedAt = DateTime.tryParse(admText(j['parentConfirmedAt'])),
       minutes = admText(j['minutesOfMeeting']),
       logbook = admText(j['attendanceLogbookRef']),
       attendees = admMaps(j['attendees']),
@@ -239,6 +266,10 @@ class AdmMeeting {
       attachments = admMaps(j['attachments']);
   final String id, venue, minutes, logbook;
   final DateTime? datetime;
+
+  /// Stamped when the coordinator recorded the outcome (attended or no-show).
+  /// A missed booking stays as history and no longer blocks a new one.
+  final DateTime? parentConfirmedAt;
   final bool attended;
   final List<AdmJson> attendees, invitees, attachments;
   bool outcomeOpen(DateTime now) =>
@@ -296,12 +327,30 @@ class AdmCaseDetail {
   bool get underReview =>
       referral?['status'] == 'pending' &&
       ['nurse', 'guidance_counselor'].contains(referral?['consultReviewer']);
+
+  /// The server's `PRE_CERT_STAGES` (`meetings.booking.service.ts`): a meeting
+  /// may be booked/rescheduled in exactly these stages. `home_visitation` is
+  /// included because a missed in-school meeting is followed by a home-visit
+  /// booking before certification — omitting it here rejected a booking the API
+  /// accepts.
+  static const _preCertStages = [
+    'anecdotal',
+    'consultation',
+    'meeting_parents',
+    'home_visitation',
+  ];
+
   bool get preCertification =>
       approvedBy.isEmpty &&
       !closed &&
       !underReview &&
-      ['anecdotal', 'consultation', 'meeting_parents'].contains(stage);
-  bool get canBook => preCertification && meetings.every((m) => m.attended);
+      _preCertStages.contains(stage);
+
+  /// A booking that is open (not attended, not yet confirmed as missed) blocks
+  /// a new one — the server counts exactly these rows.
+  bool get hasPendingMeeting =>
+      meetings.any((m) => !m.attended && m.parentConfirmedAt == null);
+  bool get canBook => preCertification && !hasPendingMeeting;
   bool get canCreateProfile =>
       profileId.isEmpty &&
       referralId.isNotEmpty &&

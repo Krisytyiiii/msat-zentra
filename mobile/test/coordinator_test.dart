@@ -14,11 +14,13 @@ import 'package:zentra_mobile/core/cache/document_cache.dart';
 import 'package:zentra_mobile/core/config.dart';
 import 'package:zentra_mobile/core/connectivity.dart';
 import 'package:zentra_mobile/core/notifications.dart';
+import 'package:zentra_mobile/core/save_tasks.dart';
 import 'package:zentra_mobile/core/session.dart';
 import 'package:zentra_mobile/design/theme.dart';
 import 'package:zentra_mobile/features/app_router.dart';
 import 'package:zentra_mobile/features/adviser/adm_case_card.dart';
 import 'package:zentra_mobile/features/coordinator/coordinator_case_page.dart';
+import 'package:zentra_mobile/features/coordinator/coordinator_case_sheet.dart';
 import 'package:zentra_mobile/features/coordinator/coordinator_data.dart';
 import 'package:zentra_mobile/features/coordinator/coordinator_forms.dart';
 import 'package:zentra_mobile/features/coordinator/coordinator_devices.dart';
@@ -27,9 +29,11 @@ import 'package:zentra_mobile/features/coordinator/coordinator_models.dart';
 import 'package:zentra_mobile/features/coordinator/coordinator_monitoring.dart';
 import 'package:zentra_mobile/features/coordinator/coordinator_notifications.dart';
 import 'package:zentra_mobile/features/coordinator/coordinator_pages.dart';
+import 'package:zentra_mobile/features/coordinator/coordinator_saves.dart';
 import 'package:zentra_mobile/features/coordinator/coordinator_shell.dart';
 import 'package:zentra_mobile/features/coordinator/coordinator_widgets.dart';
 import 'package:zentra_mobile/shared/models.dart';
+import 'package:zentra_mobile/shared/save_task_panel.dart';
 import 'package:zentra_mobile/shared/user_messages.dart';
 
 AdmJson caseJson({bool profile = true, String stage = 'meeting_parents'}) => {
@@ -818,6 +822,48 @@ void main() {
     expect(row('enrollment_monitoring').status.label, 'Monitoring');
   });
 
+  test('meeting booking follows the server pre-certification stages', () {
+    AdmCaseRow row({
+      String stage = 'meeting_parents',
+      String status = 'in_progress',
+      String? reviewer,
+      String? approvedBy,
+    }) => AdmCaseRow.fromJson({
+      ...listRow(),
+      'id': 'profile-1',
+      'stage': stage,
+      'referralStatus': status,
+      'consultReviewer': reviewer,
+      'approvedBy': approvedBy,
+    });
+
+    // Parent meeting and home visitation book; a home visit is how a missed
+    // in-school meeting is rebooked (the server's PRE_CERT_STAGES).
+    expect(row().bookable, isTrue);
+    expect(row().bookBlockedReason, isNull);
+    expect(row(stage: 'home_visitation').bookable, isTrue);
+
+    // Still out for the nurse/guidance consultation.
+    final underReview = row(status: 'pending', reviewer: 'guidance_counselor');
+    expect(underReview.bookable, isFalse);
+    expect(underReview.bookBlockedReason, contains('consultation review'));
+
+    // Signed / closed / past certification never book.
+    expect(row(approvedBy: 'Principal').bookable, isFalse);
+    expect(row(approvedBy: 'Principal').bookBlockedReason, contains('principal'));
+    expect(row(status: 'dismissed').bookable, isFalse);
+    expect(row(status: 'dismissed').bookBlockedReason, contains('cancelled'));
+    expect(row(stage: 'certification').bookable, isFalse);
+    expect(row(stage: 'certification').bookBlockedReason, contains('before certification'));
+
+    // The case file uses the same stage list.
+    AdmCaseDetail detail(String stage) =>
+        AdmCaseDetail.fromJson({...caseJson(), 'stage': stage});
+    expect(detail('meeting_parents').preCertification, isTrue);
+    expect(detail('home_visitation').preCertification, isTrue);
+    expect(detail('certification').preCertification, isFalse);
+  });
+
   testWidgets('devices desk floats the issue-device add button', (
     tester,
   ) async {
@@ -843,13 +889,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('issue device form validates fields and posts the device details', (
+  testWidgets('issue device form validates fields and saves in the background', (
     tester,
   ) async {
     final api = CoordinatorApi();
     addTearDown(api.dio.close);
     final repo = CoordinatorRepository(api);
     addTearDown(repo.dispose);
+    final row = AdmCaseRow.fromJson(listRow());
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -859,13 +906,24 @@ void main() {
         ],
         child: MaterialApp(
           theme: zWorkspaceTheme(),
-          home: CoordinatorIssueDeviceForm(
-            row: AdmCaseRow.fromJson(listRow()),
-            repository: repo,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        CoordinatorIssueDeviceForm(row: row, repository: repo),
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
           ),
         ),
       ),
     );
+    await tester.tap(find.text('Open'));
     await settle(tester);
     expect(find.text('Device details'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Issue device'));
@@ -887,6 +945,9 @@ void main() {
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Issue device'));
     await settle(tester);
+    // The form closes at once; the queue owns the write.
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(CoordinatorIssueDeviceForm), findsNothing);
     expect(api.writes.single.path, '/api/adm/devices/issue');
     expect(api.writes.single.data, {
       'admLearnerProfileId': 'profile-1',
@@ -894,6 +955,11 @@ void main() {
       'deviceSerial': 'SN-1',
       'conditionNotes': 'Good',
     });
+    final tasks = ProviderScope.containerOf(
+      tester.element(find.text('Open')),
+    ).read(saveTasksProvider);
+    expect(tasks.tasks.single.status, SaveTaskStatus.done);
+    expect(tasks.tasks.single.message, 'Device issued');
   });
 
   testWidgets('coordinator notifications match the adviser inbox and mark all read', (
@@ -975,7 +1041,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('device return confirmation posts only once', (tester) async {
+  testWidgets('device return confirmation saves in the background', (
+    tester,
+  ) async {
     final api = CoordinatorApi();
     final device = AdmDevice.fromJson({
       'id': 'device/1',
@@ -1004,14 +1072,18 @@ void main() {
     await tester.tap(find.text('Record return'));
     await settle(tester);
     expect(api.writes, isEmpty);
-    api.pending = Completer<void>();
     await tester.tap(find.text('Confirm'));
     await settle(tester);
-    expect(api.writes.length, 1);
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // The details screen closes at once; the queue persists the return.
     expect(api.writes.single.path, '/api/adm/devices/device%2F1/return');
-    api.pending!.complete();
-    await settle(tester);
-    expect(find.text('Device return recorded.'), findsOneWidget);
+    expect(find.text('Device Details'), findsNothing);
+    final tasks = ProviderScope.containerOf(
+      tester.element(find.byType(CoordinatorDeviceCard)),
+    ).read(saveTasksProvider);
+    expect(tasks.tasks.single.status, SaveTaskStatus.done);
+    expect(tasks.tasks.single.message, 'Device return recorded');
   });
 
   testWidgets('polling stops while another route covers the desk', (
@@ -1040,6 +1112,325 @@ void main() {
     expect(dashboardGets(), before);
     Navigator.of(context).pop();
     await settle(tester);
+  });
+
+  testWidgets('booking a meeting closes at once and saves in the background', (
+    tester,
+  ) async {
+    final api = CoordinatorApi();
+    addTearDown(api.dio.close);
+    final repo = CoordinatorRepository(api);
+    final detail = AdmCaseDetail.fromJson(caseJson());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          authProvider.overrideWith((_) => CoordinatorAuth(api)),
+          coordinatorRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: MaterialApp(
+          theme: zWorkspaceTheme(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => CoordinatorMeetingForm(
+                      detail: detail,
+                      repository: repo,
+                    ),
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await settle(tester);
+
+    await tester.ensureVisible(find.text('Save meeting'));
+    await tester.tap(find.text('Save meeting'));
+    await settle(tester);
+    // Let the popped route finish its transition.
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // The form is gone before the write lands; the queue owns it now.
+    expect(find.byType(CoordinatorMeetingForm), findsNothing);
+    expect(find.text('Open'), findsOneWidget);
+
+    expect(api.writes.single.path, '/api/adm/profile-1/meetings');
+    final container = ProviderScope.containerOf(
+      tester.element(find.text('Open')),
+    );
+    final tasks = container.read(saveTasksProvider);
+    expect(tasks.tasks, hasLength(1));
+    expect(tasks.tasks.single.title, contains('Parent meeting'));
+    expect(tasks.tasks.single.status, SaveTaskStatus.done);
+    expect(tasks.tasks.single.saved, 1);
+  });
+
+  test('the meeting gate reads the case file fresh', () async {
+    final api = CoordinatorApi();
+    addTearDown(api.dio.close);
+    final repo = CoordinatorRepository(api);
+    addTearDown(repo.dispose);
+
+    await repo.caseFile('profile-1', fresh: true);
+    expect(api.requests.last.headers['x-zentra-fresh'], '1');
+
+    await repo.caseFile('profile-1');
+    expect(api.requests.last.headers['x-zentra-fresh'], isNull);
+  });
+
+  testWidgets('a locked case names the reason instead of failing generically', (
+    tester,
+  ) async {
+    final api = CoordinatorApi();
+    addTearDown(api.dio.close);
+    // The case is still out for the guidance consultation: the sheet should
+    // not have allowed booking, and the form must say why.
+    api.detail = {
+      ...caseJson(),
+      'referral': {
+        ...(caseJson()['referral'] as Map<String, dynamic>),
+        'status': 'pending',
+        'consultReviewer': 'guidance_counselor',
+      },
+    };
+    final repo = CoordinatorRepository(api);
+    final detail = AdmCaseDetail.fromJson(caseJson());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          authProvider.overrideWith((_) => CoordinatorAuth(api)),
+          coordinatorRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: MaterialApp(
+          theme: zWorkspaceTheme(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => CoordinatorMeetingForm(
+                      detail: detail,
+                      repository: repo,
+                    ),
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await settle(tester);
+
+    await tester.ensureVisible(find.text('Save meeting'));
+    await tester.tap(find.text('Save meeting'));
+    await settle(tester);
+
+    expect(
+      find.textContaining('still under consultation review'),
+      findsOneWidget,
+    );
+    expect(api.writes, isEmpty);
+  });
+
+  testWidgets('the case sheet disables booking with the reason', (
+    tester,
+  ) async {
+    final row = AdmCaseRow.fromJson({
+      ...listRow(),
+      'stage': 'meeting_parents',
+      'referralStatus': 'pending',
+      'consultReviewer': 'nurse',
+      'approvedBy': null,
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: zWorkspaceTheme(),
+        home: Scaffold(
+          body: CoordinatorCaseSheet(row: row, onBook: () {}),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final button = tester.widget<FilledButton>(
+      find.byKey(const ValueKey('coordinator-case-book')),
+    );
+    expect(button.onPressed, isNull);
+    expect(
+      find.byKey(const ValueKey('coordinator-case-book-blocked')),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('consultation review'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('rescheduling its own meeting is not blocked as a duplicate', (
+    tester,
+  ) async {
+    final api = CoordinatorApi();
+    addTearDown(api.dio.close);
+    // The case already has one open booking — the meeting being rescheduled.
+    final futureMeeting = {
+      ...meetingJson(attended: false),
+      'meetingDatetime': DateTime.now()
+          .add(const Duration(days: 1))
+          .toUtc()
+          .toIso8601String(),
+    };
+    api.detail = {
+      ...caseJson(),
+      'meetings': [futureMeeting],
+    };
+    final repo = CoordinatorRepository(api);
+    final detail = AdmCaseDetail.fromJson(caseJson());
+    final meeting = AdmMeeting.fromJson(futureMeeting);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          authProvider.overrideWith((_) => CoordinatorAuth(api)),
+          coordinatorRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: MaterialApp(
+          theme: zWorkspaceTheme(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => CoordinatorMeetingForm(
+                      detail: detail,
+                      repository: repo,
+                      meeting: meeting,
+                    ),
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await settle(tester);
+
+    await tester.ensureVisible(find.text('Save meeting'));
+    await tester.tap(find.text('Save meeting'));
+    await settle(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(CoordinatorMeetingForm), findsNothing);
+    expect(
+      api.writes.map((w) => w.path),
+      contains('/api/adm/meetings/meeting-1/reschedule'),
+    );
+    expect(api.writes.any((w) => w.path.endsWith('/meetings')), isFalse);
+  });
+
+  test('device saves reuse the existing issue and return endpoints', () async {
+    final api = CoordinatorApi();
+    addTearDown(api.dio.close);
+    final repo = CoordinatorRepository(api);
+    addTearDown(repo.dispose);
+
+    final issued = await runCoordinatorIssueDevice(
+      repository: repo,
+      learner: AdmCaseRow.fromJson(listRow()),
+      type: 'Tablet',
+      serial: 'SN-1',
+      notes: 'Good',
+    );
+    expect(issued.message, 'Device issued');
+    expect(api.writes.last.path, '/api/adm/devices/issue');
+
+    final returned = await runCoordinatorReturnDevice(
+      repository: repo,
+      deviceId: 'device-1',
+    );
+    expect(returned.message, 'Device return recorded');
+    expect(api.writes.last.path, '/api/adm/devices/device-1/return');
+  });
+
+  test('meeting saves reuse the existing book and reschedule endpoints', () async {
+    final api = CoordinatorApi();
+    addTearDown(api.dio.close);
+    final repo = CoordinatorRepository(api);
+    addTearDown(repo.dispose);
+    final detail = AdmCaseDetail.fromJson(caseJson());
+
+    final booked = await runCoordinatorMeetingSave(
+      repository: repo,
+      request: CoordinatorMeetingSaveRequest(
+        detail: detail,
+        body: {'meetingDatetime': '2026-12-02T01:00:00.000Z', 'venue': 'school'},
+      ),
+    );
+    expect(booked.saved, 1);
+    expect(booked.message, 'Parent meeting booked');
+    expect(api.writes.single.path, '/api/adm/profile-1/meetings');
+
+    final moved = await runCoordinatorMeetingSave(
+      repository: repo,
+      request: CoordinatorMeetingSaveRequest(
+        detail: detail,
+        meetingId: 'meeting-1',
+        body: {'meetingDatetime': '2026-12-03T01:00:00.000Z', 'venue': 'home'},
+      ),
+    );
+    expect(moved.message, 'Meeting rescheduled');
+    expect(api.writes.last.path, '/api/adm/meetings/meeting-1/reschedule');
+  });
+
+  testWidgets('the coordinator shell hosts the save pill', (tester) async {
+    final api = CoordinatorApi();
+    await mount(
+      tester,
+      api,
+      const CoordinatorShell(
+        path: '/coordinator/referrals',
+        child: CoordinatorListPage(desk: 'referrals'),
+      ),
+    );
+    expect(find.byType(SaveTaskHost), findsOneWidget);
+
+    // A background booking shows up on the pill while it runs.
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(CoordinatorShell)),
+    );
+    container.read(saveTasksProvider).submit(
+      title: 'Parent meeting · Mira Learner',
+      subtitle: 'Dec 2, 2026 · In school',
+      action: () async {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        return const SaveTaskResult(saved: 1, message: 'Parent meeting booked');
+      },
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(SaveTaskPanel), findsOneWidget);
+    expect(find.text('Saving 1 change…'), findsOneWidget);
+
+    // Let the task settle so no timer outlives the test.
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(find.textContaining('1 save'), findsWidgets);
   });
 
   testWidgets('no-show records outcome without inventing a home visit', (

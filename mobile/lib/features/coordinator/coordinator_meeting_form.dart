@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/save_tasks.dart';
 import '../../core/session.dart';
 import '../../design/desk_theme.dart';
 import '../../design/overview_theme.dart';
@@ -25,6 +27,7 @@ import '../adviser/student_profile_components.dart';
 import 'coordinator_data.dart';
 import 'coordinator_forms.dart';
 import 'coordinator_models.dart';
+import 'coordinator_saves.dart';
 import 'coordinator_widgets.dart';
 
 /// Dedicated, routed meeting screen (book or reschedule). It lives inside the
@@ -114,6 +117,25 @@ PreferredSizeWidget _meetingAppBar(
   ),
   title: Text(title),
 );
+
+/// The source of the client-side meeting lock, in desk language. Mirrors the
+/// server guards (`REFERRAL_CLOSED`, `NOT_ENDORSED`, `MEETING_LOCKED`) so the
+/// form says *why* instead of a generic "can no longer be edited".
+String? _lockedReason(AdmCaseDetail latest, {required bool booking}) {
+  if (latest.closed) {
+    return 'This referral was cancelled or resolved — meetings can no longer be booked.';
+  }
+  if (latest.underReview) {
+    return 'This case is still under consultation review — booking opens once it is endorsed to ADM.';
+  }
+  if (latest.approvedBy.isNotEmpty) {
+    return 'The principal already signed this case — meetings are only booked before certification.';
+  }
+  if (booking && !latest.preCertification) {
+    return 'Meetings can only be booked before certification (this case is at ${admLabel(latest.stage)}).';
+  }
+  return null;
+}
 
 class CoordinatorMeetingForm extends ConsumerStatefulWidget {
   const CoordinatorMeetingForm({
@@ -229,15 +251,20 @@ class _MeetingFormState extends ConsumerState<CoordinatorMeetingForm> {
       _error = null;
     });
     try {
-      // Re-read workflow gates before submitting an action from a long-open form.
-      final latest = await repo.caseFile(widget.detail.id);
-      if (latest.closed ||
-          latest.underReview ||
-          latest.approvedBy.isNotEmpty ||
-          (!widget.outcome && !latest.preCertification)) {
+      // Re-read the workflow gates before submitting an action from a long-open
+      // form. Fresh, not cached: a case endorsed a minute ago must not still
+      // read as "under consultation review".
+      final latest = await repo.caseFile(widget.detail.id, fresh: true);
+      final blocked = _lockedReason(latest, booking: !widget.outcome);
+      if (blocked != null) throw ApiException('CASE_LOCKED', blocked);
+      if (!widget.outcome &&
+          widget.meeting == null &&
+          latest.hasPendingMeeting) {
+        // Only a *new* booking is blocked by an open meeting; rescheduling the
+        // meeting itself is the expected action.
         throw ApiException(
-          'CASE_CHANGED',
-          'This case can no longer be edited. Refresh and review its current stage.',
+          'MEETING_ALREADY_BOOKED',
+          'This case already has a booked meeting — reschedule it instead of booking another one.',
         );
       }
       if (widget.outcome) {
@@ -250,27 +277,60 @@ class _MeetingFormState extends ConsumerState<CoordinatorMeetingForm> {
               {'name': attendee.name.text.trim(), 'role': attendee.role},
           ],
         });
-      } else {
-        await _staff; // Failed staff lookup must not erase existing invitees.
-        final body = {
-          'meetingDatetime': when.toIso8601String(),
-          'venue': _venue,
-          'attendanceLogbookRef': _logbook.text.trim(),
-          'inviteeIds': _invitees.toList(),
-        };
-        if (widget.meeting == null) {
-          await repo.book(latest, body);
-        } else {
-          await repo.reschedule(widget.meeting!.id, body);
+        if (!mounted ||
+            !identical(repo, ref.read(coordinatorRepositoryProvider))) {
+          return;
         }
-      }
-      if (!mounted ||
-          !identical(repo, ref.read(coordinatorRepositoryProvider))) {
+        invalidateCoordinator(ref);
+        setState(() => _allowPop = true);
+        Navigator.pop(context, true);
         return;
       }
-      invalidateCoordinator(ref);
+      await _staff; // Failed staff lookup must not erase existing invitees.
+      final body = {
+        'meetingDatetime': when.toIso8601String(),
+        'venue': _venue,
+        'attendanceLogbookRef': _logbook.text.trim(),
+        'inviteeIds': _invitees.toList(),
+      };
+      final meetingId = widget.meeting?.id;
+      final booking = meetingId == null;
+      final student = latest.student.isEmpty ? 'ADM case' : latest.student;
+      // Hand the write to the app-wide save queue: the coordinator lands back
+      // on the ADM cases board immediately and the save pill above the
+      // navigation reports the booking while it runs behind the desk.
+      ref
+          .read(saveTasksProvider)
+          .submit(
+            title: booking
+                ? 'Parent meeting · $student'
+                : 'Reschedule · $student',
+            subtitle:
+                '${admDate(when.toIso8601String())} · '
+                '${_venue == 'home' ? 'Home visitation' : 'In school'}',
+            route: '/coordinator/referrals',
+            recovery: {
+              'caseId': widget.detail.id,
+              'meetingId': meetingId ?? '',
+              'body': Map<String, dynamic>.from(body),
+            },
+            action: () => runCoordinatorMeetingSave(
+              repository: repo,
+              request: CoordinatorMeetingSaveRequest(
+                detail: latest,
+                meetingId: meetingId,
+                body: body,
+              ),
+            ),
+          );
+      if (!mounted) return;
       setState(() => _allowPop = true);
-      Navigator.pop(context, true);
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) {
+        navigator.pop(true);
+      } else {
+        context.go('/coordinator/referrals');
+      }
     } catch (e) {
       if (mounted) setState(() => _error = userMessage(e));
     } finally {

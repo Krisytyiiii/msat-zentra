@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/save_tasks.dart';
 import '../../core/session.dart';
 import '../../design/adviser_navigation.dart';
 import '../../design/brand.dart';
@@ -19,8 +20,10 @@ import '../../design/screen_search.dart';
 import '../../design/shell.dart' show staffNavigationHiddenProvider;
 import '../../design/staff_profile.dart';
 import '../../shared/offline_notice.dart';
+import '../../shared/save_task_panel.dart';
 import '../../shared/widgets.dart';
 import 'coordinator_data.dart';
+import 'coordinator_forms.dart';
 import 'coordinator_notifications.dart';
 import 'coordinator_widgets.dart';
 import '../../design/desk_theme.dart';
@@ -148,6 +151,20 @@ class _CoordinatorShellState extends ConsumerState<CoordinatorShell>
         !isSettings &&
         !isRecord &&
         !ref.watch(staffNavigationHiddenProvider);
+    // A meeting booking handed to the app-wide save queue settles here:
+    // refresh the desks so the new meeting shows without waiting for the poll.
+    ref.listen(saveTasksProvider, (previous, next) {
+      if (previous == null) return;
+      final before = <String, SaveTaskStatus>{
+        for (final task in previous.tasks) task.id: task.status,
+      };
+      final settled = next.tasks.any(
+        (task) =>
+            task.status != SaveTaskStatus.running &&
+            before[task.id] == SaveTaskStatus.running,
+      );
+      if (settled) invalidateCoordinator(ref);
+    });
     final showingPages =
         spec.mode == ScreenSearchMode.pages && query.isNotEmpty;
     final destinations = showingPages
@@ -207,38 +224,43 @@ class _CoordinatorShellState extends ConsumerState<CoordinatorShell>
           bottomNavigationBar: showBottomBar
               ? CoordinatorBottomNavigation(selectedPath: widget.path)
               : null,
-          body: Stack(
-            children: [
-              Positioned.fill(
-                child: ListenableBuilder(
-                  listenable: _search,
-                  builder: (context, _) {
-                    if (showingPages) {
-                      return _CoordinatorPageResults(
-                        destinations: destinations,
-                        onOpen: (path) {
-                          _clearSearch();
-                          context.go(path);
-                        },
-                      );
-                    }
-                    return widget.child;
-                  },
-                ),
-              ),
-              // Same offline pill as the adviser workspace, floating under the
-              // shell header while the desk shows its content. Display-only:
-              // desks keep their cached payload and writes keep queuing.
-              if (showBottomBar)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 8,
-                  child: const IgnorePointer(
-                    child: Center(child: OfflineNotice()),
+          body: SaveTaskHost(
+            // Same rule as the adviser shell: the pill lives with the floating
+            // navigation, so full-screen records hide it while the queue runs.
+            enabled: showBottomBar,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ListenableBuilder(
+                    listenable: _search,
+                    builder: (context, _) {
+                      if (showingPages) {
+                        return _CoordinatorPageResults(
+                          destinations: destinations,
+                          onOpen: (path) {
+                            _clearSearch();
+                            context.go(path);
+                          },
+                        );
+                      }
+                      return widget.child;
+                    },
                   ),
                 ),
-            ],
+                // Same offline pill as the adviser workspace, floating under the
+                // shell header while the desk shows its content. Display-only:
+                // desks keep their cached payload and writes keep queuing.
+                if (showBottomBar)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 8,
+                    child: const IgnorePointer(
+                      child: Center(child: OfflineNotice()),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

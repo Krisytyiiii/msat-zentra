@@ -129,7 +129,10 @@ class CoordinatorRepository {
     _cancel.cancel('Coordinator session ended');
   }
 
-  Future<Object?> _get(String path, [AdmJson? query]) async {
+  /// Reads a coordinator GET through the cache. [fresh] bypasses the cache
+  /// read: decision points (the meeting gate) must not act on a saved payload
+  /// that still says "under review" a minute after endorsement.
+  Future<Object?> _get(String path, [AdmJson? query, bool fresh = false]) async {
     if (_disposed) throw ApiException('SESSION_EXPIRED', 'Sign in again.');
     try {
       final response = await api.dio.get<Object?>(
@@ -138,7 +141,7 @@ class CoordinatorRepository {
         cancelToken: _cancel,
         options: Options(
           headers: {
-            if (_freshUntil?.isAfter(DateTime.now()) == true)
+            if (fresh || _freshUntil?.isAfter(DateTime.now()) == true)
               'x-zentra-fresh': '1',
           },
         ),
@@ -306,9 +309,18 @@ class CoordinatorRepository {
     return page.rows.where((device) => device.id == id).firstOrNull;
   }
 
-  Future<AdmCaseDetail> caseFile(String id) async => AdmCaseDetail.fromJson(
-    admMap(await _get('/api/adm/case/${Uri.encodeComponent(id)}')),
-  );
+  /// [fresh] bypasses the saved copy — used by the meeting gate, which must see
+  /// the current stage/consultation state.
+  Future<AdmCaseDetail> caseFile(String id, {bool fresh = false}) async =>
+      AdmCaseDetail.fromJson(
+        admMap(
+          await _get(
+            '/api/adm/case/${Uri.encodeComponent(id)}',
+            null,
+            fresh,
+          ),
+        ),
+      );
   Future<AdmMonitoring> monitoring(String id) async => AdmMonitoring.fromJson(
     admMap(await _get('/api/adm/cases/${Uri.encodeComponent(id)}')),
   );

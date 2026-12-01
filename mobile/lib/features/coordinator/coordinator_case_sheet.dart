@@ -114,6 +114,15 @@ class _CoordinatorCaseSheetState extends State<CoordinatorCaseSheet> {
               minimumSize: const Size.fromHeight(46),
             ),
           ),
+          if (row.bookBlockedReason != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              row.bookBlockedReason!,
+              key: const ValueKey('coordinator-case-book-blocked'),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, height: 1.45, color: zMutedInk(context)),
+            ),
+          ],
         ],
       ),
     );

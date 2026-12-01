@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/save_tasks.dart';
 import '../../core/session.dart';
 import '../../design/overview_theme.dart';
 import '../../design/status_palette.dart';
@@ -13,8 +14,8 @@ import '../../shared/identity_tile.dart';
 
 import '../adviser/student_profile_components.dart';
 import 'coordinator_data.dart';
-import 'coordinator_forms.dart';
 import 'coordinator_models.dart';
+import 'coordinator_saves.dart';
 import 'coordinator_widgets.dart';
 import '../../design/desk_theme.dart';
 
@@ -182,7 +183,6 @@ class _DeviceDetailState extends ConsumerState<CoordinatorDeviceDetailPage> {
   Future<void> _returnDevice(AdmDevice device) async {
     if (_busy) return;
     final repo = ref.read(coordinatorRepositoryProvider);
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
       if (!await admConfirm(
@@ -196,17 +196,23 @@ class _DeviceDetailState extends ConsumerState<CoordinatorDeviceDetailPage> {
           !identical(repo, ref.read(coordinatorRepositoryProvider))) {
         return;
       }
-      await repo.returnDevice(device.id);
-      if (!mounted ||
-          !identical(repo, ref.read(coordinatorRepositoryProvider))) {
-        return;
-      }
-      invalidateCoordinator(ref);
-      if (!mounted) return;
+      // Hand the return to the app-wide save queue: the desk comes back at once
+      // and the pill reports the write, like booking a parent meeting.
+      ref
+          .read(saveTasksProvider)
+          .submit(
+            title:
+                'Device return · ${device.student.isEmpty ? 'ADM case' : device.student}',
+            subtitle:
+                '${device.serial.isEmpty ? 'No serial' : device.serial} · returned today',
+            route: '/coordinator/devices',
+            recovery: {'deviceId': device.id},
+            action: () => runCoordinatorReturnDevice(
+              repository: repo,
+              deviceId: device.id,
+            ),
+          );
       _close();
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Device return recorded.')),
-      );
     } catch (e) {
       if (mounted) admError(context, e);
     } finally {
@@ -931,32 +937,43 @@ class _IssueDeviceFormState extends ConsumerState<CoordinatorIssueDeviceForm> {
 
   Future<void> _save() async {
     if (_busy || !_form.currentState!.validate()) return;
-    if (!identical(
-      widget.repository,
-      ref.read(coordinatorRepositoryProvider),
-    )) {
+    final repo = widget.repository;
+    if (!identical(repo, ref.read(coordinatorRepositoryProvider))) {
       setState(() => _error = 'Your session changed. Reopen this form.');
       return;
     }
+    final type = _type.text.trim();
+    final serial = _serial.text.trim();
+    final notes = _notes.text.trim();
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await widget.repository.issueDevice(
-        widget.row,
-        _type.text,
-        _serial.text,
-        _notes.text,
-      );
-      if (!mounted || ref.read(authProvider).role != 'adm_coordinator') return;
-      if (!identical(
-        widget.repository,
-        ref.read(coordinatorRepositoryProvider),
-      )) {
-        return;
-      }
-      invalidateCoordinator(ref);
+      // The approvals recheck and the write run behind the desk; the issued
+      // learner is reported on the save pill, never assumed here.
+      ref
+          .read(saveTasksProvider)
+          .submit(
+            title:
+                'Issue device · ${widget.row.student.isEmpty ? 'ADM case' : widget.row.student}',
+            subtitle: '$type · $serial',
+            route: '/coordinator/devices',
+            recovery: {
+              'caseId': widget.row.id,
+              'deviceType': type,
+              'deviceSerial': serial,
+              'conditionNotes': notes,
+            },
+            action: () => runCoordinatorIssueDevice(
+              repository: repo,
+              learner: widget.row,
+              type: type,
+              serial: serial,
+              notes: notes,
+            ),
+          );
+      if (!mounted) return;
       setState(() => _allowPop = true);
       Navigator.pop(context, true);
     } catch (e) {
