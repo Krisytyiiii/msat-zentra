@@ -24,7 +24,6 @@ import '../../core/session.dart';
 import '../../core/sync_outbox.dart';
 import '../../design/bama_mascot.dart';
 import '../../design/status_palette.dart';
-import '../../design/tokens.dart';
 import '../../shared/widgets.dart';
 import '../../shared/floating_add.dart';
 import '../../shared/identity_tile.dart';
@@ -959,7 +958,6 @@ class _State extends ConsumerState<BamaChatPage> {
                         conversations: _convos,
                         onStartAnecdotal: _startAnecdotalChat,
                         onResume: _resume,
-                        onDelete: _askDelete,
                         onSeeAll: _openHistory,
                       )
                     : _ThreadView(
@@ -1056,7 +1054,6 @@ class _State extends ConsumerState<BamaChatPage> {
         appBar: _ChatHeader(
           subtitle: 'Anecdotal Record Assistant',
           onBack: _backToWelcome,
-          onDelete: active == null ? null : () => _askDelete(active),
           onEdit: _openEditSheet,
           canEdit:
               active != null &&
@@ -1081,7 +1078,7 @@ class _State extends ConsumerState<BamaChatPage> {
         'onResume': (String id) async {
           if (mounted) await _openConversation(id);
         },
-        'onDelete': (BamaConversation c) => _askDelete(c),
+        'onDelete': _confirmDelete,
       },
     );
     if (mounted) {
@@ -1191,59 +1188,6 @@ class _State extends ConsumerState<BamaChatPage> {
       ),
     );
   }
-
-  void _askDelete(BamaConversation target) {
-    showModalBottomSheet(
-      context: context,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(6)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Delete this chat?',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '“${target.title}” will be permanently removed. This cannot be undone.',
-              style: Theme.of(ctx).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Cancel'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: ZTokens.destructiveRed,
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _confirmDelete(target);
-                    },
-                    child: const Text('Delete'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 // --- in-chat header (message-style) ---
@@ -1251,14 +1195,12 @@ class _State extends ConsumerState<BamaChatPage> {
 class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
   final String subtitle;
   final VoidCallback onBack;
-  final VoidCallback? onDelete;
   final VoidCallback onEdit;
   final bool canEdit;
   final bool busy;
   const _ChatHeader({
     required this.subtitle,
     required this.onBack,
-    required this.onDelete,
     required this.onEdit,
     required this.canEdit,
     required this.busy,
@@ -1338,24 +1280,18 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
         child: Divider(height: 1, color: zLine(context)),
       ),
       actions: [
-        if (onDelete != null)
+        if (canEdit)
           PopupMenuButton<String>(
             enabled: !busy,
             tooltip: 'Conversation actions',
             icon: const Icon(Icons.more_vert, size: 20),
             onSelected: (v) {
               if (v == 'edit') onEdit();
-              if (v == 'delete') onDelete?.call();
             },
-            itemBuilder: (_) => [
-              if (canEdit)
-                const PopupMenuItem(
-                  value: 'edit',
-                  child: Text('Change answer', style: TextStyle(fontSize: 13)),
-                ),
-              const PopupMenuItem(
-                value: 'delete',
-                child: Text('Delete chat', style: TextStyle(fontSize: 13)),
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'edit',
+                child: Text('Change answer', style: TextStyle(fontSize: 13)),
               ),
             ],
           ),
@@ -1370,13 +1306,11 @@ class _Welcome extends StatelessWidget {
   final VoidCallback onStartAnecdotal;
   final List<BamaConversation> conversations;
   final ValueChanged<String> onResume;
-  final ValueChanged<BamaConversation> onDelete;
   final ValueChanged<String> onSeeAll;
   const _Welcome({
     required this.onStartAnecdotal,
     required this.conversations,
     required this.onResume,
-    required this.onDelete,
     required this.onSeeAll,
   });
 
@@ -1431,13 +1365,12 @@ class _Welcome extends StatelessWidget {
           subtitle: 'Write an incident report',
           onTap: onStartAnecdotal,
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 10),
         _LogSection(
           title: 'Anecdotal logs',
           emptyText: 'No anecdotal chats yet.',
           items: _ofType('anecdotal'),
           onResume: onResume,
-          onDelete: onDelete,
           onSeeAll: () => onSeeAll('anecdotal'),
         ),
       ],
@@ -1520,20 +1453,18 @@ class _LogSection extends StatelessWidget {
   final String emptyText;
   final List<BamaConversation> items;
   final ValueChanged<String> onResume;
-  final ValueChanged<BamaConversation> onDelete;
   final VoidCallback onSeeAll;
   const _LogSection({
     required this.title,
     required this.emptyText,
     required this.items,
     required this.onResume,
-    required this.onDelete,
     required this.onSeeAll,
   });
 
   @override
   Widget build(BuildContext context) {
-    final recent = items.take(3).toList();
+    final recent = items.take(5).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1595,7 +1526,6 @@ class _LogSection extends StatelessWidget {
                   BamaLogTile(
                     conversation: recent[i],
                     onTap: () => onResume(recent[i].id),
-                    onDelete: () => onDelete(recent[i]),
                   ),
                 ],
               ],

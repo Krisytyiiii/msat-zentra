@@ -146,14 +146,11 @@ Future<ProviderContainer> _mount(
         path: '/adviser/bama/history',
         builder: (_, state) {
           final extra = state.extra as Map;
-          return Scaffold(
-            appBar: AppBar(title: const Text('Staff shell history')),
-            body: BamaHistoryPage(
-              type: 'anecdotal',
-              conversations: extra['conversations'] as List<BamaConversation>,
-              onResume: extra['onResume'] as Future<void> Function(String),
-              onDelete: extra['onDelete'] as ValueChanged<BamaConversation>,
-            ),
+          return BamaHistoryPage(
+            type: 'anecdotal',
+            conversations: extra['conversations'] as List<BamaConversation>,
+            onResume: extra['onResume'] as Future<void> Function(String),
+            onDelete: extra['onDelete'] as ValueChanged<BamaConversation>,
           );
         },
       ),
@@ -302,18 +299,46 @@ void main() {
       await _mount(tester, api);
       await tester.tap(find.text('See all (1)'));
       await tester.pumpAndSettle();
-      expect(find.text('Staff shell history'), findsOneWidget);
+      expect(find.text('Anecdotal logs'), findsOneWidget);
       await tester.tap(find.text('anecdotal saved chat'));
       await tester.pumpAndSettle();
       expect(find.text('Saved prompt'), findsOneWidget);
-      expect(find.text('Staff shell history'), findsNothing);
+      expect(find.text('Anecdotal logs'), findsNothing);
       expect(find.text('Staff shell header'), findsNothing);
       expect(find.byType(AppBar), findsOneWidget);
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      expect(find.text('Staff shell history'), findsOneWidget);
+      expect(find.text('Anecdotal logs'), findsOneWidget);
     },
   );
+
+  testWidgets('history delete confirms in the dedicated sheet', (tester) async {
+    await tester.runAsync(() async {
+      await Hive.box(AppConfig.bamaBox).putAll({
+        'conversations': [_convo('delete-chat', 'anecdotal').toJson()],
+        'nextId': 10,
+      });
+    });
+    final api = _Api();
+    addTearDown(() => api.dio.close(force: true));
+    await _mount(tester, api);
+    await tester.tap(find.text('See all (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete chat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete this chat?'), findsOneWidget);
+    await tester.tap(find.text('Keep chat'));
+    await tester.pumpAndSettle();
+    expect(find.text('anecdotal saved chat'), findsOneWidget);
+    await tester.tap(find.byTooltip('Delete chat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete chat'));
+    await tester.pumpAndSettle();
+    expect(find.text('anecdotal saved chat'), findsNothing);
+    expect(find.text('No anecdotal logs yet'), findsOneWidget);
+    final stored = Hive.box(AppConfig.bamaBox).get('conversations') as List;
+    expect(stored, isEmpty);
+  });
 
   testWidgets('missing direct-link conversation has a Close fallback', (
     tester,

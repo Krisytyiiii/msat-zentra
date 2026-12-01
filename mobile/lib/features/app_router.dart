@@ -156,7 +156,6 @@ const _staffShellPaths = {
   '/adviser/schedule',
   '/adviser/referrals',
   '/adviser/bama',
-  '/adviser/bama/history',
 };
 
 List<RouteBase> persistentStaffRoutes(List<RouteBase> routes) {
@@ -609,14 +608,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               onDelete = extra['onDelete'] as ValueChanged<BamaConversation>;
             }
           }
-          return AdviserShell(
-            selected: AdviserRoute.bama,
-            child: BamaHistoryPage(
-              type: type,
-              conversations: convos,
-              onResume: onResume,
-              onDelete: onDelete,
-            ),
+          return BamaHistoryPage(
+            type: type,
+            conversations: convos,
+            onResume: onResume,
+            onDelete: onDelete,
           );
         },
       ),
