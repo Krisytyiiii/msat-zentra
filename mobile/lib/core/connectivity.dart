@@ -7,6 +7,13 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// The last connectivity answer any caller received, for code that cannot
+/// await a platform check (the desks' background poll). `null` means "nobody
+/// asked yet" and is treated as online so the normal request path decides.
+class ConnectivityStatus {
+  static bool? online;
+}
+
 /// Returns true when the device reports a usable connection. A platform
 /// failure (or a test without the plugin registered) is treated as online so
 /// the normal request path decides; cache fallback still applies.
@@ -14,7 +21,9 @@ final connectivityCheckProvider = Provider<Future<bool> Function()>((ref) {
   return () async {
     try {
       final result = await Connectivity().checkConnectivity();
-      return !result.contains(ConnectivityResult.none);
+      final online = !result.contains(ConnectivityResult.none);
+      ConnectivityStatus.online = online;
+      return online;
     } catch (_) {
       return true;
     }

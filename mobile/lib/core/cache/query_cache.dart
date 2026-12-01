@@ -53,8 +53,8 @@ class QueryCache {
     required this.schema,
     this.maxMemoryEntries = 80,
     this.maxMemoryBytes = 6 * 1024 * 1024,
-    this.maxDiskEntries = 120,
-    this.maxDiskBytes = 4 * 1024 * 1024,
+    this.maxDiskEntries = 200,
+    this.maxDiskBytes = 8 * 1024 * 1024,
   }) : _box = box,
        _portalBox = portalBox,
        _termBox = termBox;

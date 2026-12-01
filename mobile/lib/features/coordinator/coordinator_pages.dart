@@ -1029,9 +1029,10 @@ class _ListState extends ConsumerState<CoordinatorListPage>
                       const SizedBox(height: 16),
                       if (widget.desk == 'enrolled')
                         switch (ref.watch(coordinatorListProvider(query))) {
-                          AsyncData(:final value) => AdmCaseCounters(
-                            counts: _enrolledCounts(value.rows),
-                          ),
+                          AsyncValue(hasValue: true, :final value?) =>
+                            AdmCaseCounters(
+                              counts: _enrolledCounts(value.rows),
+                            ),
                           AsyncError() => const SizedBox.shrink(),
                           _ => const SkeletonBox(height: 44),
                         }
@@ -1044,9 +1045,10 @@ class _ListState extends ConsumerState<CoordinatorListPage>
                             filter: '',
                           )),
                         )) {
-                          AsyncData(:final value) => AdmCaseCounters(
-                            counts: _certificationCounts(value.rows),
-                          ),
+                          AsyncValue(hasValue: true, :final value?) =>
+                            AdmCaseCounters(
+                              counts: _certificationCounts(value.rows),
+                            ),
                           AsyncError() => const SizedBox.shrink(),
                           _ => const SkeletonBox(height: 44),
                         }
@@ -1059,21 +1061,21 @@ class _ListState extends ConsumerState<CoordinatorListPage>
                             filter: '',
                           )),
                         )) {
-                          AsyncData(:final value) => AdmCaseCounters(
-                            counts: _caseCounts(value.rows),
-                          ),
+                          AsyncValue(hasValue: true, :final value?) =>
+                            AdmCaseCounters(counts: _caseCounts(value.rows)),
                           AsyncError() => const SizedBox.shrink(),
                           _ => const SkeletonBox(height: 44),
                         }
                       else if (widget.desk == 'devices')
                         switch (ref.watch(coordinatorDevicesProvider(query))) {
-                          AsyncData(:final value) => AdmCaseCounters(
-                            counts: [
-                              ('Issued', value.issued),
-                              ('Returned', value.returned),
-                              ('Total', value.issued + value.returned),
-                            ],
-                          ),
+                          AsyncValue(hasValue: true, :final value?) =>
+                            AdmCaseCounters(
+                              counts: [
+                                ('Issued', value.issued),
+                                ('Returned', value.returned),
+                                ('Total', value.issued + value.returned),
+                              ],
+                            ),
                           AsyncError() => const SizedBox.shrink(),
                           _ => const SkeletonBox(height: 44),
                         }

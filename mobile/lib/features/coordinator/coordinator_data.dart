@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 
 import 'dart:convert';
@@ -6,9 +8,12 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
+import '../../core/cache/document_cache.dart';
+import '../../core/connectivity.dart';
 import '../../core/session.dart';
 import '../../core/notifications.dart' show ZNotification;
 import '../../shared/models.dart';
+import '../../shared/user_messages.dart';
 import 'coordinator_models.dart';
 
 typedef AdmListQuery = ({String desk, int page, String q, String filter});
@@ -108,6 +113,12 @@ final coordinatorHistoryProvider = FutureProvider.autoDispose
 
 class CoordinatorRepository {
   CoordinatorRepository(this.api);
+
+  /// How long a saved generated form counts as fresh enough to open without
+  /// re-rendering it on the server. A parent-meeting/referral edit marks the
+  /// saved copies stale immediately, so this only covers plain repeat opens.
+  static const _documentFreshFor = Duration(minutes: 2);
+
   final ApiClient api;
   final _cancel = CancelToken();
   bool _disposed = false;
@@ -219,34 +230,61 @@ class CoordinatorRepository {
   /// certification stages with the approved-approvals rows, deduplicated by
   /// case id. Each source still comes from the same endpoints the status
   /// filters use.
+  ///
+  /// Offline, one source can be missing from the saved cache (approvals used to
+  /// be memory-only). A source that never reached the server is skipped so the
+  /// rest of the desk still opens; a real server answer still fails the desk.
   Future<AdmPage<AdmCaseRow>> _certificationFiles(String search) async {
     final q = search.trim();
-    final sources = await Future.wait([
-      _get('/api/adm/referrals/all', {
-        'all': '1',
-        'stage': 'certification',
-        if (q.isNotEmpty) 'q': q,
-      }),
-      _get('/api/adm/referrals/all', {
-        'all': '1',
-        'stage': 'principal_approval',
-        if (q.isNotEmpty) 'q': q,
-      }),
-      _get('/api/adm/approvals', {'all': '1', if (q.isNotEmpty) 'q': q}),
+    final settled = await Future.wait([
+      _settle(
+        _get('/api/adm/referrals/all', {
+          'all': '1',
+          'stage': 'certification',
+          if (q.isNotEmpty) 'q': q,
+        }),
+      ),
+      _settle(
+        _get('/api/adm/referrals/all', {
+          'all': '1',
+          'stage': 'principal_approval',
+          if (q.isNotEmpty) 'q': q,
+        }),
+      ),
+      _settle(_get('/api/adm/approvals', {'all': '1', if (q.isNotEmpty) 'q': q})),
     ]);
     final seen = <String>{};
     final rows = <AdmCaseRow>[];
-    for (final source in sources) {
-      for (final row in AdmPage.fromJson(source, AdmCaseRow.fromJson).rows) {
-        if (seen.add(row.id)) rows.add(row);
+    var sources = 0;
+    Object? offlineError;
+    for (final (data, error) in settled) {
+      if (data != null) {
+        sources++;
+        for (final row in AdmPage.fromJson(data, AdmCaseRow.fromJson).rows) {
+          if (seen.add(row.id)) rows.add(row);
+        }
+        continue;
       }
+      if (!isOfflineError(error)) throw error!;
+      offlineError ??= error;
     }
+    if (sources == 0) throw offlineError!;
     return AdmPage(
       rows: rows,
       total: rows.length,
       page: 1,
       totalPages: 1,
     );
+  }
+
+  /// Runs one merge source, keeping its payload or its failure so the caller
+  /// can decide whether the failure is recoverable offline.
+  Future<(Object?, Object?)> _settle(Future<Object?> request) async {
+    try {
+      return (await request, null);
+    } catch (e) {
+      return (null, e);
+    }
   }
 
   Future<AdmPage<AdmDevice>> devices(AdmListQuery query) async =>
@@ -274,31 +312,77 @@ class CoordinatorRepository {
   Future<AdmMonitoring> monitoring(String id) async => AdmMonitoring.fromJson(
     admMap(await _get('/api/adm/cases/${Uri.encodeComponent(id)}')),
   );
-  Future<Uint8List> anecdotalPdf(String id) async {
-    if (_disposed) throw ApiException('SESSION_EXPIRED', 'Sign in again.');
-    try {
+  /// GCForm-01. Generated PDFs are binary, so they live in the document store
+  /// (the JSON read cache refuses `ResponseType.bytes`): a form opened online
+  /// once is readable offline afterwards. Online keeps the fresh server copy —
+  /// the form can change after an anecdote or meeting edit.
+  Future<Uint8List> anecdotalPdf(String id) {
+    final path = '/api/anecdotal/${Uri.encodeComponent(id)}/pdf';
+    return _document(path, () async {
       final res = await api.dio.get<List<int>>(
-        '/api/anecdotal/${Uri.encodeComponent(id)}/pdf',
+        path,
         cancelToken: _cancel,
         options: Options(responseType: ResponseType.bytes),
       );
       return Uint8List.fromList(res.data ?? []);
-    } on DioException catch (e) {
-      throw api.toApiException(e);
-    }
+    });
   }
 
-  Future<Uint8List> gcForm03Pdf(String referralId) async {
-    if (_disposed) throw ApiException('SESSION_EXPIRED', 'Sign in again.');
-    try {
+  /// GCForm-03, rendered server-side — same offline document store as above.
+  Future<Uint8List> gcForm03Pdf(String referralId) {
+    final path =
+        '/api/referrals/${Uri.encodeComponent(referralId)}/gcform03.pdf';
+    return _document(path, () async {
       final res = await api.dio.get<List<int>>(
-        '/api/referrals/${Uri.encodeComponent(referralId)}/gcform03.pdf',
+        path,
         cancelToken: _cancel,
         options: Options(responseType: ResponseType.bytes),
       );
       return Uint8List.fromList(res.data ?? []);
-    } on DioException catch (e) {
-      throw api.toApiException(e);
+    });
+  }
+
+  /// Serves a generated document: a copy saved moments ago is returned without
+  /// waiting on the server at all, a saved copy is served immediately when the
+  /// device already knows it is offline, and otherwise the live file is
+  /// fetched and written through (a generated form can change after an
+  /// anecdote/meeting edit), with the saved copy as the transport-failure
+  /// fallback. A real server error still surfaces.
+  Future<Uint8List> _document(
+    String path,
+    Future<Uint8List> Function() fetch,
+  ) async {
+    if (_disposed) throw ApiException('SESSION_EXPIRED', 'Sign in again.');
+    final cache = DocumentCache.active;
+    if (cache != null) {
+      // The form is rendered per request (GCForm-03 runs LibreOffice for
+      // ~3-6s), so a copy from the last couple of minutes is served as-is;
+      // every write marks saved copies stale, so an edit is never hidden.
+      final saved = await cache.read(
+        path,
+        maxAge: ConnectivityStatus.online == false
+            ? null
+            : _documentFreshFor,
+      );
+      if (saved != null) return saved;
+    }
+    try {
+      final bytes = await fetch();
+      if (cache != null && bytes.isNotEmpty) {
+        // Best effort: a viewer never waits on the disk copy.
+        unawaited(cache.write(path, bytes));
+      }
+      return bytes;
+    } catch (e) {
+      // `fetch` throws DioException; the repository's public surface throws
+      // ApiException. Both are checked for a transport-only failure.
+      final failure = e is DioException ? api.toApiException(e) : e;
+      if (cache != null && isOfflineError(failure)) {
+        final saved = await cache.read(path);
+        if (saved != null) return saved;
+      }
+      if (e is DioException) throw failure;
+      rethrow;
     }
   }
 

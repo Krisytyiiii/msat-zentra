@@ -82,12 +82,6 @@ const _interactiveDisk = CachePolicy(
   maxStale: _offlineWindow,
 );
 
-const _interactiveMemory = CachePolicy(
-  ttl: Duration(seconds: 60),
-  mode: CacheMode.grace,
-  maxStale: _offlineWindow,
-);
-
 const _detailDisk = CachePolicy(
   ttl: Duration(minutes: 5),
   mode: CacheMode.stale,
@@ -105,12 +99,6 @@ const _lookupDisk = CachePolicy(
   ttl: Duration(hours: 1),
   mode: CacheMode.stale,
   disk: true,
-  maxStale: Duration(days: 30),
-);
-
-const _lookupMemory = CachePolicy(
-  ttl: Duration(hours: 1),
-  mode: CacheMode.stale,
   maxStale: Duration(days: 30),
 );
 
@@ -188,20 +176,24 @@ final _policies = <(RegExp, CachePolicy)>[
   (RegExp(r'^/api/attendance/subject-days$'), _interactiveDisk),
 
   // ---- ADM desks ----------------------------------------------------------
+  // The coordinator works a live case file offline: the dashboard, the desk
+  // cohorts, each learner's case/student file and its history all live on the
+  // disk tier so a cold launch with no signal still opens the record. Writes
+  // stay online-only — these are reads.
   (RegExp(r'^/api/adm/dashboard$'), _liveDisk),
   (RegExp(r'^/api/adm/referrals/all$'), _interactiveDisk),
-  (RegExp(r'^/api/adm/approvals$'), _interactiveMemory),
+  (RegExp(r'^/api/adm/approvals$'), _interactiveDisk),
   (RegExp(r'^/api/adm/devices$'), _interactiveDisk),
-  (RegExp(r'^/api/adm/devices/[^/]+$'), _detailMemory),
+  (RegExp(r'^/api/adm/devices/[^/]+$'), _detailDisk),
   (RegExp(r'^/api/adm/my-cases$'), _detailDisk),
   (RegExp(r'^/api/adm/my-cases/[^/]+$'), _detailMemory),
-  (RegExp(r'^/api/adm/cases/[^/]+$'), _detailMemory),
-  (RegExp(r'^/api/adm/case/[^/]+$'), _detailMemory),
-  (RegExp(r'^/api/adm/history$'), _detailMemory),
-  (RegExp(r'^/api/adm/meetings/[^/]+$'), _detailMemory),
-  (RegExp(r'^/api/adm/referral/[^/]+/meetings$'), _detailMemory),
-  (RegExp(r'^/api/adm/[^/]+/meetings$'), _detailMemory),
-  (RegExp(r'^/api/adm/staff$'), _lookupMemory),
+  (RegExp(r'^/api/adm/cases/[^/]+$'), _detailDisk),
+  (RegExp(r'^/api/adm/case/[^/]+$'), _detailDisk),
+  (RegExp(r'^/api/adm/history$'), _detailDisk),
+  (RegExp(r'^/api/adm/meetings/[^/]+$'), _detailDisk),
+  (RegExp(r'^/api/adm/referral/[^/]+/meetings$'), _detailDisk),
+  (RegExp(r'^/api/adm/[^/]+/meetings$'), _detailDisk),
+  (RegExp(r'^/api/adm/staff$'), _lookupDisk),
   (RegExp(r'^/api/adm/settings/profile$'), _lookupDisk),
 
   // ---- Shared catalog -----------------------------------------------------

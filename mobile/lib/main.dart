@@ -3,15 +3,18 @@
 // Run: flutter run --dart-define=API_BASE_URL=http://10.0.2.2:4000
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'core/api_client.dart';
 import 'core/auto_sync.dart';
 import 'core/cache/cache_warmup.dart';
+import 'core/cache/document_cache.dart';
 import 'core/cache/query_cache.dart';
 import 'core/config.dart';
 import 'core/notifications.dart' show notificationsProvider;
@@ -35,6 +38,7 @@ Future<void> main() async {
   await Hive.openBox(AppConfig.bamaBox);
   await Hive.openBox(AppConfig.saveHistoryBox);
   await Hive.openBox(AppConfig.queryCacheBox);
+  await Hive.openBox(AppConfig.documentCacheBox);
   await openThemeSettingsBox();
   // Read cache: installed before runApp so every ApiClient built later adds
   // the interceptor. A cold start can then paint the landing screen from disk.
@@ -47,11 +51,33 @@ Future<void> main() async {
   if (AppConfig.queryCacheEnabled) {
     await readCache.pruneOnBoot();
     QueryCache.install(readCache);
+    await _installDocumentCache();
   }
   // Must be registered before runApp; the OS may deliver a background frame
   // as soon as the process starts.
   FirebaseMessaging.onBackgroundMessage(zentraPushBackgroundHandler);
   runApp(const ProviderScope(child: ZentraApp()));
+}
+
+/// Opens the offline PDF store. A missing support directory or a filesystem
+/// failure leaves documents online-only instead of blocking startup.
+Future<void> _installDocumentCache() async {
+  try {
+    final support = await getApplicationSupportDirectory();
+    final directory = Directory(
+      '${support.path}${Platform.pathSeparator}zentra-docs',
+    );
+    final documents = DocumentCache(
+      indexBox: Hive.box(AppConfig.documentCacheBox),
+      portalBox: Hive.box(AppConfig.portalBox),
+      directory: directory,
+      schema: AppConfig.documentCacheSchema,
+    );
+    await documents.prune();
+    DocumentCache.install(documents);
+  } catch (_) {
+    DocumentCache.install(null);
+  }
 }
 
 class ZentraApp extends ConsumerStatefulWidget {

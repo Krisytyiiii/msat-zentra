@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import 'cache_policy.dart';
+import 'document_cache.dart';
 import 'query_cache.dart';
 
 class CacheInterceptor extends Interceptor {
@@ -187,6 +188,9 @@ class CacheInterceptor extends Interceptor {
     // stale still forces every online refetch to hit the server, and the
     // epoch bump keeps a pre-write response from repopulating the store.
     cache.markAllStale();
+    // A saved PDF may be built from what just changed: re-render it next time
+    // instead of serving the copy from before the write (offline keeps it).
+    DocumentCache.active?.markAllStale();
   }
 
   bool _readBypassed(RequestOptions options) {

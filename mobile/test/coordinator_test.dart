@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -9,7 +10,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:zentra_mobile/core/api_client.dart';
+import 'package:zentra_mobile/core/cache/document_cache.dart';
 import 'package:zentra_mobile/core/config.dart';
+import 'package:zentra_mobile/core/connectivity.dart';
 import 'package:zentra_mobile/core/notifications.dart';
 import 'package:zentra_mobile/core/session.dart';
 import 'package:zentra_mobile/design/theme.dart';
@@ -25,6 +28,9 @@ import 'package:zentra_mobile/features/coordinator/coordinator_monitoring.dart';
 import 'package:zentra_mobile/features/coordinator/coordinator_notifications.dart';
 import 'package:zentra_mobile/features/coordinator/coordinator_pages.dart';
 import 'package:zentra_mobile/features/coordinator/coordinator_shell.dart';
+import 'package:zentra_mobile/features/coordinator/coordinator_widgets.dart';
+import 'package:zentra_mobile/shared/models.dart';
+import 'package:zentra_mobile/shared/user_messages.dart';
 
 AdmJson caseJson({bool profile = true, String stage = 'meeting_parents'}) => {
   'id': profile ? 'profile-1' : 'referral:ref-1',
@@ -82,6 +88,17 @@ class CoordinatorApi extends ApiClient {
         onRequest: (o, handler) async {
           requests.add(o);
           if (o.method != 'GET' && pending != null) await pending!.future;
+          if (offlineReads ||
+              (o.method == 'GET' &&
+                  offlinePaths.any((p) => o.path.startsWith(p)))) {
+            handler.reject(
+              DioException.connectionError(
+                requestOptions: o,
+                reason: 'offline',
+              ),
+            );
+            return;
+          }
           if ((failWrites && o.method != 'GET') || failReads) {
             handler.reject(
               DioException(
@@ -180,6 +197,16 @@ class CoordinatorApi extends ApiClient {
           } else {
             data = {};
           }
+          if (o.responseType == ResponseType.bytes) {
+            handler.resolve(
+              Response(
+                requestOptions: o,
+                statusCode: 200,
+                data: Uint8List.fromList('%PDF fresh'.codeUnits),
+              ),
+            );
+            return;
+          }
           handler.resolve(
             Response(requestOptions: o, statusCode: 200, data: data),
           );
@@ -189,7 +216,8 @@ class CoordinatorApi extends ApiClient {
   }
   final requests = <RequestOptions>[];
   AdmJson detail = caseJson();
-  bool failWrites = false, failReads = false;
+  bool failWrites = false, failReads = false, offlineReads = false;
+  Set<String> offlinePaths = const {};
   AdmJson? monitoringData;
   List<AdmJson>? listRows;
   Map<String, int> stageCounts = const {};
@@ -263,6 +291,7 @@ void main() {
     Hive.init(temp.path);
     await Hive.openBox(AppConfig.portalBox);
     await Hive.openBox(AppConfig.termScopeBox);
+    await Hive.openBox('zentra.test.coordinator.docs');
   });
   tearDownAll(() async {
     await Hive.close();
@@ -1238,6 +1267,196 @@ void main() {
     tokenApi.dio.close();
     api.dio.close();
     await tester.runAsync(() => Hive.box(AppConfig.portalBox).clear());
+  });
+
+  testWidgets('a failed refresh keeps the saved record on screen', (
+    tester,
+  ) async {
+    final saved = const AsyncData<List<String>>(['profile-1', 'profile-2']);
+    final failed = AsyncError<List<String>>(
+      ApiException('NETWORK', 'offline'),
+      StackTrace.empty,
+    ).copyWithPrevious(saved);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: zWorkspaceTheme(),
+        home: Scaffold(
+          body: AdmAsync<List<String>>(
+            value: failed,
+            retry: () {},
+            builder: (rows) => Text(rows.join(',')),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('profile-1,profile-2'), findsOneWidget);
+    expect(find.text('Saved data · couldn’t refresh'), findsOneWidget);
+  });
+
+  testWidgets('a never-saved record says so instead of failing generically', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: zWorkspaceTheme(),
+        home: Scaffold(
+          body: AdmAsync<List<String>>(
+            value: AsyncError<List<String>>(
+              ApiException('NETWORK', 'offline'),
+              StackTrace.empty,
+            ),
+            retry: () {},
+            builder: (rows) => Text(rows.join(',')),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text(offlineUnsavedMessage), findsOneWidget);
+  });
+
+  testWidgets('a document viewer is never wrapped in a column', (tester) async {
+    // The PDF page is a Positioned.fill stack: a wrapper would give it an
+    // unbounded height and the viewer would paint a blank white page.
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: zWorkspaceTheme(),
+        home: Scaffold(
+          body: AdmAsync<int>(
+            value: const AsyncData(1),
+            fill: true,
+            retry: () {},
+            builder: (_) => const Stack(
+              children: [
+                Positioned.fill(
+                  key: ValueKey('document-page'),
+                  child: ColoredBox(color: Color(0xFFFFFFFF)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    final page = tester.getSize(find.byKey(const ValueKey('document-page')));
+    expect(page.height, greaterThan(0));
+    expect(page.height, lessThan(10000));
+  });
+
+  test('the files desk merges the sources it can read offline', () async {
+    final api = CoordinatorApi();
+    addTearDown(api.dio.close);
+    final repo = CoordinatorRepository(api);
+    addTearDown(repo.dispose);
+
+    // Approvals is the one source that was not saved on this device.
+    api.offlinePaths = const {'/api/adm/approvals'};
+    final merged = await repo.cases((
+      desk: 'certifications',
+      page: 1,
+      q: '',
+      filter: '',
+    ));
+    expect(merged.rows, isNotEmpty);
+    expect(
+      api.requests.where((r) => r.path == '/api/adm/referrals/all').length,
+      2,
+    );
+
+    // Nothing saved at all: the desk still fails instead of claiming "empty".
+    final offline = CoordinatorApi()..offlineReads = true;
+    addTearDown(offline.dio.close);
+    final blocked = CoordinatorRepository(offline);
+    addTearDown(blocked.dispose);
+    await expectLater(
+      blocked.cases((desk: 'certifications', page: 1, q: '', filter: '')),
+      throwsA(isA<ApiException>()),
+    );
+
+    // A real server answer is never silently swallowed while online.
+    final failing = CoordinatorApi()..failReads = true;
+    addTearDown(failing.dio.close);
+    final broken = CoordinatorRepository(failing);
+    addTearDown(broken.dispose);
+    await expectLater(
+      broken.cases((desk: 'certifications', page: 1, q: '', filter: '')),
+      throwsA(isA<ApiException>()),
+    );
+  });
+
+  testWidgets('the 20s poll pauses once the device is known to be offline', (
+    tester,
+  ) async {
+    ConnectivityStatus.online = false;
+    addTearDown(() => ConnectivityStatus.online = null);
+    final api = CoordinatorApi();
+    await mount(tester, api, const Scaffold(body: CoordinatorOverviewPage()));
+    int dashboardGets() =>
+        api.requests.where((r) => r.path == '/api/adm/dashboard').length;
+    final initial = dashboardGets();
+    await tester.pump(const Duration(seconds: 60));
+    await settle(tester);
+    expect(dashboardGets(), initial);
+
+    // Back online: the desk resumes its normal polling.
+    ConnectivityStatus.online = true;
+    await tester.pump(const Duration(seconds: 20));
+    await settle(tester);
+    expect(dashboardGets(), initial + 1);
+  });
+
+  test('generated forms open offline and still refresh online', () async {
+    const docBox = 'zentra.test.coordinator.docs';
+    await Hive.box(docBox).clear();
+    final docs = DocumentCache(
+      indexBox: Hive.box(docBox),
+      portalBox: Hive.box(AppConfig.portalBox),
+      directory: Directory('${temp.path}/docs'),
+    );
+    DocumentCache.install(docs);
+    addTearDown(() {
+      DocumentCache.install(null);
+      ConnectivityStatus.online = null;
+    });
+    await Hive.box(AppConfig.portalBox).put('userId', 'coordinator-1');
+    await Hive.box(AppConfig.portalBox).put('role', 'adm_coordinator');
+    final saved = Uint8List.fromList('%PDF saved'.codeUnits);
+    await docs.write('/api/anecdotal/record-1/pdf', saved);
+    await docs.write('/api/referrals/ref-9/gcform03.pdf', saved);
+
+    final api = CoordinatorApi();
+    addTearDown(api.dio.close);
+    final repo = CoordinatorRepository(api);
+    addTearDown(repo.dispose);
+
+    // Known offline: the saved GCForm-01 paints with no network request.
+    ConnectivityStatus.online = false;
+    expect(await repo.anecdotalPdf('record-1'), saved);
+    expect(api.requests.any((r) => r.path.endsWith('/pdf')), isFalse);
+
+    // A repeat open online serves the recent copy instead of waiting on a new
+    // server render.
+    ConnectivityStatus.online = true;
+    expect(await repo.anecdotalPdf('record-1'), saved);
+    expect(api.requests.any((r) => r.path.endsWith('/pdf')), isFalse);
+
+    // A write (edit) marks saved copies stale: the next open re-renders.
+    docs.markAllStale();
+    expect(
+      await repo.anecdotalPdf('record-1'),
+      Uint8List.fromList('%PDF fresh'.codeUnits),
+    );
+
+    // An unknown state (no connectivity answer yet) still tries the server and
+    // falls back to the saved form when the request never gets through.
+    api.offlineReads = true;
+    expect(await repo.gcForm03Pdf('ref-9'), saved);
   });
 }
 

@@ -18,6 +18,10 @@ class CacheWarmup {
   static bool _running = false;
   static String? _doneFor;
 
+  /// How many ADM case files the coordinator warmup saves. One case is one
+  /// detail read; a board can hold dozens, so this stays small on purpose.
+  static const _admCaseWarmLimit = 10;
+
   /// Warms the reads for [role]/[portal] once per account + term. The landing
   /// screen's own request usually lands first; each path is skipped when its
   /// cache entry is already fresh, so warmup never duplicates that work.
@@ -80,6 +84,21 @@ class CacheWarmup {
           (path: '/api/adm/dashboard', query: null),
           (path: '/api/adm/devices', query: null),
           (path: '/api/notifications/', query: null),
+          (path: '/api/adm/settings/profile', query: null),
+          // Every desk cohort, so the five boards paint on a cold offline
+          // launch without the user having opened each filter online.
+          (path: '/api/adm/referrals/all', query: const {'all': '1'}),
+          for (final stage in const [
+            'enrollment_monitoring',
+            'completion',
+            'certification',
+            'principal_approval',
+          ])
+            (
+              path: '/api/adm/referrals/all',
+              query: {'all': '1', 'stage': stage},
+            ),
+          (path: '/api/adm/approvals', query: const {'all': '1'}),
         ]);
       } else if (role == 'adviser' || role == 'subject_teacher') {
         reads.addAll([
@@ -109,6 +128,9 @@ class CacheWarmup {
       }
       if (role == 'adviser' || role == 'subject_teacher') {
         await _warmClassRecords(api);
+      }
+      if (role == 'adm_coordinator') {
+        await _warmAdmCases(api);
       }
     } catch (_) {
       // Warmup is an optimization; a failure must never block the app.
@@ -155,14 +177,59 @@ class CacheWarmup {
     }
   }
 
+  /// Saves the newest case files so a coordinator can open a learner record on
+  /// a cold offline launch. Deliberately small (each case is one detail read
+  /// against a board that can hold dozens) and never refetched once saved, so
+  /// an app resume does not multiply the reads.
+  static Future<void> _warmAdmCases(ApiClient api) async {
+    try {
+      final response = await api.dio.get<dynamic>(
+        '/api/adm/referrals/all',
+        queryParameters: const {'all': '1'},
+      );
+      final data = response.data;
+      if (data is! Map) return;
+      final rows = data['rows'];
+      if (rows is! List) return;
+      final ids = <String>[];
+      for (final row in rows) {
+        if (ids.length >= _admCaseWarmLimit) break;
+        if (row is! Map) continue;
+        final id = row['id'];
+        if (id is String && id.isNotEmpty) ids.add(id);
+      }
+      for (var i = 0; i < ids.length; i += 3) {
+        await Future.wait([
+          for (final id in ids.skip(i).take(3)) ...[
+            _fetch(
+              api,
+              '/api/adm/case/${Uri.encodeComponent(id)}',
+              null,
+              onlyIfSaved: true,
+            ),
+            _fetch(
+              api,
+              '/api/adm/cases/${Uri.encodeComponent(id)}',
+              null,
+              onlyIfSaved: true,
+            ),
+          ],
+        ]);
+      }
+    } catch (_) {
+      // Best effort: a case that cannot be warmed still loads online.
+    }
+  }
+
   static Map<String, dynamic>? _termQuery(String? termId) =>
       termId == null || termId.isEmpty ? null : {'termId': termId};
 
   static Future<void> _fetch(
     ApiClient api,
     String path,
-    Map<String, dynamic>? query,
-  ) async {
+    Map<String, dynamic>? query, {
+    bool onlyIfSaved = false,
+  }) async {
     final cache = QueryCache.active;
     if (cache != null) {
       final policy = cachePolicyForGet(path);
@@ -171,7 +238,11 @@ class CacheWarmup {
       );
       if (policy != null && key != null) {
         final entry = cache.read(key, policy);
-        if (entry != null && cache.isFresh(entry, policy)) return;
+        // `onlyIfSaved` keeps a case already on disk from being re-downloaded
+        // on every resume; the default still refreshes an aged landing read.
+        if (entry != null && (onlyIfSaved || cache.isFresh(entry, policy))) {
+          return;
+        }
       }
     }
     try {

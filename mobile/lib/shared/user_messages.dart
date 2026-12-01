@@ -13,6 +13,27 @@ const _timeout = 'This is taking longer than expected. Please try again.';
 const _server = 'Something went wrong on our side. Please try again shortly.';
 const _session = 'Your session has ended. Please sign in again.';
 
+/// Copy for a read that has never been saved on this device: the offline
+/// fallback is empty, so the screen has nothing older to paint. Distinct from a
+/// real server failure, which keeps its own message.
+const offlineUnsavedMessage =
+    'Nothing is saved on this device yet. Connect once and open this screen to view it offline.';
+
+/// True when a request never reached the server (no connection, DNS failure or
+/// a timeout). [ApiClient.toApiException] maps exactly those to `NETWORK`, so a
+/// 5xx/4xx answer is still a real server error.
+bool isOfflineError(Object? error) {
+  if (error is ApiException) {
+    return error.code == 'NETWORK' && error.statusCode == null;
+  }
+  if (error is DioException) {
+    return error.response == null &&
+        error.type != DioExceptionType.cancel &&
+        error.type != DioExceptionType.badResponse;
+  }
+  return false;
+}
+
 // Presentation only: original exceptions, codes and causes remain unchanged for
 // diagnostics. Never display arbitrary exception.toString() or a 5xx response.
 String userMessage(Object? error, {String fallback = defaultUserError}) {

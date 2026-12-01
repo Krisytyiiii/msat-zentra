@@ -221,13 +221,15 @@ class _DeviceDetailState extends ConsumerState<CoordinatorDeviceDetailPage> {
     final resolved = initial == null
         ? ref.watch(coordinatorDeviceProvider(widget.deviceId))
         : null;
-    final device = initial ?? resolved?.asData?.value;
+    final device = initial ?? resolved?.valueOrNull;
     Widget body;
     if (device != null) {
       body = _content(device);
     } else if (resolved != null && resolved.hasError) {
       body = ErrorView(
-        message: resolved.error!,
+        message: isOfflineError(resolved.error!)
+            ? offlineUnsavedMessage
+            : resolved.error!,
         onRetry: () =>
             ref.invalidate(coordinatorDeviceProvider(widget.deviceId)),
       );

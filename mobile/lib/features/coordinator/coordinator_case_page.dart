@@ -1591,6 +1591,12 @@ class _AnecdotalDocumentState
         ),
         body: AdmAsync(
           value: document,
+          fill: true,
+          loading: AdmPreparingDocument(
+            title: widget.referralForm
+                ? 'Preparing GCForm-03…'
+                : 'Preparing GCForm-01…',
+          ),
           retry: () =>
               ref.invalidate(widget.referralForm ? gcForm03 : anecdotal),
           builder: (bytes) => Stack(

@@ -104,6 +104,35 @@ void main() {
     expect(cachePolicyForGet('/api/parent/children'), isNotNull);
   });
 
+  test('the coordinator case file and documents survive a cold offline launch', () {
+    // Case/student files, history and the approvals source are disk-backed:
+    // an app kill must not turn a saved learner record into an error.
+    for (final path in [
+      '/api/adm/case/profile-1',
+      '/api/adm/cases/profile-1',
+      '/api/adm/history',
+      '/api/adm/meetings/meeting-1',
+      '/api/adm/referral/ref-1/meetings',
+      '/api/adm/profile-1/meetings',
+      '/api/adm/approvals',
+      '/api/adm/staff',
+      '/api/adm/dashboard',
+      '/api/adm/devices',
+    ]) {
+      final policy = cachePolicyForGet(path);
+      expect(policy, isNotNull, reason: path);
+      expect(policy!.disk, isTrue, reason: path);
+      expect(policy.maxStale, const Duration(days: 30), reason: path);
+    }
+
+    // The adviser's own monitoring board keeps its existing policy.
+    expect(cachePolicyForGet('/api/adm/my-cases'), isNotNull);
+    expect(cachePolicyForGet('/api/adm/my-cases/abc'), isNotNull);
+
+    // PDFs stay out of the JSON store: they live in the document store.
+    expect(cachePolicyForGet('/api/referrals/ref-1/gcform03.pdf'), isNull);
+  });
+
   test('keys are scoped by account, role, term and query order', () {
     final cache = makeCache();
     final base = cache.keyFor(req());

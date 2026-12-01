@@ -54,6 +54,12 @@ class AppConfig {
   static const queryCacheBox = 'zentra.query';
   static const queryCacheSchema = 1;
 
+  /// Offline document store (generated PDFs) index. The files themselves live
+  /// in `<app support>/zentra-docs`; this box only remembers when each one was
+  /// fetched. Gated by the same kill switch as the read cache.
+  static const documentCacheBox = 'zentra.documents';
+  static const documentCacheSchema = 1;
+
   /// Compile-time kill switch: `--dart-define=ZENTRA_QUERY_CACHE=false`.
   static const queryCacheEnabled = bool.fromEnvironment(
     'ZENTRA_QUERY_CACHE',

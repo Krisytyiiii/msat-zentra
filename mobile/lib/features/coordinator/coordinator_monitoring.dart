@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/overview_theme.dart';
+import '../../shared/user_messages.dart';
 import '../../shared/widgets.dart';
 import '../adviser/student_profile_components.dart';
 
@@ -89,29 +90,57 @@ class _MonitoringState extends ConsumerState<CoordinatorMonitoringPage>
           ),
           title: const Text('Student Profile'),
         ),
-        body: data.when(
-          loading: () => const Padding(
-            padding: EdgeInsets.all(16),
-            child: ZSkeletonList(count: 4),
-          ),
-          error: (e, _) => ErrorView(message: e, onRetry: refresh),
-          data: (m) => RefreshIndicator(
-            onRefresh: refresh,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                  children: [_loaded(m)],
-                ),
+        body: Builder(
+          builder: (context) {
+            // A learner file already painted from the saved cache survives a
+            // failed refresh instead of falling back to the error card.
+            final saved = data.valueOrNull;
+            if (saved != null) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (data.hasError)
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: AdmSavedDataNote(),
+                      ),
+                    ),
+                  Expanded(child: _loadedBody(saved)),
+                ],
+              );
+            }
+            return data.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.all(16),
+                child: ZSkeletonList(count: 4),
               ),
-            ),
-          ),
+              error: (e, _) => ErrorView(
+                message: isOfflineError(e) ? offlineUnsavedMessage : e,
+                onRetry: refresh,
+              ),
+              data: _loadedBody,
+            );
+          },
         ),
       ),
     );
   }
+
+  Widget _loadedBody(AdmMonitoring m) => RefreshIndicator(
+    onRefresh: refresh,
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 900),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          children: [_loaded(m)],
+        ),
+      ),
+    ),
+  );
 
   Widget _loaded(AdmMonitoring m) {
     final name = admText(m.header['studentName']);

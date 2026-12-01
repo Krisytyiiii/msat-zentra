@@ -1,6 +1,7 @@
 // Zentra mobile — auth + term session stores (Riverpod).
 // Mirrors frontend TermContext + useSession: login -> pick SY/term -> gate.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -11,6 +12,7 @@ import 'api_client.dart';
 import 'config.dart';
 import 'push_service.dart';
 import 'cache/cache_warmup.dart';
+import 'cache/document_cache.dart';
 import 'cache/query_cache.dart';
 import '../shared/models.dart';
 import '../shared/user_messages.dart';
@@ -74,6 +76,14 @@ String? _claim(String? token, String name) {
   }
 }
 
+/// Account hand-off points clear every read store: cached JSON payloads and
+/// saved PDFs must never survive into another account's session.
+void purgeReadStores() {
+  QueryCache.active?.purgeAll();
+  final documents = DocumentCache.active;
+  if (documents != null) unawaited(documents.purgeAll());
+}
+
 final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
   return AuthNotifier(ref.watch(apiClientProvider));
 });
@@ -104,7 +114,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       if (userId != null && box.get('userId') != userId) {
         await box.put('userId', userId);
         // A token minted for another account is an account hand-off.
-        QueryCache.active?.purgeAll();
+        purgeReadStores();
       }
     } catch (_) {
       // The read cache simply stays scoped by the previous identity.
@@ -203,7 +213,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       await Hive.box(AppConfig.termScopeBox).clear();
     }
     // A new sign-in never inherits the previous account's read cache.
-    QueryCache.active?.purgeAll();
+    purgeReadStores();
     CacheWarmup.reset();
     state = AuthState(loggedIn: true, role: role, portal: portal);
     // Register this device for push notifications now that a session exists.
@@ -217,7 +227,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     ++_sessionRevision;
     // Stop pushes to this device before the access token is discarded.
     await PushService.instance.unregister();
-    QueryCache.active?.purgeAll();
+    purgeReadStores();
     CacheWarmup.reset();
     await api.logout();
     await Hive.box(AppConfig.portalBox).clear();
@@ -265,7 +275,7 @@ class TermNotifier extends StateNotifier<Term?> {
   Future<void> clear() async {
     await Hive.box(AppConfig.termScopeBox).clear();
     state = null;
-    QueryCache.active?.purgeAll();
+    purgeReadStores();
   }
 }
 
