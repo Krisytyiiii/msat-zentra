@@ -33,7 +33,6 @@ class _AttendanceState extends ConsumerState<WorkspaceAttendancePage>
   Term? _term;
   late String _date;
   bool _descending = false;
-  String? _sectionId;
   Object? _error;
   bool _loading = true;
   bool _fetching = false;
@@ -117,9 +116,6 @@ class _AttendanceState extends ConsumerState<WorkspaceAttendancePage>
       setState(() {
         _access = access;
         _term = term;
-        if (!access.pairs.any((p) => p.sectionId == _sectionId)) {
-          _sectionId = null;
-        }
         if (term != null) {
           _date = attendanceDay(
             philippineTime(ref.read(attendanceClockProvider)()),
@@ -227,7 +223,6 @@ class _AttendanceState extends ConsumerState<WorkspaceAttendancePage>
       _fetching = false;
       _access = null;
       _term = null;
-      _sectionId = null;
       _descending = false;
       _date = attendanceDay(
         philippineTime(ref.read(attendanceClockProvider)()),
@@ -294,21 +289,12 @@ class _AttendanceState extends ConsumerState<WorkspaceAttendancePage>
     final now = ref.read(attendanceClockProvider)();
     final sections = {for (final p in access.pairs) p.sectionId: p.sectionName};
     final pairs =
-        access.pairs
-            .where(
-              (p) =>
-                  (_sectionId == null || p.sectionId == _sectionId) &&
-                  '${p.sectionName} ${p.subjectName}'.toLowerCase().contains(
-                    '',
-                  ),
-            )
-            .toList()
-          ..sort((a, b) {
-            final order = '${a.subjectName} ${a.sectionName}'
-                .toLowerCase()
-                .compareTo('${b.subjectName} ${b.sectionName}'.toLowerCase());
-            return _descending ? -order : order;
-          });
+        access.pairs.toList()..sort((a, b) {
+          final order = '${a.subjectName} ${a.sectionName}'
+              .toLowerCase()
+              .compareTo('${b.subjectName} ${b.sectionName}'.toLowerCase());
+          return _descending ? -order : order;
+        });
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1200),
@@ -403,37 +389,6 @@ class _AttendanceState extends ConsumerState<WorkspaceAttendancePage>
                         ),
                       ),
                       const SizedBox(height: 12),
-                      if (sections.length > 1) ...[
-                        DropdownButtonFormField<String>(
-                          key: ValueKey(
-                            'attendance-section-${_sectionId ?? 'all'}',
-                          ),
-                          initialValue: _sectionId ?? '',
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Section',
-                          ),
-                          items: [
-                            const DropdownMenuItem(
-                              value: '',
-                              child: Text('All sections'),
-                            ),
-                            for (final section in sections.entries)
-                              DropdownMenuItem(
-                                value: section.key,
-                                child: Text(
-                                  section.value,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                          onChanged: (value) => setState(
-                            () => _sectionId = value == '' ? null : value,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                      ],
                       Row(
                         children: [
                           Expanded(
@@ -476,14 +431,8 @@ class _AttendanceState extends ConsumerState<WorkspaceAttendancePage>
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 120),
                     child: ZEmpty(
                       icon: LucideIcons.bookOpen,
-                      title: _sectionId != null
-                          ? 'No classes match these filters'
-                          : 'No teaching load',
-                      subtitle: 'Published classes will appear here. Try adjusting your section filter.',
-                      actionLabel: _sectionId == null
-                          ? null
-                          : 'Show all classes',
-                      onAction: () => setState(() => _sectionId = null),
+                      title: 'No teaching load',
+                      subtitle: 'Published classes will appear here.',
                     ),
                   ),
                 )

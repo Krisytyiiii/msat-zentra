@@ -14,7 +14,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/session.dart';
 import '../../design/overview_theme.dart';
 import '../../design/screen_search.dart';
-import '../../design/status_palette.dart';
 import '../../design/tokens.dart';
 import '../../shared/widgets.dart';
 import 'anecdotal_data.dart';
@@ -190,13 +189,6 @@ class _State extends ConsumerState<AnecdotalRepoPage> {
 
   Widget _header(BuildContext context, List<MyAnecdotalRecord>? records) {
     final term = ref.watch(termProvider);
-    final sections =
-        records
-            ?.map((record) => record.section.trim())
-            .where((section) => section.isNotEmpty)
-            .toSet()
-            .toList()
-          ?..sort();
     final students = records
         ?.map((record) {
           if (record.studentId.isNotEmpty) return 'id:${record.studentId}';
@@ -240,8 +232,6 @@ class _State extends ConsumerState<AnecdotalRepoPage> {
                   kind: ScopePillKind.term,
                   compact: true,
                 ),
-                for (final section in sections ?? <String>[])
-                  ZStatusPill(text: section, tone: StatusTone.violet),
               ],
             ),
             const SizedBox(height: 16),

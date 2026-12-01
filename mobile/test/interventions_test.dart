@@ -115,7 +115,6 @@ void main() {
     expect(find.text('2\nHigh'), findsOneWidget);
     expect(find.text('0\nModerate'), findsOneWidget);
     expect(find.text('1\nOngoing'), findsOneWidget);
-    expect(find.text('No plan yet'), findsWidgets);
     expect(find.byType(TextField), findsNothing);
     search.setQuery('case-Juan');
     await tester.pumpAndSettle();
@@ -216,6 +215,23 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('No advisees needing intervention'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('case cards fit narrow screens with larger text', (tester) async {
+    await mount(
+      tester,
+      [learner('Maria'), learner('Juan', plan: true)],
+      width: 320,
+      textScale: 1.5,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Maria'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Maria'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -83,6 +84,7 @@ Future<void> mount(
 }
 
 void main() {
+  const connectivity = MethodChannel('dev.fluttercommunity.plus/connectivity');
   setUpAll(() async {
     FlutterSecureStorage.setMockInitialValues({});
     Hive.init((await Directory.systemTemp.createTemp('referral-header')).path);
@@ -94,8 +96,14 @@ void main() {
       termNumber: 2,
     );
     await Hive.box(AppConfig.termScopeBox).put('scope', term.toJson());
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(connectivity, (_) async => ['wifi']);
   });
-  tearDownAll(() => Hive.close());
+  tearDownAll(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(connectivity, null);
+    await Hive.close();
+  });
   test('list service reads supported full-list and envelope responses from the web endpoint', () async {
     final api = ReferralApi();
     final container = ProviderContainer(
@@ -169,7 +177,12 @@ void main() {
       await tester.enterText(find.byType(TextField).last, 'Needs support');
       await tester.ensureVisible(find.text('Send referral'));
       await tester.tap(find.text('Send referral'));
-      await tester.pumpAndSettle();
+      // The send now runs on the app-wide save queue; pump the background
+      // task until its request reaches the client mock.
+      await tester.pump();
+      for (var i = 0; i < 40 && api.requests.isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 25));
+      }
       expect(api.requests.single.path, '/api/anecdotal/record/refer');
       expect(api.requests.single.data, {
         'referredToRole': adm ? 'adm_coordinator' : 'guidance_counselor',
@@ -207,8 +220,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(DraggableScrollableSheet), findsNothing);
       final sheet = tester.getRect(find.byType(BottomSheet));
-      expect(sheet.height, lessThanOrEqualTo(tester.view.physicalSize.height /
-          tester.view.devicePixelRatio * 0.5));
+      expect(
+        sheet.height,
+        lessThanOrEqualTo(
+          tester.view.physicalSize.height / tester.view.devicePixelRatio * 0.5,
+        ),
+      );
       expect(find.text('Referral details'), findsOneWidget);
       expect(find.text('Health concern'), findsOneWidget);
       expect(find.text('Referral sent'), findsOneWidget);

@@ -47,7 +47,7 @@ class AdmCasesPage extends ConsumerStatefulWidget {
 }
 
 class _AdmCasesState extends ConsumerState<AdmCasesPage> {
-  String _query = '', _stage = '', _eligibility = '', _approval = '';
+  String _query = '', _stage = '';
   bool _descending = false;
   bool _detailsOpen = false;
 
@@ -141,14 +141,6 @@ class _AdmCasesState extends ConsumerState<AdmCasesPage> {
         final shown =
             list.where((c) {
               if (_stage.isNotEmpty && c['stage'] != _stage) return false;
-              if (_eligibility.isNotEmpty &&
-                  c['eligibilityStatus'] != _eligibility) {
-                return false;
-              }
-              if (_approval == 'approved' && c['approved'] != true) {
-                return false;
-              }
-              if (_approval == 'pending' && c['approved'] == true) return false;
               return '${c['studentName'] ?? ''} ${c['lrn'] ?? ''}'
                   .toLowerCase()
                   .contains(query);
@@ -224,49 +216,17 @@ class _AdmCasesState extends ConsumerState<AdmCasesPage> {
               ),
               Row(
                 children: [
-                  Expanded(
-                    child: AdmCaseFilterPill(
-                      label: 'Stage',
-                      value: _stage,
-                      options: {
-                        '': 'All stages',
-                        for (final stage in admStageOrder.keys)
-                          stage: _label(stage),
-                      },
-                      update: (v) => setState(() => _stage = v),
-                      primary: true,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: AdmCaseFilterPill(
-                      label: 'Eligibility',
-                      value: _eligibility,
-                      options: {
-                        '': 'All',
-                        for (final value
-                            in list
-                                .map((c) => c['eligibilityStatus']?.toString())
-                                .whereType<String>()
-                                .where((v) => v.isNotEmpty)
-                                .toSet())
-                          value: _label(value),
-                      },
-                      update: (v) => setState(() => _eligibility = v),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: AdmCaseFilterPill(
-                      label: 'Approval',
-                      value: _approval,
-                      options: const {
-                        '': 'All',
-                        'pending': 'Pending',
-                        'approved': 'Approved',
-                      },
-                      update: (v) => setState(() => _approval = v),
-                    ),
+                  AdmCaseFilterPill(
+                    label: 'Stage',
+                    value: _stage,
+                    options: {
+                      '': 'All stages',
+                      for (final stage in admStageOrder.keys)
+                        stage: _label(stage),
+                    },
+                    update: (v) => setState(() => _stage = v),
+                    primary: true,
+                    fitContent: true,
                   ),
                 ],
               ),

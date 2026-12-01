@@ -201,37 +201,19 @@ class _State extends State<BamaHistoryPage> {
                           ? 'Conversations you file through Bama appear here.'
                           : 'Try a different search.',
                     )
-                  : SingleChildScrollView(
+                  : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: zCard(context),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: zLine(context)),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(
-                          children: [
-                            for (var i = 0; i < shown.length; i++) ...[
-                              if (i > 0)
-                                Divider(
-                                  height: 1,
-                                  color: zLine(context),
-                                  indent: 70,
-                                  endIndent: 12,
-                                ),
-                              BamaLogTile(
-                                conversation: shown[i],
-                                showDelete: true,
-                                onTap: () async {
-                                  await widget.onResume(shown[i].id);
-                                  _reloadItems();
-                                },
-                                onDelete: () => _askDelete(shown[i]),
-                              ),
-                            ],
-                          ],
-                        ),
+                      itemCount: shown.length,
+                      separatorBuilder: (context, _) =>
+                          const SizedBox(height: 8),
+                      itemBuilder: (context, i) => BamaLogCard(
+                        conversation: shown[i],
+                        showDelete: true,
+                        onTap: () async {
+                          await widget.onResume(shown[i].id);
+                          _reloadItems();
+                        },
+                        onDelete: () => _askDelete(shown[i]),
                       ),
                     ),
             ),

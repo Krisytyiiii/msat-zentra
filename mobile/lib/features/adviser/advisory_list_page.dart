@@ -477,28 +477,16 @@ class _AdvisoryListState extends ConsumerState<AdvisoryListPage> {
                       padding: EdgeInsets.symmetric(vertical: 10),
                       child: Divider(height: 1),
                     ),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Wrap(
-                        spacing: 12,
-                        runSpacing: 4,
-                        children: [
-                          Text(
-                            'Att ${student.attendancePercentage == null ? '—' : '${student.attendancePercentage!.toStringAsFixed(1)}%'}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: zInk(context),
-                            ),
-                          ),
-                          Text(
-                            'Avg ${student.academicGrade?.toStringAsFixed(1) ?? '—'}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: zMutedInk(context),
-                            ),
-                          ),
-                        ],
-                      ),
+                    _LearnerMetric(
+                      label: 'Attendance Rate',
+                      value: student.attendancePercentage == null
+                          ? '—'
+                          : '${student.attendancePercentage!.toStringAsFixed(1)}%',
+                    ),
+                    const SizedBox(height: 6),
+                    _LearnerMetric(
+                      label: 'General Average',
+                      value: student.academicGrade?.toStringAsFixed(1) ?? '—',
                     ),
                   ],
                 ),
@@ -529,6 +517,35 @@ class _Identity extends StatelessWidget {
         'LRN $lrn',
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
           color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    ],
+  );
+}
+
+class _LearnerMetric extends StatelessWidget {
+  const _LearnerMetric({required this.label, required this.value});
+  final String label;
+  final String value;
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 12, color: zMutedInk(context)),
+        ),
+      ),
+      const SizedBox(width: 12),
+      Text(
+        value,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: zInk(context),
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),

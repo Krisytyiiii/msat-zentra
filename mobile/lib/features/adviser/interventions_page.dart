@@ -477,129 +477,33 @@ class _InterventionsPageState extends ConsumerState<InterventionsPage>
                       : 'Adjust your search or filters to see more records.',
                 ),
               for (final row in rows)
-                Card(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  elevation: 0,
-                  color: zCard(context),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: zLine(context)),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () async {
-                      final navigation = ref.read(
-                        staffNavigationHiddenProvider.notifier,
+                _InterventionCaseCard(
+                  key: ValueKey('intervention-${row.key}'),
+                  row: row,
+                  onTap: () async {
+                    final navigation = ref.read(
+                      staffNavigationHiddenProvider.notifier,
+                    );
+                    navigation.state = true;
+                    try {
+                      await showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        showDragHandle: true,
+                        constraints: BoxConstraints(
+                          maxHeight: MediaQuery.sizeOf(context).height * 0.5,
+                        ),
+                        builder: (_) => SafeArea(
+                          child: SizedBox(
+                            height: MediaQuery.sizeOf(context).height * 0.5,
+                            child: InterventionDetails(rowKey: row.key),
+                          ),
+                        ),
                       );
-                      navigation.state = true;
-                      try {
-                        await showModalBottomSheet<void>(
-                          context: context,
-                          isScrollControlled: true,
-                          showDragHandle: true,
-                          constraints: BoxConstraints(
-                            maxHeight: MediaQuery.sizeOf(context).height * 0.5,
-                          ),
-                          builder: (_) => SafeArea(
-                            child: SizedBox(
-                              height: MediaQuery.sizeOf(context).height * 0.5,
-                              child: InterventionDetails(rowKey: row.key),
-                            ),
-                          ),
-                        );
-                      } finally {
-                        navigation.state = false;
-                      }
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Builder(
-                                builder: (_) {
-                                  final identity =
-                                      row.text('studentId').isNotEmpty
-                                      ? row.text('studentId')
-                                      : row.key;
-                                  return ZIdentityTile(
-                                    name: row.name,
-                                    seed: identity,
-                                  );
-                                },
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      row.name,
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: zInk(context),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      'LRN ${row.text('lrn')}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .onSurfaceVariant,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              // Risk status stays pinned to the card's top-right
-                              // rather than floating at the row's centre.
-                              Padding(
-                                padding: const EdgeInsets.only(top: 1),
-                                child: RiskBadge(level: row.level),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          _identity(row, showRisk: false, showMetadata: false),
-                          Padding(
-                            padding: EdgeInsets.symmetric(vertical: 12),
-                            child: Divider(height: 1, color: zLine(context)),
-                          ),
-                          Row(
-                            children: [
-                              Icon(
-                                LucideIcons.calendar,
-                                size: 13,
-                                color: zMutedInk(context),
-                              ),
-                              const SizedBox(width: 5),
-                              Expanded(
-                                child: Text(
-                                  interventionDate(row.text('detectedAt')),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: zMutedInk(context),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                    } finally {
+                      navigation.state = false;
+                    }
+                  },
                 ),
             ],
           ),
@@ -609,10 +513,130 @@ class _InterventionsPageState extends ConsumerState<InterventionsPage>
   }
 }
 
+/// One advisee case card — the Class-screen card material (elevated surface,
+/// 12px radius, hairline edge) with the learner's identity, risk, factor chips
+/// and detection date.
+class _InterventionCaseCard extends StatelessWidget {
+  const _InterventionCaseCard({
+    super.key,
+    required this.row,
+    required this.onTap,
+  });
+
+  final AdvisoryIntervention row;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final identity = row.text('studentId').isNotEmpty
+        ? row.text('studentId')
+        : row.key;
+    final meta = row.text('lrn').isNotEmpty ? 'LRN ${row.text('lrn')}' : '';
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 1,
+      shadowColor: Colors.black.withValues(
+        alpha: theme.brightness == Brightness.dark ? 0.4 : 0.06,
+      ),
+      color: zCard(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: theme.colorScheme.outline.withValues(alpha: 0.72),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ZIdentityTile(name: row.name, seed: identity),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          row.name,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: zInk(context),
+                          ),
+                        ),
+                        if (meta.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            meta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: zMutedInk(context),
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // Risk status stays pinned to the card's top-right rather
+                  // than floating at the row's centre.
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: RiskBadge(level: row.level),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _identity(
+                row,
+                showRisk: false,
+                showMetadata: false,
+                showPipeline: false,
+              ),
+              const SizedBox(height: 10),
+              Divider(height: 1, color: zLine(context)),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(
+                    LucideIcons.calendar,
+                    size: 13,
+                    color: zMutedInk(context),
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      interventionDate(row.text('detectedAt')),
+                      style: TextStyle(fontSize: 12, color: zMutedInk(context)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 Widget _identity(
   AdvisoryIntervention row, {
   bool showRisk = true,
   bool showMetadata = true,
+  bool showPipeline = true,
 }) => Wrap(
   spacing: 6,
   runSpacing: 6,
@@ -642,14 +666,15 @@ Widget _identity(
               ? StatusTone.sky
               : StatusTone.rose,
         ),
-    ZStatusPill(
-      text: row.plan == null
-          ? 'No plan yet'
-          : interventionLabel(row.plan?['outcomeStatus']),
-      tone: row.plan == null
-          ? StatusTone.neutral
-          : statusTone(row.plan?['outcomeStatus']?.toString() ?? ''),
-    ),
+    if (showPipeline)
+      ZStatusPill(
+        text: row.plan == null
+            ? 'No plan yet'
+            : interventionLabel(row.plan?['outcomeStatus']),
+        tone: row.plan == null
+            ? StatusTone.neutral
+            : statusTone(row.plan?['outcomeStatus']?.toString() ?? ''),
+      ),
   ],
 );
 

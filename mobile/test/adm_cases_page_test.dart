@@ -147,11 +147,6 @@ void main() {
         find.textContaining('1\nCompleted', findRichText: true),
         findsOneWidget,
       );
-      await tester.tap(find.byTooltip('Approval'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Approved').last);
-      await tester.pumpAndSettle();
-      expect(find.text('Showing 2 records'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '333');
       await tester.pumpAndSettle();
       expect(find.text('Showing 1 records'), findsOneWidget);

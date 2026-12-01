@@ -15,9 +15,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/api_client.dart';
+import '../../core/save_tasks.dart';
 import '../../core/session.dart';
+import '../../core/sync_outbox.dart';
 import '../../design/overview_theme.dart';
 import '../home/overview_data.dart';
+import 'referral_send.dart';
 import '../../design/screen_search.dart';
 import '../../design/tokens.dart';
 import '../../shared/user_messages.dart';
@@ -70,10 +73,6 @@ final referableProvider = FutureProvider<List<Map<String, dynamic>>>((
     throw api.toApiException(e);
   }
 });
-
-String _apiMessage(DioException e, String fallback) {
-  return userMessage(e, fallback: fallback);
-}
 
 String _humanize(String? v) {
   if (v == null || v.isEmpty) return '—';
@@ -172,12 +171,23 @@ class _State extends ConsumerState<ReferralPage> with WidgetsBindingObserver {
   }
 
   void _refresh() {
+    if (!mounted) return;
     ref.invalidate(referralsProvider);
     ref.invalidate(referableProvider);
   }
 
   @override
   Widget build(BuildContext context) {
+    // A background sync acknowledged queued work (e.g. an offline referral
+    // send); reload the board so the queued row appears without waiting for
+    // the 20s poll.
+    ref.listen(saveTasksProvider.select((tasks) => tasks.syncRevision), (
+      previous,
+      next,
+    ) {
+      if (previous == next || !mounted) return;
+      _refresh();
+    });
     final theme = overviewScreenTheme(Theme.of(context));
     return Theme(
       data: theme,
@@ -1290,41 +1300,60 @@ class _ComposerState extends ConsumerState<_ComposerSheet> {
       setState(() => _error = 'Pick an anecdotal record first.');
       return;
     }
+    final recordId = _record!['id']?.toString() ?? '';
+    if (recordId.isEmpty) {
+      setState(() => _error = 'Pick an anecdotal record first.');
+      return;
+    }
     if (_reason.text.trim().isEmpty) {
       setState(() => _error = 'A reason is required.');
       return;
     }
+    final name = (_record!['studentName']?.toString().isNotEmpty ?? false)
+        ? _record!['studentName'].toString()
+        : 'Anecdotal record';
     setState(() {
       _error = null;
       _busy = true;
     });
-    try {
-      await ref
-          .read(apiClientProvider)
-          .dio
-          .post(
-            '/api/anecdotal/${_record!['id']}/refer',
-            data: {
-              'referredToRole': _desk,
-              'reason': _reason.text.trim(),
-              if (_reviewer != null) 'consultReviewer': _reviewer,
-            },
-          );
-      widget.onSent();
-      if (mounted) Navigator.pop(context);
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Referral sent.')));
-      }
-    } on DioException catch (e) {
-      setState(() {
-        _busy = false;
-        _error = _apiMessage(
-          e,
-          'We couldn’t send the referral. Please try again.',
-        );
-      });
-    }
+    final tasks = ref.read(saveTasksProvider);
+    final term = ref.read(termProvider);
+    final api = ref.read(apiClientProvider);
+    final outbox = ref.read(outboxProvider);
+    final expected = '${term?.schoolYearId}:${term?.id}';
+    final request = ReferralSendRequest(
+      recordId: recordId,
+      body: {
+        'referredToRole': _desk,
+        'reason': _reason.text.trim(),
+        if (_reviewer != null) 'consultReviewer': _reviewer,
+      },
+    );
+    // Hand the send to the app-wide queue: the composer closes now, the save
+    // pill above the navigation reports progress, and only a server
+    // acknowledgement counts as sent (offline sends stay visibly queued).
+    late final SaveTask task;
+    task = tasks.submit(
+      title: 'Referral · $name',
+      subtitle: _filedTo,
+      route: '/adviser/referrals',
+      recovery: {
+        'scope': expected,
+        'recordId': recordId,
+        'body': Map<String, dynamic>.from(request.body),
+      },
+      action: () => runReferralSend(
+        api: api,
+        outbox: outbox,
+        request: request,
+        termIsCurrent: () => tasks.termIsCurrent(expected),
+        onQueued: (id, count) => tasks.trackQueued(task, id, count),
+      ),
+      onSettled: (task) {
+        if (!task.failed) widget.onSent();
+      },
+    );
+    if (mounted) Navigator.pop(context);
   }
 
   Color get _sheetInk => zInk(context);
@@ -1412,10 +1441,8 @@ class _ComposerState extends ConsumerState<_ComposerSheet> {
       primary: _sheetAccent,
       surface: zCard(context),
     ),
-    textTheme: Theme.of(context).textTheme.apply(
-      bodyColor: _sheetInk,
-      displayColor: _sheetInk,
-    ),
+    textTheme: Theme.of(context).textTheme
+        .apply(bodyColor: _sheetInk, displayColor: _sheetInk),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: zCard(context),
@@ -1588,10 +1615,7 @@ class _ComposerState extends ConsumerState<_ComposerSheet> {
               ? const [
                   DropdownMenuItem(
                     value: 'adm:nurse',
-                    child: Text(
-                      'Nurse (ADM)',
-                      style: TextStyle(fontSize: 13),
-                    ),
+                    child: Text('Nurse (ADM)', style: TextStyle(fontSize: 13)),
                   ),
                   DropdownMenuItem(
                     value: 'adm:guidance',

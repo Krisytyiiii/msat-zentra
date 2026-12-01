@@ -1506,30 +1506,16 @@ class _LogSection extends StatelessWidget {
             title: emptyText,
           )
         else
-          Container(
-            decoration: BoxDecoration(
-              color: zCard(context),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: zLine(context)),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (var i = 0; i < recent.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      color: zLine(context),
-                      indent: 70,
-                      endIndent: 12,
-                    ),
-                  BamaLogTile(
-                    conversation: recent[i],
-                    onTap: () => onResume(recent[i].id),
-                  ),
-                ],
+          Column(
+            children: [
+              for (var i = 0; i < recent.length; i++) ...[
+                if (i > 0) const SizedBox(height: 8),
+                BamaLogCard(
+                  conversation: recent[i],
+                  onTap: () => onResume(recent[i].id),
+                ),
               ],
-            ),
+            ],
           ),
       ],
     );
@@ -3324,31 +3310,66 @@ class _EndedBar extends StatelessWidget {
   const _EndedBar({required this.onNew});
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-    decoration: BoxDecoration(
-      color: zCard(context),
-      border: Border(top: BorderSide(color: zLine(context))),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            'This chat has ended.',
-            style: TextStyle(fontSize: 13, color: zMutedInk(context)),
+  Widget build(BuildContext context) {
+    final success = zSuccessText(Theme.of(context));
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        color: zCard(context),
+        border: Border(top: BorderSide(color: zLine(context))),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: success.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(Icons.task_alt_rounded, size: 19, color: success),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'This chat has ended.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: zInk(context),
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      'The record was filed to Anecdotal logs.',
+                      style: TextStyle(fontSize: 11, color: zMutedInk(context)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: _chatBlue,
-            foregroundColor: Colors.white,
+          const SizedBox(height: 10),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: _chatBlue,
+              foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(44),
+            ),
+            onPressed: onNew,
+            child: const Text('Start new chat'),
           ),
-          onPressed: onNew,
-          child: const Text('Start new chat'),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 // --- confirm + progress ---

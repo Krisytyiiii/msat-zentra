@@ -270,7 +270,7 @@ void main() {
       expect(risk, findsOneWidget);
       expect(
         tester.getTopLeft(risk).dy,
-        lessThan(tester.getTopLeft(find.text('Att 87.5%')).dy),
+        lessThan(tester.getTopLeft(find.text('Attendance Rate')).dy),
       );
       expect(
         tester.getTopLeft(risk).dx,
@@ -311,7 +311,7 @@ void main() {
           },
         ]);
       final search = await mount(tester, api);
-      expect(find.text('87.5%'), findsOneWidget);
+      expect(find.text('87.5%'), findsNWidgets(2));
       expect(find.text('Flagged'), findsOneWidget);
       expect(find.text('Advisees'), findsOneWidget);
       expect(find.text('Avg Att.'), findsOneWidget);
@@ -332,8 +332,9 @@ void main() {
       expect(find.text('Showing 1 students'), findsOneWidget);
       expect(find.text('Zed Reyes'), findsNothing);
       expect(find.text('87.5%'), findsOneWidget);
-      expect(find.text('Att —'), findsOneWidget);
-      expect(find.text('Avg —'), findsOneWidget);
+      expect(find.text('Attendance Rate'), findsOneWidget);
+      expect(find.text('General Average'), findsOneWidget);
+      expect(find.text('—'), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     },
   );

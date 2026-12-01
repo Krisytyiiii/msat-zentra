@@ -390,33 +390,16 @@ void main() {
     expect(find.text('Tue · 8:00–9:00 AM'), findsOneWidget);
   });
 
-  testWidgets('class screen filters by section and search', (tester) async {
+  testWidgets('class screen lists every section without a section filter', (
+    tester,
+  ) async {
     final api = AttendanceApi()..extraSection = true;
     await mount(tester, api);
     expect(find.text('Mathematics'), findsOneWidget);
     expect(find.text('Showing 2 records'), findsOneWidget);
     expect(find.text('Physics'), findsOneWidget);
-
-    await tester.tap(find.text('All sections'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Science').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Showing 1 records'), findsOneWidget);
-    expect(find.text('Physics'), findsOneWidget);
-    expect(find.text('Mathematics'), findsNothing);
-
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Search subject or section'),
-      'physics',
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Showing 1 records'), findsOneWidget);
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Search subject or section'),
-      'nothing',
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('No classes match these filters'), findsOneWidget);
+    // The desk no longer offers a section filter; every published class shows.
+    expect(find.text('All sections'), findsNothing);
   });
 
   testWidgets('class list sorts alphabetically and search can be cleared', (

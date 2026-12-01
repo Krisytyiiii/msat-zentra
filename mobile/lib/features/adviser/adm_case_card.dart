@@ -60,17 +60,38 @@ class AdmCaseCard extends StatelessWidget {
     final approved = caseData['approved'] == true;
     final name = caseData['studentName']?.toString() ?? '';
     final lrn = caseData['lrn']?.toString() ?? '';
+    final modulesDone = int.tryParse(modulesSub) ?? 0;
+    final modulesCount = int.tryParse(modulesTotal) ?? 0;
+    final eligibilityTone = switch (eligibility) {
+      'eligible' => StatusTone.green,
+      'ineligible' => StatusTone.red,
+      _ => StatusTone.amber,
+    };
+    String pretty(String value) => value
+        .split('_')
+        .map(
+          (word) => word.isEmpty
+              ? word
+              : '${word[0].toUpperCase()}${word.substring(1)}',
+        )
+        .join(' ');
     return Material(
       color: zCard(context),
+      elevation: 1,
+      shadowColor: Colors.black.withValues(
+        alpha: Theme.of(context).brightness == Brightness.dark ? 0.4 : 0.06,
+      ),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: zLine(context)),
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.72),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
           child: Column(
             children: [
               Row(
@@ -134,38 +155,84 @@ class AdmCaseCard extends StatelessWidget {
                 child: Divider(height: 1, color: zLine(context)),
               ),
               footer ??
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Wrap(
-                      spacing: 12,
-                      runSpacing: 4,
-                      children:
-                          [
-                                Text(
-                                  stageLabel.isEmpty
-                                      ? 'Stage ${admOrderOf(stage)} of 8'
-                                      : stageLabel,
-                                ),
-                                Text('Eligibility: $eligibility'),
-                                if (showModulesInline)
-                                  Text('Modules $modulesSub/$modulesTotal'),
-                              ]
-                              .map(
-                                (child) => DefaultTextStyle(
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: zMutedInk(context),
-                                  ),
-                                  child: child,
-                                ),
-                              )
-                              .toList(),
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _AdmFactRow(
+                        label: 'Stage',
+                        value: stageLabel.isEmpty
+                            ? 'Stage ${admOrderOf(stage)} of 8'
+                            : stageLabel,
+                      ),
+                      const SizedBox(height: 6),
+                      _AdmFactRow(
+                        label: 'Eligibility',
+                        value: pretty(eligibility),
+                        tone: eligibilityTone,
+                      ),
+                      if (showModulesInline) ...[
+                        const SizedBox(height: 6),
+                        _AdmFactRow(
+                          label: 'Modules',
+                          value: '$modulesDone/$modulesCount',
+                        ),
+                        if (modulesCount > 0) ...[
+                          const SizedBox(height: 8),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: LinearProgressIndicator(
+                              value: (modulesDone / modulesCount).clamp(0, 1),
+                              minHeight: 4,
+                              color: statusColors(
+                                StatusTone.blue,
+                                Theme.of(context),
+                              ).foreground,
+                              backgroundColor: zSoft(context),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ],
                   ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// One label/value line inside an ADM case card footer.
+class _AdmFactRow extends StatelessWidget {
+  const _AdmFactRow({required this.label, required this.value, this.tone});
+  final String label;
+  final String value;
+  final StatusTone? tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = tone == null ? null : statusColors(tone!, Theme.of(context));
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 12, color: zMutedInk(context)),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: colors?.foreground ?? zInk(context),
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
     );
   }
 }

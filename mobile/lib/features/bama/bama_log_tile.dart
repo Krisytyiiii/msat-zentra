@@ -146,6 +146,46 @@ class BamaLogTile extends StatelessWidget {
   }
 }
 
+class BamaLogCard extends StatelessWidget {
+  const BamaLogCard({
+    super.key,
+    required this.conversation,
+    required this.onTap,
+    this.onDelete,
+    this.showDelete = false,
+  });
+
+  final BamaConversation conversation;
+  final VoidCallback onTap;
+  final VoidCallback? onDelete;
+  final bool showDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      elevation: 1,
+      shadowColor: Colors.black.withValues(
+        alpha: theme.brightness == Brightness.dark ? 0.4 : 0.06,
+      ),
+      color: theme.cardTheme.color,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: theme.colorScheme.outline.withValues(alpha: 0.72),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: BamaLogTile(
+        conversation: conversation,
+        onTap: onTap,
+        onDelete: onDelete,
+        showDelete: showDelete,
+      ),
+    );
+  }
+}
+
 class _LogAvatar extends StatelessWidget {
   const _LogAvatar({required this.filed});
 
