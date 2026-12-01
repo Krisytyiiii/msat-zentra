@@ -52,6 +52,7 @@ class _Api extends ApiClient {
                       'subjectId': 'subject',
                       'sectionId': 'section',
                       'termId': 'term',
+                      'termNumber': 1,
                       'subjectName': 'Mathematics',
                       'sectionName': 'Grade 7 – Arts',
                     },
@@ -279,7 +280,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Staff shell header'), findsNothing);
       expect(find.byType(BamaWritingIndicator), findsNothing);
-      expect(find.text('Mathematics · Grade 7 – Arts'), findsOneWidget);
+      expect(find.text('Pick the class where it happened.'), findsOneWidget);
+      expect(find.text('Mathematics'), findsOneWidget);
       final stored = Hive.box(AppConfig.bamaBox).get('conversations') as List;
       expect(stored, hasLength(1));
       expect((stored.single as Map)['messages'] as List, hasLength(3));
@@ -358,7 +360,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Staff shell header'), findsOneWidget);
       expect(find.text('anecdotal saved chat'), findsOneWidget);
-      expect(find.text('Saved prompt'), findsNothing);
+      // Closing returns to the inbox, where the row now previews the last
+      // message like a messaging app instead of only counting them.
+      expect(find.text('Bama'), findsNothing);
+      expect(find.text('Saved prompt'), findsOneWidget);
     },
   );
 
@@ -488,14 +493,15 @@ void main() {
       await tester.tap(find.text('Ana Reyes'));
       await tester.pump();
       expect(find.byType(BamaWritingIndicator), findsOneWidget);
-      expect(find.text('Mathematics · Grade 7 – Arts'), findsNothing);
+      expect(find.text('Mathematics'), findsNothing);
       expect(find.text('Which class is this report for?'), findsNothing);
       final composer = tester.widget<TextField>(find.byType(TextField).last);
       expect(composer.enabled, isFalse);
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pumpAndSettle();
-      expect(find.text('Mathematics · Grade 7 – Arts'), findsOneWidget);
-      await tester.tap(find.text('Mathematics · Grade 7 – Arts'));
+      expect(find.text('Mathematics'), findsOneWidget);
+      expect(find.text('Grade 7 – Arts · Term 1'), findsOneWidget);
+      await tester.tap(find.text('Mathematics'));
       await tester.pumpAndSettle();
       expect(find.text('Behavioral'), findsOneWidget);
       expect(find.text('Ana Reyes'), findsOneWidget); // one answer, not two
@@ -675,7 +681,11 @@ void main() {
     );
     final api = _Api();
     addTearDown(() => api.dio.close(force: true));
-    await _mount(tester, api, initialLocation: '/adviser/bama/conversation/ready');
+    await _mount(
+      tester,
+      api,
+      initialLocation: '/adviser/bama/conversation/ready',
+    );
     await tester.tap(find.byTooltip('File record'));
     await tester.pumpAndSettle();
     final review = tester.widget<Card>(

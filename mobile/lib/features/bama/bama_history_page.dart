@@ -8,9 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../../core/config.dart';
+import '../../design/desk_theme.dart';
 import '../../design/screen_search.dart';
 import '../../shared/widgets.dart';
 import 'bama_conversations.dart';
+import 'bama_log_tile.dart';
 
 class BamaHistoryPage extends StatefulWidget {
   final String type;
@@ -37,9 +39,13 @@ class _State extends State<BamaHistoryPage> {
   @override
   void initState() {
     super.initState();
-    _items = [for (final c in widget.conversations) if (c.type == 'anecdotal') c];
+    _items = [
+      for (final c in widget.conversations)
+        if (c.type == 'anecdotal') c,
+    ];
     _storeChanges = Hive.box(AppConfig.bamaBox)
-        .watch(key: 'conversations').listen((_) => _reloadItems());
+        .watch(key: 'conversations')
+        .listen((_) => _reloadItems());
   }
 
   void _reloadItems() {
@@ -48,7 +54,9 @@ class _State extends State<BamaHistoryPage> {
     final updated = <BamaConversation>[];
     for (final raw in stored is List ? stored : const []) {
       try {
-        final chat = BamaConversation.fromJson(Map<String, dynamic>.from(raw as Map));
+        final chat = BamaConversation.fromJson(
+          Map<String, dynamic>.from(raw as Map),
+        );
         if (chat.type == 'anecdotal') updated.add(chat);
       } catch (_) {
         // Match the landing page's tolerance for old/corrupt rows.
@@ -72,61 +80,70 @@ class _State extends State<BamaHistoryPage> {
     final needle = (scope?.query ?? _q.text).trim().toLowerCase();
     final shown = _items.where((c) {
       if (needle.isEmpty) return true;
-      return c.title.toLowerCase().contains(needle) || c.messages.any((m) => m.text.toLowerCase().contains(needle));
+      return c.title.toLowerCase().contains(needle) ||
+          c.messages.any((m) => m.text.toLowerCase().contains(needle));
     }).toList();
     const title = 'Anecdotal logs';
-    return Column(children: [
-      if (scope == null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: TextField(
-            controller: _q,
-            decoration: const InputDecoration(prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search chats…'),
-            onChanged: (_) => setState(() {}),
-          ),
-        ),
-      Expanded(
-        child: shown.isEmpty
-            ? ZEmptyPage(
-                icon: Icons.history_edu_outlined,
-                title: _items.isEmpty
-                    ? 'No ${title.toLowerCase()} yet'
-                    : 'No chats match',
-                subtitle: _items.isEmpty
-                    ? 'Conversations you file through Bama appear here.'
-                    : 'Try a different search.',
-              )
-            : ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
-                itemCount: shown.length,
-                separatorBuilder: (context, _) => const SizedBox(height: 8),
-                itemBuilder: (context, i) {
-                  final c = shown[i];
-                  return Card(
-                    margin: EdgeInsets.zero,
-                    child: ListTile(
-                      dense: true,
-                      title: Text(c.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                      subtitle: Text(
-                        '${c.messages.length} messages${c.filed ? ' · Filed' : ''}',
-                        style: const TextStyle(fontSize: 12, fontFeatures: [FontFeature.tabularFigures()]),
-                      ),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline, size: 18),
-                        onPressed: () {
-                          widget.onDelete(c);
-                          setState(() => _items.removeWhere((e) => e.id == c.id));
-                        },
-                      ),
-                      onTap: () async {
-                        await widget.onResume(c.id);
-                        _reloadItems();
-                      },
-                    ),
-                  );
-                },
+    return Column(
+      children: [
+        if (scope == null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: TextField(
+              controller: _q,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search, size: 18),
+                hintText: 'Search chats…',
               ),
-      ),
-    ]);
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+        Expanded(
+          child: shown.isEmpty
+              ? ZEmptyPage(
+                  icon: Icons.history_edu_outlined,
+                  title: _items.isEmpty
+                      ? 'No ${title.toLowerCase()} yet'
+                      : 'No chats match',
+                  subtitle: _items.isEmpty
+                      ? 'Conversations you file through Bama appear here.'
+                      : 'Try a different search.',
+                )
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: zCard(context),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: zLine(context)),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < shown.length; i++) ...[
+                          if (i > 0)
+                            Divider(
+                              height: 1,
+                              color: zLine(context),
+                              indent: 70,
+                              endIndent: 12,
+                            ),
+                          BamaLogTile(
+                            conversation: shown[i],
+                            showDelete: true,
+                            onTap: () async {
+                              await widget.onResume(shown[i].id);
+                              _reloadItems();
+                            },
+                            onDelete: () => widget.onDelete(shown[i]),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+        ),
+      ],
+    );
   }
 }

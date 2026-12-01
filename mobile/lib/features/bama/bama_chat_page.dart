@@ -7,6 +7,7 @@
 
 import 'dart:async';
 import 'dart:math' show Random;
+import 'dart:ui' show ImageFilter;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
@@ -22,19 +23,30 @@ import '../../core/config.dart';
 import '../../core/session.dart';
 import '../../core/sync_outbox.dart';
 import '../../design/bama_mascot.dart';
+import '../../design/status_palette.dart';
 import '../../design/tokens.dart';
 import '../../shared/widgets.dart';
 import '../../shared/floating_add.dart';
+import '../../shared/identity_tile.dart';
 import '../adviser/advisory_list_page.dart'
     show advisoryProvider, archivedAdvisoryProvider;
 import '../referral/referral_page.dart'
     show referralsProvider, referableProvider;
-import '../anecdotal/anecdotal_data.dart' show anecdotalMineProvider;
+import '../anecdotal/anecdotal_data.dart'
+    show anecdotalCategoryColor, anecdotalMineProvider;
 import 'bama_conversations.dart';
 import 'bama_flow.dart';
+import 'bama_log_tile.dart';
 import 'bama_service.dart';
 import 'bama_writing_indicator.dart';
 import '../../design/desk_theme.dart';
+
+/// Messenger-style sent-bubble accent, shared by bubbles and the send button.
+const _chatBlue = Color(0xFF0084FF);
+
+/// Two messages from the same sender within this window form one visual group
+/// (one avatar, one timestamp, tighter spacing) like a real chat thread.
+const _groupWindow = Duration(minutes: 5);
 
 class BamaChatPage extends ConsumerStatefulWidget {
   /// When true (e.g. opened via `/adviser/bama?new=1`), land on the welcome
@@ -1253,7 +1265,7 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(72);
+  Size get preferredSize => const Size.fromHeight(73);
 
   @override
   Widget build(BuildContext context) {
@@ -1261,6 +1273,11 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
     final canPop = GoRouter.of(context).canPop();
     return AppBar(
       toolbarHeight: 72,
+      backgroundColor: zCard(context),
+      foregroundColor: zInk(context),
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
       leading: ZBackButton(
         icon: Icon(canPop ? Icons.chevron_left : Icons.close, size: 20),
         tooltip: canPop ? 'Back' : 'Close',
@@ -1268,29 +1285,57 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
       ),
       title: Row(
         children: [
-          const BamaMascot(size: 36),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              const BamaMascot(size: 38),
+              Positioned(
+                right: -1,
+                bottom: -1,
+                child: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF22C55E),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: zCard(context), width: 2),
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Bama',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: zInk(context),
+                  ),
                 ),
                 Text(
                   subtitle,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: zMutedInk(context),
+                  ),
                 ),
               ],
             ),
           ),
         ],
+      ),
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Divider(height: 1, color: zLine(context)),
       ),
       actions: [
         if (onDelete != null)
@@ -1344,31 +1389,49 @@ class _Welcome extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 170),
+      padding: const EdgeInsets.fromLTRB(16, 28, 16, 170),
       children: [
-        const Center(child: BamaMascot(size: 96)),
-        const SizedBox(height: 12),
-        const Center(
-          child: Text(
-            'Chat with Bama',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-          ),
-        ),
-        const SizedBox(height: 4),
+        const Center(child: BamaMascot(size: 92)),
+        const SizedBox(height: 14),
         Center(
           child: Text(
-            'File anecdotal records by chatting — Bama walks you through the student, class, details, and review, then files the record.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall,
+            'Chat with Bama',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: zInk(context),
+            ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 2),
+        Center(
+          child: Text(
+            'Anecdotal Record Assistant',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: zMutedInk(context),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Center(
+          child: SizedBox(
+            width: 340,
+            child: Text(
+              'File anecdotal records by chatting — Bama walks you through the student, class, details, and review, then files the record.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: zMutedInk(context),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
         _EntryCard(
           title: 'Anecdotal record',
           subtitle: 'Write an incident report',
           onTap: onStartAnecdotal,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 22),
         _LogSection(
           title: 'Anecdotal logs',
           emptyText: 'No anecdotal chats yet.',
@@ -1393,32 +1456,59 @@ class _EntryCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
+  Widget build(BuildContext context) => Material(
+    color: zCard(context),
+    borderRadius: BorderRadius.circular(16),
     child: InkWell(
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(16),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(subtitle, style: const TextStyle(fontSize: 13)),
-                ],
+      child: Ink(
+        decoration: BoxDecoration(
+          color: zCard(context),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: zLine(context)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: _chatBlue.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.edit_note_rounded,
+                  size: 22,
+                  color: _chatBlue,
+                ),
               ),
-            ),
-            const Icon(Icons.chevron_right, size: 18),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: zInk(context),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 12, color: zMutedInk(context)),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 20, color: zMutedInk(context)),
+            ],
+          ),
         ),
       ),
     ),
@@ -1443,29 +1533,41 @@ class _LogSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final recent = items.take(3).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(child: Text(title, style: theme.textTheme.labelSmall)),
-            if (items.isNotEmpty)
-              TextButton(
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ),
-                onPressed: onSeeAll,
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Row(
+            children: [
+              Expanded(
                 child: Text(
-                  'See all (${items.length})',
-                  style: const TextStyle(fontSize: 12),
+                  title,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.2,
+                    color: zMutedInk(context),
+                  ),
                 ),
               ),
-          ],
+              if (items.isNotEmpty)
+                TextButton(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    foregroundColor: _chatBlue,
+                  ),
+                  onPressed: onSeeAll,
+                  child: Text(
+                    'See all (${items.length})',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+            ],
+          ),
         ),
-        const SizedBox(height: 4),
         if (recent.isEmpty)
           ZEmpty(
             compact: true,
@@ -1473,37 +1575,32 @@ class _LogSection extends StatelessWidget {
             title: emptyText,
           )
         else
-          for (final c in recent)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: ListTile(
-                  dense: true,
-                  title: Text(
-                    c.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: Text(
-                    '${c.messages.length} messages${c.filed ? ' · Filed' : ''}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                    onPressed: () => onDelete(c),
-                  ),
-                  onTap: () => onResume(c.id),
-                ),
-              ),
+          Container(
+            decoration: BoxDecoration(
+              color: zCard(context),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: zLine(context)),
             ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var i = 0; i < recent.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      color: zLine(context),
+                      indent: 70,
+                      endIndent: 12,
+                    ),
+                  BamaLogTile(
+                    conversation: recent[i],
+                    onTap: () => onResume(recent[i].id),
+                    onDelete: () => onDelete(recent[i]),
+                  ),
+                ],
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -1575,109 +1672,116 @@ class _ThreadView extends StatelessWidget {
     final theme = Theme.of(context);
     final f = flow;
     final anecOpen = active.type == 'anecdotal' && !active.filed && f != null;
-    return LayoutBuilder(
-      builder: (context, constraints) => ListView(
-        controller: scroll,
-        reverse: true,
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-        children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: (constraints.maxHeight - 20).clamp(
-                0.0,
-                double.infinity,
+    final messages = active.messages;
+    final canvas = Color.alphaBlend(
+      _chatBlue.withValues(
+        alpha: theme.brightness == Brightness.dark ? 0.025 : 0.035,
+      ),
+      theme.colorScheme.surface,
+    );
+    return ColoredBox(
+      color: canvas,
+      child: LayoutBuilder(
+        builder: (context, constraints) => ListView(
+          controller: scroll,
+          reverse: true,
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (constraints.maxHeight - 20).clamp(
+                  0.0,
+                  double.infinity,
+                ),
               ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final m in active.messages)
-                  if (m.id != writingMessageId) _Bubble(message: m),
-                if (sending || filing) const BamaWritingIndicator(),
-                if (anecOpen && !sending && !filing) ...[
-                  const SizedBox(height: 4),
-                  if (f.studentId.isEmpty)
-                    _StudentPicker(
-                      pending: optionsPending,
-                      onQueryChanged: onQueryChanged,
-                      loadError: optionsError,
-                      onRetry: onOptionsRetry,
-                      matches: matches,
-                      total: students.length,
-                      query: studentQ,
-                      sectionNames: sectionNames,
-                      onPick: onStudentPick,
-                    )
-                  else if (f.classKey.isEmpty)
-                    _PickCard(
-                      title: 'Which class is this report for?',
-                      children: [
-                        for (final c in classesFor(_studentSection(f)))
-                          _OptionButton(
-                            label: '${c['subjectName']} · ${c['sectionName']}',
-                            onTap: () => onClassPick(
-                              '${c['subjectId']}|${c['sectionId']}|${c['termId']}',
-                            ),
-                          ),
-                      ],
-                    )
-                  else if (f.category == null)
-                    _PickCard(
-                      title: 'What is the category for this report?',
-                      children: [
-                        for (final v in anecdotalCategories)
-                          _OptionButton(
-                            label: anecdotalCategoryLabels[v]!,
-                            onTap: () => onCategoryPick(v),
-                          ),
-                      ],
-                    )
-                  else if (f.tier == null)
-                    _PickCard(
-                      title: 'What is the confidentiality tier?',
-                      children: [
-                        for (final v in anecdotalTiers)
-                          _OptionButton(
-                            label: anecdotalTierLabels[v]!,
-                            onTap: () => onTierPick(v),
-                          ),
-                      ],
-                    )
-                  else if (f.observationDate == null)
-                    _DatetimeCard(
-                      dateInput: dateInput,
-                      timeInput: timeInput,
-                      onDateChanged: onDateChanged,
-                      onTimeParts: onTimeParts,
-                      onConfirm: onDatetimeConfirm,
-                    )
-                  else if (f.previewShown && f.textQuestion == null)
-                    _PreviewCard(
-                      flow: f,
-                      sectionNames: sectionNames,
-                      students: students,
-                      onFile: onFileRequest,
-                      filing: filing,
-                      onEditStep: onEditStep,
-                    ),
-                ],
-                if (flowError != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      flowError!,
-                      style: TextStyle(
-                        color: theme.colorScheme.error,
-                        fontSize: 13,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < messages.length; i++)
+                    if (messages[i].id != writingMessageId) ...[
+                      if (!_sameChatDay(i - 1, i))
+                        _DayDivider(at: messages[i].at),
+                      _Bubble(
+                        message: messages[i],
+                        firstInGroup: !_continuesGroup(i - 1, i),
+                        lastInGroup: !_continuesGroup(i, i + 1),
+                      ),
+                    ],
+                  if (sending || filing) const BamaWritingIndicator(),
+                  if (anecOpen && !sending && !filing) ...[
+                    const SizedBox(height: 4),
+                    if (f.studentId.isEmpty)
+                      _StudentPicker(
+                        pending: optionsPending,
+                        onQueryChanged: onQueryChanged,
+                        loadError: optionsError,
+                        onRetry: onOptionsRetry,
+                        matches: matches,
+                        total: students.length,
+                        query: studentQ,
+                        sectionNames: sectionNames,
+                        onPick: onStudentPick,
+                      )
+                    else if (f.classKey.isEmpty)
+                      _ClassPicker(
+                        classes: classesFor(_studentSection(f)),
+                        onPick: onClassPick,
+                      )
+                    else if (f.category == null)
+                      _CategoryPicker(onPick: onCategoryPick)
+                    else if (f.tier == null)
+                      _TierPicker(onPick: onTierPick)
+                    else if (f.observationDate == null)
+                      _DatetimeCard(
+                        dateInput: dateInput,
+                        timeInput: timeInput,
+                        onDateChanged: onDateChanged,
+                        onTimeParts: onTimeParts,
+                        onConfirm: onDatetimeConfirm,
+                      )
+                    else if (f.previewShown && f.textQuestion == null)
+                      _PreviewCard(
+                        flow: f,
+                        sectionNames: sectionNames,
+                        students: students,
+                        onFile: onFileRequest,
+                        filing: filing,
+                        onEditStep: onEditStep,
+                      ),
+                  ],
+                  if (flowError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        flowError!,
+                        style: TextStyle(
+                          color: theme.colorScheme.error,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
+  }
+
+  bool _sameChatDay(int a, int b) {
+    if (a < 0 || b >= active.messages.length) return false;
+    return _sameDay(active.messages[a].at, active.messages[b].at);
+  }
+
+  /// True when message [j] visually continues the group ending at [i].
+  bool _continuesGroup(int i, int j) {
+    if (i < 0 || j >= active.messages.length) return false;
+    final previous = active.messages[i];
+    final next = active.messages[j];
+    return previous.fromUser == next.fromUser &&
+        _sameDay(previous.at, next.at) &&
+        next.at - previous.at <= _groupWindow.inMilliseconds;
   }
 
   String? _studentSection(FlowSnapshot f) {
@@ -1688,77 +1792,197 @@ class _ThreadView extends StatelessWidget {
   }
 }
 
-class _Bubble extends StatelessWidget {
-  final BamaMessage message;
-  const _Bubble({required this.message});
+bool _sameDay(int a, int b) {
+  final left = DateTime.fromMillisecondsSinceEpoch(a);
+  final right = DateTime.fromMillisecondsSinceEpoch(b);
+  return left.year == right.year &&
+      left.month == right.month &&
+      left.day == right.day;
+}
+
+String _clock(int at) =>
+    DateFormat('h:mm a').format(DateTime.fromMillisecondsSinceEpoch(at));
+
+class _DayDivider extends StatelessWidget {
+  final int at;
+  const _DayDivider({required this.at});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final bubble = Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      constraints: BoxConstraints(
-        maxWidth: MediaQuery.of(context).size.width * 0.82,
+    final date = DateTime.fromMillisecondsSinceEpoch(at);
+    final now = DateTime.now();
+    final days = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).difference(DateTime(date.year, date.month, date.day)).inDays;
+    final label = days == 0
+        ? 'Today'
+        : days == 1
+        ? 'Yesterday'
+        : DateFormat('EEEE, MMM d').format(date);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: zSoft(context),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: zLine(context)),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: zMutedInk(context),
+            ),
+          ),
+        ),
       ),
+    );
+  }
+}
+
+class _Bubble extends StatelessWidget {
+  final BamaMessage message;
+  final bool firstInGroup;
+  final bool lastInGroup;
+  const _Bubble({
+    required this.message,
+    required this.firstInGroup,
+    required this.lastInGroup,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final user = message.fromUser;
+    const radius = Radius.circular(18);
+    final tail = Radius.circular(lastInGroup ? 4 : 18);
+    final bubble = Container(
+      constraints: BoxConstraints(
+        maxWidth: (MediaQuery.sizeOf(context).width - 104).clamp(160.0, 520.0),
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: theme.colorScheme.outline),
+        color: user ? _chatBlue : zSoft(context),
+        borderRadius: BorderRadius.only(
+          topLeft: radius,
+          topRight: radius,
+          bottomLeft: user ? radius : tail,
+          bottomRight: user ? tail : radius,
+        ),
+        border: user ? null : Border.all(color: zLine(context)),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(message.text, style: const TextStyle(fontSize: 13, height: 1.6)),
+          Text(
+            message.text,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.45,
+              color: user ? Colors.white : zInk(context),
+            ),
+          ),
           if (message.preview != null)
-            _InlinePreview(preview: message.preview!),
-          if (message.detail != null) const _FiledTag(),
+            _InlinePreview(preview: message.preview!, onAccent: user),
+          if (message.detail != null) _FiledTag(onAccent: user),
         ],
       ),
     );
-    if (message.fromUser) {
-      return Align(alignment: Alignment.centerRight, child: bubble);
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final row = Row(
+      mainAxisAlignment: user ? MainAxisAlignment.end : MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(right: 8, top: 2),
-          child: BamaMascot(size: 28),
-        ),
+        if (!user) ...[
+          SizedBox(
+            width: 28,
+            height: 28,
+            child: lastInGroup ? const BamaMascot(size: 28) : null,
+          ),
+          const SizedBox(width: 8),
+        ],
         Flexible(child: bubble),
       ],
+    );
+    return Padding(
+      padding: EdgeInsets.only(
+        top: firstInGroup ? 8 : 0,
+        bottom: lastInGroup ? 4 : 0,
+      ),
+      child: Column(
+        crossAxisAlignment: user
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        children: [
+          row,
+          if (lastInGroup)
+            Padding(
+              padding: EdgeInsets.only(
+                top: 3,
+                left: user ? 0 : 36,
+                right: user ? 2 : 0,
+              ),
+              child: Text(
+                _clock(message.at),
+                style: TextStyle(
+                  fontSize: 10,
+                  color: zMutedInk(context),
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
 
 class _InlinePreview extends StatelessWidget {
   final Map<String, dynamic> preview;
-  const _InlinePreview({required this.preview});
+  final bool onAccent;
+  const _InlinePreview({required this.preview, required this.onAccent});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    Text row(String label, String value) => Text.rich(
-      TextSpan(
+    final labelInk = onAccent ? Colors.white70 : zMutedInk(context);
+    final valueInk = onAccent ? Colors.white : zInk(context);
+    Widget row(String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextSpan(
-            text: '$label: ',
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w600,
+          SizedBox(
+            width: 68,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: labelInk,
+              ),
             ),
           ),
-          TextSpan(text: value, style: theme.textTheme.bodySmall),
+          Expanded(
+            child: Text(value, style: TextStyle(fontSize: 12, color: valueInk)),
+          ),
         ],
       ),
     );
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: onAccent ? Colors.white.withValues(alpha: 0.14) : zCard(context),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: onAccent ? Colors.white24 : zLine(context)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Divider(height: 1),
-          const SizedBox(height: 6),
           row('Student', '${preview['studentName']} · ${preview['lrn']}'),
           row('Section', '${preview['section']}'),
           row('Category', '${preview['category']}'),
@@ -1770,63 +1994,487 @@ class _InlinePreview extends StatelessWidget {
 }
 
 class _FiledTag extends StatelessWidget {
-  const _FiledTag();
+  final bool onAccent;
+  const _FiledTag({required this.onAccent});
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 6),
-    child: Text(
-      'Check Filed',
-      style: Theme.of(context).textTheme.bodySmall
-          ?.copyWith(fontWeight: FontWeight.w700),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final ink = onAccent ? Colors.white : zSuccessText(Theme.of(context));
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.check_circle_rounded, size: 14, color: ink),
+          const SizedBox(width: 4),
+          Text(
+            'Record filed',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: ink,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _PickCard extends StatelessWidget {
-  final String title;
-  final String? subtitle;
-  final List<Widget> children;
-  const _PickCard({required this.title, this.subtitle, required this.children});
+class _ClassPicker extends StatelessWidget {
+  final List<Map<String, dynamic>> classes;
+  final ValueChanged<String> onPick;
+  const _ClassPicker({required this.classes, required this.onPick});
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.only(bottom: 8),
-    child: Padding(
-      padding: const EdgeInsets.all(12),
+  Widget build(BuildContext context) {
+    final muted = zMutedInk(context);
+    Widget row(Map<String, dynamic> c) {
+      final subject = (c['subjectName'] ?? 'Class').toString();
+      final section = (c['sectionName'] ?? '').toString();
+      final term = c['termNumber'];
+      final meta = [
+        if (section.isNotEmpty) section,
+        if (term != null) 'Term $term',
+      ].join(' · ');
+      final key = '${c['subjectId']}|${c['sectionId']}|${c['termId']}';
+      return InkWell(
+        onTap: () => onPick(key),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Row(
+            children: [
+              ZIdentityTile(
+                name: subject,
+                seed: '${c['subjectId']}|${c['sectionId']}',
+                size: 34,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      subject,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: zInk(context),
+                      ),
+                    ),
+                    if (meta.isNotEmpty) ...[
+                      const SizedBox(height: 1),
+                      Text(
+                        meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: muted),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_right_rounded, size: 18, color: muted),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: zCard(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: zLine(context)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            title,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: _chatBlue.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.menu_book_rounded,
+                    size: 20,
+                    color: _chatBlue,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Which class is this report for?',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: zInk(context),
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        'Pick the class where it happened.',
+                        style: TextStyle(fontSize: 12, color: muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          if (subtitle != null) ...[
-            const SizedBox(height: 2),
-            Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
-          ],
-          const SizedBox(height: 8),
-          for (final w in children)
-            Padding(padding: const EdgeInsets.only(bottom: 6), child: w),
+          if (classes.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: Text(
+                'No classes found for this student’s section.',
+                style: TextStyle(fontSize: 12, color: muted),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: Container(
+                constraints: const BoxConstraints(maxHeight: 300),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: zLine(context)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  itemCount: classes.length,
+                  separatorBuilder: (context, _) =>
+                      Divider(height: 1, color: zLine(context), indent: 54),
+                  itemBuilder: (context, i) => row(classes[i]),
+                ),
+              ),
+            ),
         ],
       ),
-    ),
-  );
+    );
+  }
 }
 
-class _OptionButton extends StatelessWidget {
-  final String label;
-  final VoidCallback onTap;
-  const _OptionButton({required this.label, required this.onTap});
+class _CategoryPicker extends StatelessWidget {
+  final ValueChanged<String> onPick;
+  const _CategoryPicker({required this.onPick});
+
+  static const _icons = {
+    'behavioral': Icons.psychology_alt_rounded,
+    'bullying': Icons.shield_rounded,
+    'academic': Icons.school_rounded,
+    'attendance': Icons.event_busy_rounded,
+    'health': Icons.medical_services_rounded,
+  };
 
   @override
-  Widget build(BuildContext context) => OutlinedButton(
-    style: OutlinedButton.styleFrom(
-      alignment: Alignment.centerLeft,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+  Widget build(BuildContext context) {
+    final muted = zMutedInk(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: zCard(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: zLine(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: _chatBlue.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.sell_rounded,
+                    size: 20,
+                    color: _chatBlue,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'What is the category for this report?',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: zInk(context),
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        'Choose the one that fits best.',
+                        style: TextStyle(fontSize: 12, color: muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const gap = 8.0;
+                final width = (constraints.maxWidth - gap) / 2;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final value in anecdotalCategories)
+                      SizedBox(
+                        width: width,
+                        child: _CategoryTile(
+                          value: value,
+                          icon: _icons[value] ?? Icons.label_rounded,
+                          onTap: () => onPick(value),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryTile extends StatelessWidget {
+  final String value;
+  final IconData icon;
+  final VoidCallback onTap;
+  const _CategoryTile({
+    required this.value,
+    required this.icon,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = anecdotalCategoryColor(value);
+    return Material(
+      color: zWash(context, accent.withValues(alpha: 0.13)),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: zLine(context)),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: zLift(context, accent)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  anecdotalCategoryLabels[value]!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: zInk(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TierPicker extends StatelessWidget {
+  final ValueChanged<String> onPick;
+  const _TierPicker({required this.onPick});
+
+  static const _copy = {
+    'restricted': (
+      icon: Icons.lock_rounded,
+      tone: StatusTone.blue,
+      hint: 'Default handling for most records.',
     ),
-    onPressed: onTap,
-    child: Text(label, style: const TextStyle(fontSize: 13)),
-  );
+    'confidential': (
+      icon: Icons.shield_rounded,
+      tone: StatusTone.amber,
+      hint: 'Flag this record as sensitive.',
+    ),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = zMutedInk(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: zCard(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: zLine(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: _chatBlue.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.privacy_tip_rounded,
+                    size: 20,
+                    color: _chatBlue,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'What is the confidentiality tier?',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: zInk(context),
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        'This marks how sensitive the record is.',
+                        style: TextStyle(fontSize: 12, color: muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: zLine(context)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  for (var i = 0; i < anecdotalTiers.length; i++) ...[
+                    if (i > 0)
+                      Divider(height: 1, color: zLine(context), indent: 54),
+                    _TierTile(
+                      value: anecdotalTiers[i],
+                      onTap: () => onPick(anecdotalTiers[i]),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TierTile extends StatelessWidget {
+  final String value;
+  final VoidCallback onTap;
+  const _TierTile({required this.value, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = zMutedInk(context);
+    final copy = _TierPicker._copy[value];
+    final colors = statusColors(
+      copy?.tone ?? StatusTone.neutral,
+      Theme.of(context),
+    );
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: colors.background,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                copy?.icon ?? Icons.lock_rounded,
+                size: 18,
+                color: colors.foreground,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    anecdotalTierLabels[value]!,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: zInk(context),
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    copy?.hint ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            Icon(Icons.chevron_right_rounded, size: 18, color: muted),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _StudentPicker extends StatelessWidget {
@@ -1854,89 +2502,262 @@ class _StudentPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return _PickCard(
-      title: 'Pick a student',
-      subtitle: 'Search name, LRN, or section…',
-      children: [
-        TextField(
-          controller: query,
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search, size: 18),
-            hintText: 'Search name, LRN, or section…',
-          ),
-          onChanged: (_) => onQueryChanged(),
-        ),
-        if (pending)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: ScreenSkeleton(
-              layout: SkeletonLayout.notifications,
-              label: 'Loading students',
-              section: true,
-              count: 2,
-            ),
-          )
-        else if (loadError != null)
+    final muted = zMutedInk(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: zCard(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: zLine(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+            child: Row(
               children: [
-                Text(
-                  loadError!,
-                  style: TextStyle(
-                    color: theme.colorScheme.error,
-                    fontSize: 13,
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: _chatBlue.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.person_search_rounded,
+                    size: 20,
+                    color: _chatBlue,
                   ),
                 ),
-                const SizedBox(height: 6),
-                OutlinedButton(onPressed: onRetry, child: const Text('Retry')),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pick a student',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: zInk(context),
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        'Search name, LRN, or section',
+                        style: TextStyle(fontSize: 12, color: muted),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
-          )
-        else if (matches.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: ZEmpty(
-              compact: true,
-              icon: Icons.search,
-              title: 'No students match.',
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Container(
+              decoration: BoxDecoration(
+                color: zSoft(context),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: zLine(context)),
+              ),
+              child: TextField(
+                controller: query,
+                textInputAction: TextInputAction.search,
+                style: TextStyle(fontSize: 14, color: zInk(context)),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'Search name, LRN, or section…',
+                  hintStyle: TextStyle(fontSize: 13, color: muted),
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    size: 18,
+                    color: muted,
+                  ),
+                  prefixIconConstraints: const BoxConstraints(
+                    minWidth: 38,
+                    minHeight: 38,
+                  ),
+                  suffixIcon: query.text.isEmpty
+                      ? null
+                      : Tooltip(
+                          message: 'Clear search',
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () {
+                              query.clear();
+                              onQueryChanged();
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 15,
+                                color: muted,
+                              ),
+                            ),
+                          ),
+                        ),
+                  suffixIconConstraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 11,
+                  ),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                ),
+                onChanged: (_) => onQueryChanged(),
+              ),
             ),
-          )
-        else
-          Container(
-            constraints: const BoxConstraints(maxHeight: 224),
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: matches.length,
-              itemBuilder: (context, i) {
-                final s = matches[i];
-                return ListTile(
-                  dense: true,
-                  title: Text(
-                    (s['name'] ?? '').toString(),
-                    style: const TextStyle(
+          ),
+          if (pending)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: ScreenSkeleton(
+                layout: SkeletonLayout.notifications,
+                label: 'Loading students',
+                section: true,
+                count: 3,
+              ),
+            )
+          else if (loadError != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    loadError!,
+                    style: TextStyle(
+                      color: theme.colorScheme.error,
                       fontSize: 13,
-                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  subtitle: Text(
-                    '${s['lrn']} · ${sectionNames[s['sectionId']?.toString()] ?? ''}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: onRetry,
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: const Text('Retry'),
+                      ),
+                    ],
                   ),
-                  onTap: () => onPick(s['id'].toString()),
-                );
-              },
+                ],
+              ),
+            )
+          else if (matches.isEmpty)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: ZEmpty(
+                compact: true,
+                icon: Icons.search_off_rounded,
+                title: 'No students match',
+                subtitle: 'Try a different name, LRN, or section.',
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: Container(
+                constraints: const BoxConstraints(maxHeight: 260),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: zLine(context)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  itemCount: matches.length,
+                  separatorBuilder: (context, _) =>
+                      Divider(height: 1, color: zLine(context), indent: 54),
+                  itemBuilder: (context, i) {
+                    final s = matches[i];
+                    final name = (s['name'] ?? '').toString();
+                    final section =
+                        sectionNames[s['sectionId']?.toString()] ?? '';
+                    final meta = section.isEmpty
+                        ? '${s['lrn'] ?? ''}'
+                        : '${s['lrn'] ?? ''} · $section';
+                    return InkWell(
+                      onTap: () => onPick(s['id'].toString()),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            ZIdentityTile(
+                              name: name,
+                              seed: (s['lrn']?.toString() ?? '').isEmpty
+                                  ? s['id']?.toString()
+                                  : s['lrn']?.toString(),
+                              size: 34,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: zInk(context),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    meta,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: muted,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: muted,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
             ),
-          ),
-        if (!pending && total > matches.length)
-          Text(
-            '${total - matches.length} more — refine your search.',
-            style: theme.textTheme.bodySmall,
-          ),
-      ],
+          if (!pending && matches.isNotEmpty && total > matches.length)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Text(
+                '${total - matches.length} more — refine your search.',
+                style: TextStyle(fontSize: 11, color: muted),
+              ),
+            )
+          else
+            const SizedBox(height: 10),
+        ],
+      ),
     );
   }
 }
@@ -1957,100 +2778,221 @@ class _DatetimeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    var hour = 'HH';
-    var minute = 'MM';
-    var ampm = '--';
-    final match = RegExp(r'^(\d{2}):(\d{2})$').firstMatch(timeInput);
-    if (match != null) {
-      final h24 = int.parse(match.group(1)!);
-      hour = (h24 % 12 == 0 ? 12 : h24 % 12).toString().padLeft(2, '0');
-      minute = match.group(2)!;
-      ampm = h24 < 12 ? 'AM' : 'PM';
+    final muted = zMutedInk(context);
+    final date = DateTime.tryParse(dateInput);
+    final dateLabel = date == null
+        ? 'Select the date'
+        : DateFormat('EEE, MMM d, yyyy').format(date);
+    final time = RegExp(r'^(\d{2}):(\d{2})$').firstMatch(timeInput);
+    final timeLabel = time == null
+        ? 'Optional'
+        : DateFormat('h:mm a').format(
+            DateTime(
+              2000,
+              1,
+              1,
+              int.parse(time.group(1)!),
+              int.parse(time.group(2)!),
+            ),
+          );
+
+    Future<void> pickDate() async {
+      final today = DateTime.now();
+      final first = DateTime(today.year - 1);
+      var initial = date ?? today;
+      if (initial.isBefore(first)) initial = first;
+      if (initial.isAfter(today)) initial = today;
+      final picked = await showDatePicker(
+        context: context,
+        firstDate: first,
+        lastDate: today,
+        initialDate: initial,
+      );
+      if (picked != null) {
+        onDateChanged(picked.toIso8601String().split('T').first);
+      }
     }
-    const hours = [
-      '01',
-      '02',
-      '03',
-      '04',
-      '05',
-      '06',
-      '07',
-      '08',
-      '09',
-      '10',
-      '11',
-      '12',
-    ];
-    final minutes = [for (var i = 0; i < 60; i++) i.toString().padLeft(2, '0')];
-    return _PickCard(
-      title: 'When did this happen?',
-      subtitle: 'Pick the date of the incident below.',
-      children: [
-        OutlinedButton.icon(
-          icon: const Icon(Icons.calendar_month_outlined, size: 16),
-          label: Text(
-            dateInput.isEmpty ? 'Pick a date' : dateInput,
-            style: const TextStyle(
-              fontFeatures: [FontFeature.tabularFigures()],
+
+    Future<void> pickTime() async {
+      final picked = await showTimePicker(
+        context: context,
+        initialTime: time == null
+            ? const TimeOfDay(hour: 8, minute: 0)
+            : TimeOfDay(
+                hour: int.parse(time.group(1)!),
+                minute: int.parse(time.group(2)!),
+              ),
+      );
+      if (picked == null) return;
+      final h12 = picked.hour % 12 == 0 ? 12 : picked.hour % 12;
+      onTimeParts(
+        h12.toString().padLeft(2, '0'),
+        picked.minute.toString().padLeft(2, '0'),
+        picked.hour < 12 ? 'AM' : 'PM',
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: zCard(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: zLine(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: _chatBlue.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.event_note_rounded,
+                    size: 20,
+                    color: _chatBlue,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'When did this happen?',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: zInk(context),
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        'Pick the date of the incident, and a time if you know it.',
+                        style: TextStyle(fontSize: 12, color: muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-          onPressed: () async {
-            final today = DateTime.now();
-            final picked = await showDatePicker(
-              context: context,
-              firstDate: DateTime(today.year - 1),
-              lastDate: today,
-              initialDate: today,
-            );
-            if (picked != null) {
-              onDateChanged(picked.toIso8601String().split('T').first);
-            }
-          },
-        ),
-        Row(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: zLine(context)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  _WhenRow(
+                    icon: Icons.calendar_month_rounded,
+                    tone: StatusTone.blue,
+                    label: 'Date',
+                    value: dateLabel,
+                    filled: date != null,
+                    onTap: pickDate,
+                  ),
+                  Divider(height: 1, color: zLine(context), indent: 54),
+                  _WhenRow(
+                    icon: Icons.schedule_rounded,
+                    tone: StatusTone.teal,
+                    label: 'Time',
+                    value: timeLabel,
+                    filled: time != null,
+                    onTap: pickTime,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: _chatBlue,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(44),
+              ),
+              onPressed: dateInput.isEmpty ? null : onConfirm,
+              child: const Text('Confirm date'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WhenRow extends StatelessWidget {
+  final IconData icon;
+  final StatusTone tone;
+  final String label;
+  final String value;
+  final bool filled;
+  final VoidCallback onTap;
+  const _WhenRow({
+    required this.icon,
+    required this.tone,
+    required this.label,
+    required this.value,
+    required this.filled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = zMutedInk(context);
+    final colors = statusColors(tone, Theme.of(context));
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        child: Row(
           children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: colors.background,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 18, color: colors.foreground),
+            ),
+            const SizedBox(width: 10),
             Expanded(
-              child: DropdownButtonFormField<String>(
-                initialValue: null,
-                decoration: InputDecoration(labelText: 'Hour ($hour)'),
-                items: [
-                  for (final h in hours)
-                    DropdownMenuItem(value: h, child: Text(h)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: TextStyle(fontSize: 11, color: muted)),
+                  const SizedBox(height: 1),
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: filled ? zInk(context) : muted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
                 ],
-                onChanged: (v) => onTimeParts(v, null, null),
               ),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: DropdownButtonFormField<String>(
-                initialValue: null,
-                decoration: InputDecoration(labelText: 'Min ($minute)'),
-                items: [
-                  for (final m in minutes)
-                    DropdownMenuItem(value: m, child: Text(m)),
-                ],
-                onChanged: (v) => onTimeParts(null, v, null),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: DropdownButtonFormField<String>(
-                initialValue: null,
-                decoration: InputDecoration(labelText: ampm),
-                items: const [
-                  DropdownMenuItem(value: 'AM', child: Text('AM')),
-                  DropdownMenuItem(value: 'PM', child: Text('PM')),
-                ],
-                onChanged: (v) => onTimeParts(null, null, v),
-              ),
-            ),
+            const SizedBox(width: 6),
+            Icon(Icons.chevron_right_rounded, size: 18, color: muted),
           ],
         ),
-        FilledButton(
-          onPressed: dateInput.isEmpty ? null : onConfirm,
-          child: const Text('Confirm date'),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -2073,53 +3015,110 @@ class _PreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     Map<String, dynamic>? student;
     for (final s in students) {
       if (s['id']?.toString() == flow.studentId) student = s;
     }
-    final obs = flow.observationTime.length >= 5
-        ? '${flow.observationDate} ${flow.observationTime}'
-        : '${flow.observationDate}';
+    final name = student?['name']?.toString() ?? '';
+    final lrn = student?['lrn']?.toString() ?? '';
+    final identitySeed = lrn.isNotEmpty
+        ? lrn
+        : (student == null ? null : student['id']?.toString());
+    final section = sectionNames[student?['sectionId']?.toString()] ?? '—';
+    final date = flow.observationDate == null
+        ? null
+        : DateTime.tryParse(flow.observationDate!);
+    final time = RegExp(r'^(\d{2}):(\d{2})$').firstMatch(flow.observationTime);
+    var obs = '';
+    if (flow.observationDate != null) {
+      obs = date == null
+          ? flow.observationDate!
+          : DateFormat('EEE, MMM d, y').format(date);
+      if (time != null) {
+        obs +=
+            ' · ${DateFormat('h:mm a').format(DateTime(2000, 1, 1, int.parse(time.group(1)!), int.parse(time.group(2)!)))}';
+      }
+    }
+    final identityMeta = [
+      if (lrn.isNotEmpty) lrn,
+      if (section.isNotEmpty) section,
+    ].join(' · ');
+
+    final muted = zMutedInk(context);
+
+    Widget editButton(String step) => InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => onEditStep(step),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.edit_rounded, size: 12, color: _chatBlue),
+            const SizedBox(width: 3),
+            const Text(
+              'Edit',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: _chatBlue,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
     Widget row(String label, String value, {String? editStep}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 100,
-            child: Text(
-              label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: zMutedInk(context),
-              ),
-            ),
-          ),
           Expanded(
-            child: Text(
-              value.isEmpty ? '—' : value,
-              style: TextStyle(fontSize: 13, color: zInk(context)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: TextStyle(fontSize: 11, color: muted)),
+                const SizedBox(height: 1),
+                Text(
+                  value.isEmpty ? '—' : value,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
+                    color: zInk(context),
+                  ),
+                ),
+              ],
             ),
           ),
           if (editStep != null)
-            InkWell(
-              borderRadius: BorderRadius.circular(6),
-              onTap: () => onEditStep(editStep),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                child: Text(
-                  'Edit',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: zLift(context, Color(0xFF2563EB)),
-                  ),
-                ),
-              ),
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: editButton(editStep),
             ),
         ],
       ),
     );
+
+    final rows = <Widget>[
+      row(
+        'Category',
+        anecdotalCategoryLabels[flow.category] ?? '',
+        editStep: 'category',
+      ),
+      row(
+        'Confidentiality',
+        anecdotalTierLabels[flow.tier] ?? '',
+        editStep: 'tier',
+      ),
+      row('Observed', obs, editStep: 'datetime'),
+      row('Location', flow.location.isEmpty ? 'Classroom' : flow.location),
+      row('Incident', flow.incident),
+      if (flow.notes.isNotEmpty) row('Notes', flow.notes),
+      if (flow.classPerf.isNotEmpty) row('Class performance', flow.classPerf),
+      if (flow.attendance.isNotEmpty) row('Attendance', flow.attendance),
+    ];
+
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: 0,
@@ -2134,49 +3133,114 @@ class _PreviewCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Review the complete record before filing:',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: zInk(context),
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: _chatBlue.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.fact_check_rounded,
+                    size: 20,
+                    color: _chatBlue,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Review the complete record before filing:',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: zInk(context),
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        'Tap Edit to change an answer.',
+                        style: TextStyle(fontSize: 12, color: muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: zSoft(context),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: zLine(context)),
+              ),
+              child: Row(
+                children: [
+                  ZIdentityTile(name: name, seed: identitySeed, size: 38),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: zInk(context),
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          identityMeta,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: muted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  editButton('student'),
+                ],
               ),
             ),
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Divider(height: 1, color: zLine(context)),
+            const SizedBox(height: 10),
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: zLine(context)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  for (var i = 0; i < rows.length; i++) ...[
+                    if (i > 0) Divider(height: 1, color: zLine(context)),
+                    rows[i],
+                  ],
+                ],
+              ),
             ),
-            row(
-              'Student',
-              '${student?['name'] ?? ''} · ${student?['lrn'] ?? ''}',
-              editStep: 'student',
+            const SizedBox(height: 12),
+            Text(
+              'Filing creates the anecdotal record and autofills GCForm-01.',
+              style: TextStyle(fontSize: 11, color: muted),
             ),
-            row(
-              'Section',
-              sectionNames[student?['sectionId']?.toString()] ?? '—',
-            ),
-            row(
-              'Category',
-              anecdotalCategoryLabels[flow.category] ?? '',
-              editStep: 'category',
-            ),
-            row('Tier', anecdotalTierLabels[flow.tier] ?? '', editStep: 'tier'),
-            row('Observed', obs, editStep: 'datetime'),
-            row(
-              'Location',
-              flow.location.isEmpty ? 'Classroom' : flow.location,
-            ),
-            row('Incident', flow.incident),
-            if (flow.notes.isNotEmpty) row('Notes', flow.notes),
-            if (flow.classPerf.isNotEmpty) row('Class', flow.classPerf),
-            if (flow.attendance.isNotEmpty) row('Attendance', flow.attendance),
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Divider(height: 1, color: zLine(context)),
-            ),
+            const SizedBox(height: 8),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: zLift(context, const Color(0xFF2563EB)),
+                backgroundColor: _chatBlue,
                 foregroundColor: Colors.white,
               ),
               onPressed: filing ? null : onFile,
@@ -2215,7 +3279,6 @@ class _Composer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final f = flow;
     final bool disabled =
         sending || filing || (anecMode && f?.textQuestion == null);
@@ -2232,10 +3295,6 @@ class _Composer extends StatelessWidget {
     } else {
       placeholder = 'Type your answer…';
     }
-    final q0 = f?.textQuestion;
-    final String label = (anecMode && q0 != null)
-        ? textQuestionLabels[q0]!
-        : 'Ask Bama';
     final bool sendDisabled;
     if (sending || filing) {
       sendDisabled = true;
@@ -2249,90 +3308,77 @@ class _Composer extends StatelessWidget {
     final String sendLabel = (anecMode && f?.textQuestion == null)
         ? 'File record'
         : 'Send message';
-    final String hint = sending || filing
-        ? 'Working on it…'
-        : 'Type your answer, then send';
+    final Color sendInk = sendDisabled ? zMutedInk(context) : Colors.white;
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: theme.colorScheme.outline)),
+        color: zCard(context),
+        border: Border(top: BorderSide(color: zLine(context))),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Text(
-            sending ? 'Please wait' : label,
-            style: theme.textTheme.labelSmall,
-          ),
-          const SizedBox(height: 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: draft,
-                  enabled: !disabled,
-                  decoration: InputDecoration(
-                    hintText: sending ? 'Working on it…' : placeholder,
-                    filled: true,
-                    fillColor: theme.colorScheme.surfaceContainerLow,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      borderSide: BorderSide.none,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      borderSide: BorderSide(color: theme.colorScheme.primary),
-                    ),
-                  ),
-                  minLines: 1,
-                  maxLines: 6,
-                  maxLength: 2000,
-                  buildCounter: (
-                    _, {
-                    required currentLength,
-                    required isFocused,
-                    maxLength,
-                  }) => null,
-                  keyboardType: TextInputType.multiline,
-                  textInputAction: TextInputAction.newline,
-                  onChanged: onChanged,
-                ),
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: zSoft(context),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: zLine(context)),
               ),
-              const SizedBox(width: 8),
-              Container(
-                width: 48,
-                height: 48,
-                decoration: const BoxDecoration(shape: BoxShape.circle),
-                child: IconButton(
-                  icon: Icon(
+              child: TextField(
+                controller: draft,
+                enabled: !disabled,
+                style: TextStyle(fontSize: 14, color: zInk(context)),
+                decoration: InputDecoration(
+                  hintText: placeholder,
+                  hintStyle: TextStyle(fontSize: 14, color: zMutedInk(context)),
+                  isDense: true,
+                  filled: false,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                ),
+                minLines: 1,
+                maxLines: 6,
+                maxLength: 2000,
+                buildCounter: (
+                  _, {
+                  required currentLength,
+                  required isFocused,
+                  maxLength,
+                }) => null,
+                keyboardType: TextInputType.multiline,
+                textInputAction: TextInputAction.newline,
+                onChanged: onChanged,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Tooltip(
+            message: sendLabel,
+            child: Material(
+              color: sendDisabled ? zSoft(context) : _chatBlue,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: sendDisabled ? null : onSend,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(
                     (anecMode && f?.textQuestion == null)
                         ? LucideIcons.check
                         : LucideIcons.sendHorizontal,
-                    size: 26,
-                    color: sendDisabled
-                        ? theme.colorScheme.onSurfaceVariant
-                        : const Color(0xFF0084FF),
+                    size: 20,
+                    color: sendInk,
                   ),
-                  tooltip: sendLabel,
-                  onPressed: sendDisabled ? null : onSend,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            hint,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ],
@@ -2351,16 +3397,25 @@ class _EndedBar extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
     decoration: BoxDecoration(
-      border: Border(
-        top: BorderSide(color: Theme.of(context).colorScheme.outline),
-      ),
+      color: zCard(context),
+      border: Border(top: BorderSide(color: zLine(context))),
     ),
     child: Row(
       children: [
-        const Expanded(
-          child: Text('This chat has ended.', style: TextStyle(fontSize: 13)),
+        Expanded(
+          child: Text(
+            'This chat has ended.',
+            style: TextStyle(fontSize: 13, color: zMutedInk(context)),
+          ),
         ),
-        OutlinedButton(onPressed: onNew, child: const Text('Start new chat')),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: _chatBlue,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: onNew,
+          child: const Text('Start new chat'),
+        ),
       ],
     ),
   );
@@ -2442,44 +3497,208 @@ class _FilingOverlay extends StatelessWidget {
   final String stage;
   const _FilingOverlay({required this.progress, required this.stage});
 
+  static const _steps = [
+    'Validating answers…',
+    'Filing anecdotal record…',
+    'Autofilling GCForm-01…',
+    'Finishing…',
+  ];
+
   @override
-  Widget build(BuildContext context) => Positioned.fill(
-    child: Container(
-      color: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.45),
-      child: Center(
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Filing your record…',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = zMutedInk(context);
+    final done = progress >= 100;
+    final activeStep = done
+        ? _steps.length
+        : progress >= 97
+        ? 3
+        : progress >= 65
+        ? 2
+        : progress >= 30
+        ? 1
+        : 0;
+    final value = (progress / 100).clamp(0.0, 1.0);
+
+    Widget step(int index) {
+      final completed = index < activeStep;
+      final active = index == activeStep;
+      final Widget indicator;
+      if (completed) {
+        indicator = Icon(
+          Icons.check_circle_rounded,
+          size: 16,
+          color: zSuccessText(theme),
+        );
+      } else if (active) {
+        indicator = SizedBox(
+          width: 14,
+          height: 14,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: _chatBlue,
+            backgroundColor: zSoft(context),
+          ),
+        );
+      } else {
+        indicator = Icon(
+          Icons.radio_button_unchecked_rounded,
+          size: 16,
+          color: muted.withValues(alpha: 0.55),
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(
+          children: [
+            SizedBox(width: 16, height: 16, child: Center(child: indicator)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                _steps[index],
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                  color: completed || active
+                      ? zInk(context)
+                      : muted.withValues(alpha: 0.7),
                 ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: 220,
-                  child: LinearProgressIndicator(
-                    value: progress / 100,
-                    minHeight: 6,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '$stage $progress%',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Please wait — don\'t close.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Positioned.fill(
+      child: Stack(
+        children: [
+          ModalBarrier(
+            dismissible: false,
+            color: theme.colorScheme.scrim.withValues(alpha: 0.5),
+          ),
+          Positioned.fill(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
+              child: const SizedBox.shrink(),
             ),
           ),
-        ),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 340),
+                child: Semantics(
+                  label: 'Filing record, ${stage.toLowerCase()}',
+                  container: true,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+                    decoration: BoxDecoration(
+                      color: zCard(context),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: zLine(context)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.18),
+                          blurRadius: 28,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: SizedBox(
+                            width: 84,
+                            height: 84,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                SizedBox.expand(
+                                  child: CircularProgressIndicator(
+                                    value: value,
+                                    strokeWidth: 5,
+                                    strokeCap: StrokeCap.round,
+                                    backgroundColor: zSoft(context),
+                                    color: _chatBlue,
+                                  ),
+                                ),
+                                const BamaMascot(size: 52),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          done ? 'Record filed' : 'Filing your record…',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: zInk(context),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                stage,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, color: muted),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '${progress.clamp(0, 100)}%',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: muted,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: zSoft(context),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: zLine(context)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (var i = 0; i < _steps.length; i++) step(i),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Please wait — don’t close.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 11, color: muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 }
