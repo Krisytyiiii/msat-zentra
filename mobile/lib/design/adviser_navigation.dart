@@ -31,7 +31,11 @@ const _adviserDestinations = [
 ];
 
 const _studentDestinations = [
-  (path: '/student/overview', label: 'Overview', icon: LucideIcons.layoutDashboard),
+  (
+    path: '/student/overview',
+    label: 'Overview',
+    icon: LucideIcons.layoutDashboard,
+  ),
   (path: '/student/schedule', label: 'Schedule', icon: LucideIcons.calendar),
   (path: '/student/grades', label: 'Grades', icon: LucideIcons.award),
   (
@@ -42,7 +46,11 @@ const _studentDestinations = [
 ];
 
 const _parentDestinations = [
-  (path: '/parent/overview', label: 'Overview', icon: LucideIcons.layoutDashboard),
+  (
+    path: '/parent/overview',
+    label: 'Overview',
+    icon: LucideIcons.layoutDashboard,
+  ),
   (path: '/parent/schedule', label: 'Schedule', icon: LucideIcons.calendar),
   (path: '/parent/grades', label: 'Grades', icon: LucideIcons.award),
   (
@@ -58,10 +66,13 @@ final staffNavBarHidden = ValueNotifier<bool>(false);
 /// Record routes share persistent staff chrome; score/edit routes do not.
 String? staffRecordDestination(String location) {
   final parts = Uri.parse(location).pathSegments;
+  // The Class Record screen (titled "Grade Record") is the gradebook's editor,
+  // so the Gradebook tab stays active there; the Class List keeps the Class
+  // tab.
   if ((parts.length == 3 || (parts.length == 4 && parts[3] == 'list')) &&
       parts[0] == 'workspace' &&
       parts[1] == 'classes') {
-    return '/workspace/classes';
+    return parts.length == 3 ? '/workspace/gradebook' : '/workspace/classes';
   }
   if (parts.length == 5 &&
       parts[0] == 'workspace' &&

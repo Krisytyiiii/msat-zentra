@@ -160,6 +160,10 @@ void main() {
   test('only record routes map to a persistent bottom destination', () {
     expect(
       staffRecordDestination('/workspace/classes/a'),
+      '/workspace/gradebook',
+    );
+    expect(
+      staffRecordDestination('/workspace/classes/a/list'),
       '/workspace/classes',
     );
     expect(
@@ -204,13 +208,13 @@ void main() {
               find.byType(AdviserBottomNavigation),
             )
             .selectedPath,
-        '/workspace/classes',
+        '/workspace/gradebook',
       );
-      await tester.tap(find.byKey(const ValueKey('adviser-nav-Class')));
+      await tester.tap(find.byKey(const ValueKey('adviser-nav-Gradebook')));
       await tester.pumpAndSettle();
       expect(
         router.routeInformationProvider.value.uri.path,
-        '/workspace/classes',
+        '/workspace/gradebook',
       );
       expect(tester.element(find.byType(AdviserBottomNavigation)), same(bar));
 

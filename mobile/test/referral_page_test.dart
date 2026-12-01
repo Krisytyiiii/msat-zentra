@@ -183,6 +183,8 @@ void main() {
       for (var i = 0; i < 40 && api.requests.isEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 25));
       }
+      // The composer is gone immediately: the send lives in the save queue.
+      expect(find.text('Send referral'), findsNothing);
       expect(api.requests.single.path, '/api/anecdotal/record/refer');
       expect(api.requests.single.data, {
         'referredToRole': adm ? 'adm_coordinator' : 'guidance_counselor',

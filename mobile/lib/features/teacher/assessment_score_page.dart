@@ -39,158 +39,314 @@ class AssessmentScorePage extends ConsumerStatefulWidget {
 
 class _ReviewScoresDialog extends StatelessWidget {
   const _ReviewScoresDialog({
+    required this.theme,
     required this.assessment,
     required this.assignment,
     required this.changes,
   });
+  final ThemeData theme;
   final RecordAssessment assessment;
   final Map<String, dynamic> assignment;
   final List<({String name, double? before, double after, bool queued})>
   changes;
 
   @override
-  Widget build(BuildContext context) => Dialog(
-    backgroundColor: Theme.of(context).colorScheme.surface,
-    insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 380),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+  Widget build(BuildContext context) {
+    final ink = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final line = theme.colorScheme.outline;
+    final canvas = theme.colorScheme.surfaceContainerLow;
+    final dark = theme.brightness == Brightness.dark;
+    final blue = dark ? const Color(0xFF8FB6F5) : const Color(0xFF2563EB);
+    final blueSoft = dark ? const Color(0x292B7FFF) : const Color(0xFFEFF6FF);
+    final blueLine = dark ? const Color(0x552B7FFF) : const Color(0xFFBFDBFE);
+    final subtitleParts = [
+      if (assignment['subjectName'] != null)
+        assignment['subjectName'].toString(),
+      if (assignment['sectionName'] != null)
+        assignment['sectionName'].toString(),
+    ];
+
+    Widget scoreChip(String text, {bool highlight = false}) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: highlight ? blueSoft : canvas,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: highlight ? blueLine : line),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: highlight ? blue : muted,
+        ),
+      ),
+    );
+
+    return Theme(
+      data: theme,
+      child: Dialog(
+        backgroundColor: theme.colorScheme.surface,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Text(
-                    'Review scores',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Close review',
-                  onPressed: () => Navigator.pop(context, false),
-                  icon: const Icon(Icons.close, size: 20),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                ZStatusPill(
-                  text: assignment['subjectName']?.toString() ?? 'Class',
-                  tone: StatusTone.blue,
-                ),
-                if (assignment['sectionName'] != null)
-                  ZStatusPill(
-                    text: assignment['sectionName'].toString(),
-                    tone: StatusTone.violet,
-                  ),
-                ZStatusPill(
-                  text: 'Max ${gradeNumber(assessment.maxScore)}',
-                  tone: StatusTone.amber,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              assessment.title,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${changes.length} changed ${changes.length == 1 ? 'learner' : 'learners'}',
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 12),
-            for (final change in changes)
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
-                ),
-                child: Column(
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      change.name,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).colorScheme.onSurface,
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: blueSoft,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: blueLine),
+                      ),
+                      child: Icon(
+                        Icons.fact_check_outlined,
+                        size: 22,
+                        color: blue,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${change.before == null ? 'Missing' : gradeNumber(change.before!)}'
-                      '${change.queued ? ' (Queued)' : ''} → ${gradeNumber(change.after)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? const Color(0xFF8FB6F5)
-                            : const Color(0xFF2563EB),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Review scores',
+                            style: TextStyle(
+                              fontSize: 20,
+                              height: 1.2,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.3,
+                              color: ink,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Check the changes before saving',
+                            style: TextStyle(fontSize: 12, color: muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close review',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => Navigator.pop(context, false),
+                      icon: Icon(Icons.close, size: 20, color: muted),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: canvas,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: line),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              assessment.title,
+                              style: TextStyle(
+                                fontSize: 14,
+                                height: 1.3,
+                                fontWeight: FontWeight.w700,
+                                color: ink,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          scoreChip(
+                            'Max ${gradeNumber(assessment.maxScore)}',
+                            highlight: true,
+                          ),
+                        ],
+                      ),
+                      if (subtitleParts.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitleParts.join(' · '),
+                          style: TextStyle(fontSize: 12, color: muted),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  '${changes.length} changed ${changes.length == 1 ? 'learner' : 'learners'}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: ink,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (final change in changes)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: canvas,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: line),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ZIdentityTile(name: change.name, seed: change.name),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      change.name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: ink,
+                                      ),
+                                    ),
+                                  ),
+                                  if (change.queued) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFF7E6),
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                        border: Border.all(
+                                          color: const Color(0xFFFCD9A0),
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        'Queued',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFFB45309),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 7),
+                              Row(
+                                children: [
+                                  scoreChip(
+                                    change.before == null
+                                        ? 'Missing'
+                                        : gradeNumber(change.before!),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                    child: Icon(
+                                      Icons.arrow_forward_rounded,
+                                      size: 14,
+                                      color: muted,
+                                    ),
+                                  ),
+                                  scoreChip(
+                                    gradeNumber(change.after),
+                                    highlight: true,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.info_outline, size: 14, color: muted),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Only changed scores will be submitted. Offline scores stay queued until confirmed.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.45,
+                          color: muted,
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-            const SizedBox(height: 8),
-            Text(
-              'Only changed scores will be submitted. Offline scores stay queued until confirmed.',
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.45,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Back'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                      minimumSize: const Size(48, 48),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: ink,
+                          side: BorderSide(color: line),
+                          minimumSize: const Size(48, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Back'),
+                      ),
                     ),
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Save'),
-                  ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF2563EB),
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(48, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('Save'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ScoreState extends ConsumerState<AssessmentScorePage> {
@@ -370,6 +526,7 @@ class _ScoreState extends ConsumerState<AssessmentScorePage> {
       confirmed = await showDialog<bool>(
         context: context,
         builder: (_) => _ReviewScoresDialog(
+          theme: overviewScreenTheme(Theme.of(context)),
           assessment: _assessment!,
           assignment: _record!.assignment,
           changes: [

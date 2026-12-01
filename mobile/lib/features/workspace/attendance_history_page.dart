@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/api_client.dart';
+import '../../core/save_tasks.dart';
 import '../../core/session.dart';
 import '../../design/overview_theme.dart';
 import '../../design/status_palette.dart';
@@ -95,20 +97,26 @@ class _HistoryState extends ConsumerState<AttendanceHistoryPage>
         );
       }
       final theme = overviewScreenTheme(Theme.of(context));
-      await Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute<void>(
-          builder: (_) => Theme(
-            data: theme,
-            child: AttendanceSheetPage(
-              pair: pair,
-              access: access,
-              initialDate: date,
-              historyEdit: true,
+      final task = await Navigator.of(context, rootNavigator: true)
+          .push<SaveTask?>(
+            MaterialPageRoute<SaveTask?>(
+              builder: (_) => Theme(
+                data: theme,
+                child: AttendanceSheetPage(
+                  pair: pair,
+                  access: access,
+                  initialDate: date,
+                  historyEdit: true,
+                ),
+              ),
             ),
-          ),
-        ),
-      );
-      if (mounted) await _load(silent: true);
+          );
+      if (!mounted) return;
+      if (task != null) {
+        await task.finished;
+        if (!mounted) return;
+      }
+      await _load(silent: true, fresh: task != null);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -148,7 +156,7 @@ class _HistoryState extends ConsumerState<AttendanceHistoryPage>
     }
   }
 
-  Future<void> _load({bool silent = false}) async {
+  Future<void> _load({bool silent = false, bool fresh = false}) async {
     final generation = ++_generation;
     final term = ref.read(termProvider);
     if (!silent) setState(() => _loading = true);
@@ -162,6 +170,9 @@ class _HistoryState extends ConsumerState<AttendanceHistoryPage>
               'sectionId': widget.pair.sectionId,
               'subjectId': widget.pair.subjectId,
             },
+            options: fresh
+                ? Options(headers: const {'x-zentra-fresh': '1'})
+                : null,
           );
       if (!mounted || generation != _generation) return;
       final body = response.data as Map;

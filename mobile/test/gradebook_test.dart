@@ -432,8 +432,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Review scores'), findsOneWidget);
       expect(find.text('2 changed learners'), findsOneWidget);
-      expect(find.text('0 → 7'), findsOneWidget);
-      expect(find.text('Missing → 0'), findsOneWidget);
+      expect(find.text('0'), findsNWidgets(2));
+      expect(find.text('7'), findsOneWidget);
+      expect(find.text('Missing'), findsOneWidget);
       expect(api.requests.where((r) => r.method == 'POST'), isEmpty);
       await tester.tap(find.widgetWithText(OutlinedButton, 'Back'));
       await tester.pumpAndSettle();

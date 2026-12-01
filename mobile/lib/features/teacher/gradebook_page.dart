@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../design/adviser_navigation.dart';
+import '../../design/shell.dart' show staffNavigationHiddenProvider;
 
 import 'package:hive_flutter/hive_flutter.dart';
 
@@ -200,7 +201,11 @@ class _State extends ConsumerState<GradebookPage> {
     final audience = _audience;
     final classId = widget.classId;
     String? createdId;
+    final shellNavigation = ref.read(staffNavigationHiddenProvider.notifier);
     staffNavBarHidden.value = true;
+    // Hide the shell's floating navigation too: it owns the save-task pill,
+    // which must not float over the Add assessment sheet.
+    shellNavigation.state = true;
     try {
       await showModalBottomSheet<bool>(
         context: context,
@@ -332,6 +337,7 @@ class _State extends ConsumerState<GradebookPage> {
     } finally {
       _editorOpen = false;
       staffNavBarHidden.value = false;
+      shellNavigation.state = false;
     }
     if (mounted && version == _scopeVersion && createdId != null) {
       await _openAssessment(createdId!);

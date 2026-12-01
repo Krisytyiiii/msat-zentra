@@ -489,8 +489,10 @@ class _ClassListState extends ConsumerState<ClassListPage>
                       ],
                     ),
                   ),
-                  if (learner.isAdm)
-                    const ZStatusPill(text: 'ADM', tone: StatusTone.violet),
+                  ZStatusPill(
+                    text: learner.isAdm ? 'ADM' : 'REG',
+                    tone: learner.isAdm ? StatusTone.violet : StatusTone.blue,
+                  ),
                 ],
               ),
             ),

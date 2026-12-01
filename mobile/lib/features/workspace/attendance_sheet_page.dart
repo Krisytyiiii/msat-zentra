@@ -491,14 +491,22 @@ class _SheetState extends ConsumerState<AttendanceSheetPage>
         return;
       }
       final records = Map<String, String>.from(_delta);
-      final submitted = records.isEmpty || await _save(records, key);
-      if (submitted && mounted) {
-        setState(() => _allowPop = true);
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) Navigator.of(context).pop();
-        });
+      if (records.isEmpty) {
+        if (mounted) _closeWith(null);
+        return;
       }
+      final task = await _save(records, key);
+      if (task != null && mounted) _closeWith(task);
     }
+  }
+
+  /// Leaves the sheet immediately; the submitted task rides back to the
+  /// Attendance Record so it can reload once the queue settles.
+  void _closeWith(SaveTask? task) {
+    setState(() => _allowPop = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop(task);
+    });
   }
 
   Future<void> _pick(AttendanceLearner learner, String value) async {
@@ -549,14 +557,17 @@ class _SheetState extends ConsumerState<AttendanceSheetPage>
     );
     _reviewing = false;
     if (confirmed == true && mounted && key == _storageKey) {
-      await _save(records, key);
+      final task = await _save(records, key);
+      if (task != null && mounted) _closeWith(task);
     }
   }
 
-  Future<bool> _save(Map<String, String> records, String key) async {
-    if (_saving || _stale || _scope != _currentScope) return false;
+  /// Hands the marks to the app-wide queue and returns its task so the
+  /// Attendance Record can wait for the acknowledgement and reload.
+  Future<SaveTask?> _save(Map<String, String> records, String key) async {
+    if (_saving || _stale || _scope != _currentScope) return null;
     final sheet = _sheet;
-    if (sheet == null) return false;
+    if (sheet == null) return null;
     // Online saves recheck ownership, roster/exemptions, permissions and the
     // live period on the server; the sheet only hands over live, eligible rows.
     final eligible = sheet.learners
@@ -571,7 +582,7 @@ class _SheetState extends ConsumerState<AttendanceSheetPage>
     };
     if (jobs.isEmpty) {
       _alert('Nothing left to save. The sheet already has these marks.');
-      return false;
+      return null;
     }
     final tasks = ref.read(saveTasksProvider);
     final term = ref.read(termProvider);
@@ -618,7 +629,7 @@ class _SheetState extends ConsumerState<AttendanceSheetPage>
         },
       ),
     );
-    return true;
+    return task;
   }
 
   void _afterSave(
@@ -1211,77 +1222,94 @@ class _ReviewAttendanceDialog extends StatelessWidget {
       for (final entry in attendanceLabels.entries)
         entry.key: records.values.where((value) => value == entry.key).length,
     }..removeWhere((_, count) => count == 0);
+    final ink = zInk(context);
+    final muted = zMutedInk(context);
+    final line = zLine(context);
+    final soft = zSoft(context);
+    final blue = zLift(context, Color(0xFF2563EB));
+    final blueSoft = statusColors(StatusTone.blue, Theme.of(context)).background;
+    final blueLine = zLift(context, Color(0xFFBFDBFE));
+    final meta = [?gradeLevel, section].where((value) => value.isNotEmpty).toList();
+
+    Widget metaPill(String text, {bool highlight = false}) => Container(
+      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: highlight ? blueSoft : soft,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: highlight ? blueLine : line),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: highlight ? blue : muted,
+        ),
+      ),
+    );
+
     return Dialog(
       backgroundColor: zCard(context),
       insetPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 380),
+        constraints: BoxConstraints(maxWidth: 420),
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(16, 18, 16, 20),
+          padding: EdgeInsets.fromLTRB(18, 18, 18, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: blueSoft,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: blueLine),
+                    ),
+                    child: Icon(
+                      Icons.how_to_reg_outlined,
+                      size: 22,
+                      color: blue,
+                    ),
+                  ),
+                  SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      'Review attendance',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: zInk(context),
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Review attendance',
+                          style: TextStyle(
+                            fontSize: 20,
+                            height: 1.2,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                            color: ink,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Check the marks before saving',
+                          style: TextStyle(fontSize: 12, color: muted),
+                        ),
+                      ],
                     ),
                   ),
                   SizedBox(
                     width: 32,
                     height: 32,
                     child: Material(
-                      color: Color(0xFFF2F4F7),
+                      color: soft,
                       shape: CircleBorder(),
                       child: InkWell(
                         customBorder: CircleBorder(),
                         onTap: () => Navigator.pop(context, false),
-                        child: Icon(
-                          Icons.close,
-                          size: 16,
-                          color: zMutedInk(context),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        ZStatusPill(text: subject, tone: StatusTone.blue),
-                        if (gradeLevel != null)
-                          ZStatusPill(
-                            text: gradeLevel!,
-                            tone: StatusTone.amber,
-                          ),
-                        ZStatusPill(text: section, tone: StatusTone.violet),
-                      ],
-                    ),
-                  ),
-                  SizedBox(width: 8),
-                  Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: Text(
-                      date,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: zMutedInk(context),
+                        child: Icon(Icons.close, size: 16, color: muted),
                       ),
                     ),
                   ),
@@ -1289,37 +1317,78 @@ class _ReviewAttendanceDialog extends StatelessWidget {
               ),
               SizedBox(height: 16),
               Container(
+                padding: EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Color(0xFFF9FAFB),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Color(0xFFEAECF0)),
+                  color: soft,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: line),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            subject,
+                            style: TextStyle(
+                              fontSize: 14,
+                              height: 1.3,
+                              fontWeight: FontWeight.w700,
+                              color: ink,
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: 8),
+                        metaPill(date, highlight: true),
+                      ],
+                    ),
+                    if (meta.isNotEmpty) ...[
+                      SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final part in meta) metaPill(part),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              SizedBox(height: 16),
+              Container(
+                decoration: BoxDecoration(
+                  color: soft,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: line),
                 ),
                 child: Column(
                   children: [
                     _panelRow(
                       context,
                       'Changed learners',
-                      Text(
-                        '${records.length} changed learners',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: zInk(context),
-                        ),
-                      ),
+                      metaPill('${records.length} changed learners'),
                     ),
-                    Divider(height: 1, color: Color(0xFFEAECF0)),
+                    Divider(height: 1, color: line),
                     _panelRow(
                       context,
                       'Status breakdown',
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final entry in counts.entries)
-                            _statusPill(context, entry.key, entry.value),
-                        ],
-                      ),
+                      counts.isEmpty
+                          ? metaPill('No marks')
+                          : Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                for (final entry in counts.entries)
+                                  _statusPill(
+                                    context,
+                                    entry.key,
+                                    entry.value,
+                                  ),
+                              ],
+                            ),
                     ),
                   ],
                 ),
@@ -1328,26 +1397,22 @@ class _ReviewAttendanceDialog extends StatelessWidget {
               Container(
                 padding: EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Color(0xFFF9FAFB),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Color(0xFFEAECF0)),
+                  color: soft,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: line),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.info_outline,
-                      size: 16,
-                      color: zMutedInk(context),
-                    ),
-                    SizedBox(width: 8),
+                    Icon(Icons.info_outline, size: 14, color: muted),
+                    SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         'Unmarked and ADM-exempt learners will not be submitted.',
                         style: TextStyle(
                           fontSize: 12,
-                          height: 1.4,
-                          color: zMutedInk(context),
+                          height: 1.45,
+                          color: muted,
                         ),
                       ),
                     ),
@@ -1358,44 +1423,37 @@ class _ReviewAttendanceDialog extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: FilledButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Color(0xFFF2F4F7),
-                          foregroundColor: zInk(context),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: ink,
+                        side: BorderSide(color: line),
+                        minimumSize: Size(48, 48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
                         ),
-                        child: Text(
-                          'Keep editing',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
+                      ),
+                      child: Text(
+                        'Keep editing',
+                        style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),
                   SizedBox(width: 12),
                   Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: FilledButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: zLift(
-                            context,
-                            zLift(context, Color(0xFF2563EB)),
-                          ),
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Color(0xFF2563EB),
+                        foregroundColor: Colors.white,
+                        minimumSize: Size(48, 48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
                         ),
-                        child: Text(
-                          'Save',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
+                      ),
+                      child: Text(
+                        'Save',
+                        style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),
@@ -1413,7 +1471,7 @@ class _ReviewAttendanceDialog extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Flexible(
+        Expanded(
           flex: 2,
           child: Text(
             label,
@@ -1424,7 +1482,7 @@ class _ReviewAttendanceDialog extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 12),
+        SizedBox(width: 12),
         Flexible(
           flex: 3,
           child: Align(alignment: Alignment.centerRight, child: value),

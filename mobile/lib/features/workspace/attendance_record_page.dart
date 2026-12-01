@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -160,20 +161,28 @@ class _AttendanceRecordPageState extends ConsumerState<AttendanceRecordPage>
           date.compareTo(attendanceDay(scope!.endDate!)) > 0) {
         date = attendanceDay(scope.endDate!);
       }
-      await Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute<void>(
-          builder: (_) => Theme(
-            data: theme,
-            child: AttendanceSheetPage(
-              pair: pair,
-              access: access,
-              openQr: qr,
-              initialDate: date,
+      final task = await Navigator.of(context, rootNavigator: true)
+          .push<SaveTask?>(
+            MaterialPageRoute<SaveTask?>(
+              builder: (_) => Theme(
+                data: theme,
+                child: AttendanceSheetPage(
+                  pair: pair,
+                  access: access,
+                  openQr: qr,
+                  initialDate: date,
+                ),
+              ),
             ),
-          ),
-        ),
-      );
-      if (mounted) await _load(silent: true);
+          );
+      if (!mounted) return;
+      // Saving pops straight back here; wait for the queued write to settle so
+      // the record reloads the acknowledged marks, not the pre-save snapshot.
+      if (task != null) {
+        await task.finished;
+        if (!mounted) return;
+      }
+      await _load(silent: true, fresh: task != null);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -214,10 +223,13 @@ class _AttendanceRecordPageState extends ConsumerState<AttendanceRecordPage>
     }
   }
 
-  Future<void> _load({bool silent = false}) async {
+  Future<void> _load({bool silent = false, bool fresh = false}) async {
     final generation = ++_generation;
     final term = ref.read(termProvider);
     if (!silent) setState(() => _loading = true);
+    final options = fresh
+        ? Options(headers: const {'x-zentra-fresh': '1'})
+        : null;
     try {
       final responses = await Future.wait([
         ref
@@ -226,6 +238,7 @@ class _AttendanceRecordPageState extends ConsumerState<AttendanceRecordPage>
             .get(
               '/api/attendance/section-roster',
               queryParameters: {'sectionId': widget.pair.sectionId},
+              options: options,
             ),
         ref
             .read(apiClientProvider)
@@ -233,6 +246,7 @@ class _AttendanceRecordPageState extends ConsumerState<AttendanceRecordPage>
             .get(
               '/api/attendance/section-subject-matrix',
               queryParameters: {'sectionId': widget.pair.sectionId},
+              options: options,
             ),
         ref
             .read(apiClientProvider)
@@ -243,6 +257,7 @@ class _AttendanceRecordPageState extends ConsumerState<AttendanceRecordPage>
                 'sectionId': widget.pair.sectionId,
                 'subjectId': widget.pair.subjectId,
               },
+              options: options,
             ),
       ]);
       if (!mounted || generation != _generation) return;
