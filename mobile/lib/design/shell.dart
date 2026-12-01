@@ -268,11 +268,16 @@ class _ZentraShellState extends ConsumerState<ZentraShell> {
                       ),
                     ),
                   // Offline is display-only; the pages keep their cached data.
+                  // It floats under the shell header; record pages draw their
+                  // own header, so there it stays above the floating bar.
                   if (showBottomNavigation)
                     Positioned(
                       left: 0,
                       right: 0,
-                      bottom: 76 + MediaQuery.paddingOf(context).bottom,
+                      top: recordDestination == null ? 8 : null,
+                      bottom: recordDestination == null
+                          ? null
+                          : 76 + MediaQuery.paddingOf(context).bottom,
                       child: const IgnorePointer(
                         child: Center(child: OfflineNotice()),
                       ),

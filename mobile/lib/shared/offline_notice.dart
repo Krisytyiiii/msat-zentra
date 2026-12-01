@@ -1,8 +1,9 @@
 // Zentra mobile — the one offline indicator.
 //
-// Shown above the floating bottom navigation while the device has no usable
-// connection. It is display-only; screens keep rendering their last cached
-// payload and writes keep queuing through the outbox.
+// Shown as a floating pill under the staff/coordinator shell header (or above
+// the floating bottom navigation on headerless record pages) while the device
+// has no usable connection. It is display-only; screens keep rendering their
+// last cached payload and writes keep queuing through the outbox.
 
 import 'dart:async';
 

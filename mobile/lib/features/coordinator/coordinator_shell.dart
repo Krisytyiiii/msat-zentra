@@ -18,6 +18,7 @@ import '../../design/overview_theme.dart';
 import '../../design/screen_search.dart';
 import '../../design/shell.dart' show staffNavigationHiddenProvider;
 import '../../design/staff_profile.dart';
+import '../../shared/offline_notice.dart';
 import '../../shared/widgets.dart';
 import 'coordinator_data.dart';
 import 'coordinator_notifications.dart';
@@ -206,20 +207,38 @@ class _CoordinatorShellState extends ConsumerState<CoordinatorShell>
           bottomNavigationBar: showBottomBar
               ? CoordinatorBottomNavigation(selectedPath: widget.path)
               : null,
-          body: ListenableBuilder(
-            listenable: _search,
-            builder: (context, _) {
-              if (showingPages) {
-                return _CoordinatorPageResults(
-                  destinations: destinations,
-                  onOpen: (path) {
-                    _clearSearch();
-                    context.go(path);
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: ListenableBuilder(
+                  listenable: _search,
+                  builder: (context, _) {
+                    if (showingPages) {
+                      return _CoordinatorPageResults(
+                        destinations: destinations,
+                        onOpen: (path) {
+                          _clearSearch();
+                          context.go(path);
+                        },
+                      );
+                    }
+                    return widget.child;
                   },
-                );
-              }
-              return widget.child;
-            },
+                ),
+              ),
+              // Same offline pill as the adviser workspace, floating under the
+              // shell header while the desk shows its content. Display-only:
+              // desks keep their cached payload and writes keep queuing.
+              if (showBottomBar)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 8,
+                  child: const IgnorePointer(
+                    child: Center(child: OfflineNotice()),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
