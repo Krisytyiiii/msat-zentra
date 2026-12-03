@@ -21,6 +21,8 @@ class OverviewBoard extends StatelessWidget {
     this.count,
     this.action,
     this.onAction,
+    this.titleFlex = 2,
+    this.actionFlex = 3,
   });
   final IconData icon;
   final String title;
@@ -28,6 +30,12 @@ class OverviewBoard extends StatelessWidget {
   final int? count;
   final String? action;
   final VoidCallback? onAction;
+
+  /// Space allocated to the title vs. the trailing action. The default gives
+  /// long action labels ("View schedule") room; a short action ("See all")
+  /// passes a larger title flex so "Needs attention" is never truncated.
+  final int titleFlex;
+  final int actionFlex;
 
   @override
   Widget build(BuildContext context) {
@@ -89,10 +97,10 @@ class OverviewBoard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  flex: 2,
+                  flex: titleFlex,
                   child: Text(
                     title,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontSize: isSchedule ? 16 : 14,
@@ -117,7 +125,7 @@ class OverviewBoard extends StatelessWidget {
                   // Keep the action at the trailing edge, while allowing
                   // its label to shrink on narrow or large-text layouts.
                   Flexible(
-                    flex: 3,
+                    flex: actionFlex,
                     fit: FlexFit.loose,
                     child: Align(
                       alignment: Alignment.centerRight,

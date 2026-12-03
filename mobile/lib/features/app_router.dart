@@ -13,6 +13,7 @@ import '../core/api_client.dart';
 import '../core/config.dart';
 import '../design/shell.dart';
 import '../design/portal_shell.dart';
+import 'student/student_attention_page.dart';
 import 'student/student_identity_page.dart';
 import 'student/student_portal_pages.dart';
 import 'student/student_subject_attendance_page.dart';
@@ -384,6 +385,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/portal/notifications',
         builder: (context, state) => const PortalNotificationsPage(),
+      ),
+      // The Overview "See all" attention desk, above the portal shell like the
+      // learner inbox.
+      GoRoute(
+        path: '/student/attention',
+        builder: (context, state) => const StudentAttentionPage(),
       ),
       GoRoute(
         path: '/student/profile',

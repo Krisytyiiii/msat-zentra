@@ -708,6 +708,64 @@ class PortalSession {
       );
 }
 
+/// A session booked on a learner's referral (counseling or ADM parent meeting).
+class PortalBookedSession {
+  final String kind;
+  final String sessionType;
+  final String scheduledAt;
+  final String? venue;
+  PortalBookedSession({
+    required this.kind,
+    required this.sessionType,
+    required this.scheduledAt,
+    this.venue,
+  });
+  factory PortalBookedSession.fromJson(Map<String, dynamic> j) => PortalBookedSession(
+        kind: j['kind'] as String? ?? 'counseling',
+        sessionType: j['sessionType'] as String? ?? '',
+        scheduledAt: j['scheduledAt'] as String? ?? '',
+        venue: j['venue'] as String?,
+      );
+}
+
+/// One live referral shown on the student "Needs attention" boards. The
+/// learner gets the desk, type, filing time and booked session only.
+class PortalReferralAttention {
+  final String id;
+  final String type;
+  final String typeLabel;
+  final String? category;
+  final String? categoryLabel;
+  final String status;
+  final String currentDesk;
+  final String? referredAt;
+  final PortalBookedSession? bookedSession;
+  PortalReferralAttention({
+    required this.id,
+    required this.type,
+    required this.typeLabel,
+    this.category,
+    this.categoryLabel,
+    required this.status,
+    required this.currentDesk,
+    this.referredAt,
+    this.bookedSession,
+  });
+  factory PortalReferralAttention.fromJson(Map<String, dynamic> j) => PortalReferralAttention(
+        id: j['id'] as String? ?? '',
+        type: j['type'] as String? ?? 'guidance',
+        typeLabel: j['typeLabel'] as String? ?? 'Referral',
+        category: j['category'] as String?,
+        categoryLabel: j['categoryLabel'] as String?,
+        status: j['status'] as String? ?? 'pending',
+        currentDesk: j['currentDesk'] as String? ?? '',
+        referredAt: j['referredAt'] as String?,
+        bookedSession: j['bookedSession'] is Map
+            ? PortalBookedSession.fromJson(Map<String, dynamic>.from(j['bookedSession'] as Map))
+            : null,
+      );
+}
+
 class PortalModuleCounts {
   final int all;
   final int submitted;
@@ -737,6 +795,10 @@ class PortalHome {
   final double? average;
   final PortalModuleCounts moduleCounts;
   final List<PortalSession> upcomingSessions;
+
+  /// Live referrals for the student's own "Needs attention" board. The
+  /// guardian home payload does not carry them, so it defaults to empty.
+  final List<PortalReferralAttention> referrals;
   PortalHome({
     required this.learner,
     required this.term,
@@ -748,6 +810,7 @@ class PortalHome {
     this.average,
     required this.moduleCounts,
     required this.upcomingSessions,
+    this.referrals = const [],
   });
   factory PortalHome.fromJson(Map<String, dynamic> j) => PortalHome(
         learner: PortalLearner.fromJson(Map<String, dynamic>.from((j['learner'] as Map?) ?? {})),
@@ -760,6 +823,7 @@ class PortalHome {
         average: (j['average'] as num?)?.toDouble(),
         moduleCounts: PortalModuleCounts.fromJson(Map<String, dynamic>.from((j['moduleCounts'] as Map?) ?? {})),
         upcomingSessions: [for (final x in (j['upcomingSessions'] as List? ?? [])) PortalSession.fromJson(Map<String, dynamic>.from(x as Map))],
+        referrals: [for (final x in (j['referrals'] as List? ?? [])) PortalReferralAttention.fromJson(Map<String, dynamic>.from(x as Map))],
       );
 }
 
@@ -884,12 +948,51 @@ class PortalSubjectRecord {
   }
 }
 
+/// One administrator no-class declaration for a learner's schedule date.
+class PortalNoClassDay {
+  final String date;
+  final String scope;
+  final String reason;
+  PortalNoClassDay({
+    required this.date,
+    required this.scope,
+    required this.reason,
+  });
+
+  bool get isWholeDay => scope == 'whole_day';
+
+  String get scopeLabel => switch (scope) {
+        'am' => 'Morning',
+        'pm' => 'Afternoon',
+        _ => 'Whole day',
+      };
+
+  /// True when this declaration cancels the given 0-based timetable period.
+  bool blocksPeriod(int period, int? lunchAfterPeriod) {
+    if (isWholeDay) return true;
+    if (lunchAfterPeriod == null) return false;
+    return scope == (period < lunchAfterPeriod ? 'am' : 'pm');
+  }
+
+  factory PortalNoClassDay.fromJson(Map<String, dynamic> j) {
+    final raw = j['date']?.toString() ?? '';
+    return PortalNoClassDay(
+      date: raw.length >= 10 ? raw.substring(0, 10) : raw,
+      scope: j['scope']?.toString() ?? 'whole_day',
+      reason: j['reason']?.toString() ?? '',
+    );
+  }
+}
+
 class PortalSchedule {
   final PortalTerm? term;
   final String? sectionId;
   final String? sectionName;
   final List<PortalScheduleSlot> slots;
   final List<PortalScheduleClass> classes;
+
+  /// Administrator no-class declarations inside the selected term.
+  final List<PortalNoClassDay> noClassDays;
 
   /// Raw `ScheduleConfig` JSON (`startTime`, `periodMins`, breaks) so the
   /// portal can print real class times with the shared timing helper.
@@ -900,14 +1003,26 @@ class PortalSchedule {
     this.sectionName,
     required this.slots,
     this.classes = const [],
+    this.noClassDays = const [],
     this.config,
   });
+
+  /// The declaration covering [date], if the administrator declared one.
+  PortalNoClassDay? noClassOn(DateTime date) {
+    final key = DateFormat('yyyy-MM-dd').format(date);
+    for (final day in noClassDays) {
+      if (day.date == key) return day;
+    }
+    return null;
+  }
+
   factory PortalSchedule.fromJson(Map<String, dynamic> j) => PortalSchedule(
         term: j['term'] is Map ? PortalTerm.fromJson(Map<String, dynamic>.from(j['term'] as Map)) : null,
         sectionId: j['sectionId'] as String?,
         sectionName: j['sectionName'] as String?,
         slots: [for (final x in (j['slots'] as List? ?? [])) PortalScheduleSlot.fromJson(Map<String, dynamic>.from(x as Map))],
         classes: [for (final x in (j['classes'] as List? ?? [])) PortalScheduleClass.fromJson(Map<String, dynamic>.from(x as Map))],
+        noClassDays: [for (final x in (j['noClassDays'] as List? ?? [])) PortalNoClassDay.fromJson(Map<String, dynamic>.from(x as Map))],
         config: j['config'] is Map ? Map<String, dynamic>.from(j['config'] as Map) : null,
       );
 }
@@ -939,6 +1054,29 @@ String formatPortalDate(String? iso) {
   if (iso == null || iso.isEmpty) return '—';
   try {
     return DateFormat('MMM d, y').format(DateTime.parse(iso).toLocal());
+  } catch (_) {
+    return iso;
+  }
+}
+
+/// Referral timestamps are school records: show them in Philippine time, the
+/// same clock the staff referral boards use, not the device timezone.
+String formatPortalDateTime(String? iso) {
+  if (iso == null || iso.isEmpty) return '—';
+  try {
+    final philippine = DateTime.parse(iso).toUtc().add(const Duration(hours: 8));
+    return DateFormat('MMM d, y · h:mm a').format(philippine);
+  } catch (_) {
+    return iso;
+  }
+}
+
+/// Date-only variant for the compact Overview attention row.
+String formatPortalDateOnly(String? iso) {
+  if (iso == null || iso.isEmpty) return '—';
+  try {
+    final philippine = DateTime.parse(iso).toUtc().add(const Duration(hours: 8));
+    return DateFormat('MMM d, y').format(philippine);
   } catch (_) {
     return iso;
   }

@@ -1,6 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zentra_mobile/design/screen_search.dart';
 import 'package:zentra_mobile/features/adviser/schedule_timing.dart';
+import 'package:zentra_mobile/features/portal/portal_widgets.dart';
 import 'package:zentra_mobile/shared/models.dart';
 
 void main() {
@@ -36,6 +38,14 @@ void main() {
         'morningRecess': {'enabled': false, 'afterPeriod': 2, 'mins': 15},
         'afternoonRecess': {'enabled': false, 'afterPeriod': 6, 'mins': 15},
       },
+      'noClassDays': [
+        {
+          'date': '2026-11-17',
+          'scope': 'whole_day',
+          'reason': 'Typhoon signal no. 2',
+        },
+        {'date': '2026-11-18', 'scope': 'am', 'reason': 'Inset'},
+      ],
       'slots': [
         {
           'id': 'slot-1',
@@ -68,6 +78,51 @@ void main() {
     final config = SchoolDayConfig.fromJson(schedule.config!);
     expect(clockLabel(config.periods[0].start), '7:30 AM');
     expect(clockLabel(config.periods[0].end), '8:30 AM');
+
+    expect(schedule.noClassDays.length, 2);
+    final typhoon = schedule.noClassOn(DateTime.utc(2026, 11, 17));
+    expect(typhoon?.isWholeDay, isTrue);
+    expect(typhoon?.reason, 'Typhoon signal no. 2');
+    final inset = schedule.noClassOn(DateTime.utc(2026, 11, 18));
+    expect(inset?.scopeLabel, 'Morning');
+    expect(inset?.blocksPeriod(0, config.lunchAfterPeriod), isTrue);
+    expect(inset?.blocksPeriod(5, config.lunchAfterPeriod), isFalse);
+    expect(schedule.noClassOn(DateTime.utc(2026, 11, 19)), isNull);
+  });
+
+  testWidgets('no-class placeholder names the administrator reason', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                PortalNoClassPlaceholder(
+                  day: PortalNoClassDay(
+                    date: '2026-11-17',
+                    scope: 'whole_day',
+                    reason: 'Typhoon signal no. 2',
+                  ),
+                ),
+                PortalNoClassNotice(
+                  day: PortalNoClassDay(
+                    date: '2026-11-18',
+                    scope: 'am',
+                    reason: 'Inset',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('No class'), findsOneWidget);
+    expect(find.text('Typhoon signal no. 2'), findsOneWidget);
+    expect(find.text('Morning classes are cancelled — Inset'), findsOneWidget);
   });
 
   test('only a locked final grade carries an official mark', () {
@@ -299,6 +354,42 @@ void main() {
     expect(adm.admStage, 'enrollment_monitoring');
     expect(regular.isAdm, isFalse);
     expect(regular.admStage, isNull);
+  });
+
+  test('student home parses live referral attention with booked sessions', () {
+    final home = PortalHome.fromJson({
+      'learner': {'studentId': 's1', 'name': 'Maria Santos', 'lrn': '136130990001', 'gradeLevel': 'G7', 'sectionName': 'Rizal'},
+      'term': {'id': 't1', 'termNumber': 2, 'schoolYearId': 'y1', 'schoolYearName': 'SY 2026-2027'},
+      'attendance': {'rate': 1, 'present': 0, 'total': 0, 'hasMarks': false},
+      'grades': [],
+      'moduleCounts': {'all': 0, 'submitted': 0, 'pending': 0, 'overdue': 0},
+      'upcomingSessions': [],
+      'referrals': [
+        {
+          'id': 'ref-1',
+          'type': 'adm',
+          'typeLabel': 'ADM case',
+          'category': 'behavioral',
+          'categoryLabel': 'Behavioral concern',
+          'status': 'in_progress',
+          'currentDesk': 'ADM Coordinator',
+          'referredAt': '2026-12-02T02:32:00.000Z',
+          'bookedSession': {
+            'kind': 'parent_meeting',
+            'sessionType': 'parent_conference',
+            'scheduledAt': '2026-12-05T06:00:00.000Z',
+            'venue': 'At school',
+          },
+        },
+      ],
+    });
+
+    final referral = home.referrals.single;
+    expect(referral.typeLabel, 'ADM case');
+    expect(referral.categoryLabel, 'Behavioral concern');
+    expect(referral.currentDesk, 'ADM Coordinator');
+    expect(referral.bookedSession?.sessionType, 'parent_conference');
+    expect(referral.bookedSession?.venue, 'At school');
   });
 
   test('pending learner link requests parse the learner the guardian asked for', () {

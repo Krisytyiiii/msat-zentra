@@ -18,6 +18,7 @@ import '../../shared/widgets.dart';
 import '../../services/portal_service.dart';
 import '../adviser/schedule_timing.dart';
 import '../home/overview_components.dart';
+import '../portal/portal_attention.dart';
 import '../portal/portal_widgets.dart';
 
 class StudentOverviewPage extends ConsumerStatefulWidget {
@@ -96,31 +97,8 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage> {
         activeTermId != null &&
         home.term.id == activeTermId;
 
-    final inProgress = home.grades.where((g) => !g.isFinal).length;
-    final attention = <Widget>[
-      if (home.moduleCounts.overdue > 0)
-        OverviewAttentionRow(
-          icon: LucideIcons.folderOpen,
-          title:
-              '${home.moduleCounts.overdue} overdue module${home.moduleCounts.overdue == 1 ? '' : 's'}',
-          subtitle: 'Past the due date — submit as soon as you can.',
-          onTap: () => context.go('/student/modules'),
-        ),
-      if (home.attendance.hasMarks && home.attendance.isRisk)
-        OverviewAttentionRow(
-          icon: LucideIcons.clipboardCheck,
-          title: 'Attendance below 80%',
-          subtitle: 'Your term attendance is ${home.attendance.percent}%.',
-          onTap: () => context.go('/student/attendance'),
-        ),
-      if (inProgress > 0)
-        OverviewAttentionRow(
-          icon: LucideIcons.award,
-          title: '$inProgress grade${inProgress == 1 ? '' : 's'} in progress',
-          subtitle: 'Waiting for your teacher to finalize them.',
-          onTap: () => context.go('/student/grades'),
-        ),
-    ];
+    final attention = buildPortalAttentionItems(home, portal: 'student');
+    final preview = attention.take(3).toList();
 
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -145,12 +123,27 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage> {
               OverviewBoard(
                 icon: LucideIcons.bell,
                 title: 'Needs attention',
-                count: attention.isEmpty ? null : attention.length,
+                titleFlex: 3,
+                actionFlex: 2,
+                action: attention.isEmpty ? null : 'See all',
+                onAction: attention.isEmpty
+                    ? null
+                    : () => context.push('/student/attention'),
                 child: attention.isEmpty
                     ? const OverviewAllClear(
                         text: 'Nothing needs your attention right now.',
                       )
-                    : Column(children: attention),
+                    : Column(
+                        children: [
+                          for (final item in preview)
+                            OverviewAttentionRow(
+                              icon: item.icon,
+                              title: item.title,
+                              subtitle: item.subtitle,
+                              onTap: () => _openAttention(context, item),
+                            ),
+                        ],
+                      ),
               ),
               const SizedBox(height: 16),
               OverviewBoard(
@@ -198,6 +191,19 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _openAttention(
+    BuildContext context,
+    PortalAttentionItem item,
+  ) async {
+    final referral = item.referral;
+    if (referral != null) {
+      await showPortalReferralAttention(context, ref, referral);
+      return;
+    }
+    final route = item.route;
+    if (route != null) context.go(route);
   }
 
   Widget _welcome(PortalHome home) {
@@ -885,6 +891,10 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
   @override
   void initState() {
     super.initState();
+    // The administrator can declare a no-class day at any time; ask the server
+    // on entry instead of replaying the 10-minute schedule cache. Offline still
+    // falls back to the saved copy.
+    markPortalFresh();
     final now = philippineTime(DateTime.now());
     _dateAnchor = DateTime.utc(now.year, now.month, now.day);
     _selectedDate = _dateAnchor;
@@ -898,13 +908,15 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
     final end = term?.endDate;
     if (start != null) {
       final parsed = DateTime.tryParse(start);
-      if (parsed != null)
+      if (parsed != null) {
         first = DateTime.utc(parsed.year, parsed.month, parsed.day);
+      }
     }
     if (end != null) {
       final parsed = DateTime.tryParse(end);
-      if (parsed != null)
+      if (parsed != null) {
         last = DateTime.utc(parsed.year, parsed.month, parsed.day);
+      }
     }
     return (first, last);
   }
@@ -918,6 +930,9 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
   }
 
   Future<void> _refresh() async {
+    // A no-class declaration changes this payload; ask the server instead of
+    // replaying the cached schedule.
+    markPortalFresh();
     ref.invalidate(studentScheduleProvider);
     try {
       await ref.read(studentScheduleProvider.future);
@@ -1042,6 +1057,7 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
     final day = _selectedDate.weekday;
     final config = SchoolDayConfig.tryFromJson(data.config);
     final (first, last) = _bounds(portalScopeTerm(ref));
+    final noClass = data.noClassOn(_selectedDate);
 
     final searchMatches = data.slots
         .where(
@@ -1050,6 +1066,17 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
         .toList();
     final daySlots = searchMatches.where((s) => s.day == day).toList()
       ..sort((a, b) => a.period.compareTo(b.period));
+    // A cancelled meetup is not a class on this date. A whole-day declaration
+    // removes all of them; an AM/PM one only removes that half.
+    final openSlots = [
+      for (final slot in daySlots)
+        if (!(noClass?.blocksPeriod(
+              slot.period,
+              config?.lunchAfterPeriod,
+            ) ??
+            false))
+          slot,
+    ];
 
     bool completed(PortalScheduleSlot slot) {
       final window =
@@ -1063,12 +1090,15 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
       return _selectedDate.isAtSameMomentAs(today) && nowMinute >= window.end;
     }
 
-    final filtered = daySlots.where((slot) {
+    final filtered = openSlots.where((slot) {
       if (_classFilter == 'All') return true;
       final done = completed(slot);
       return _classFilter == 'Completed' ? done : !done;
     }).toList();
     final count = filtered.length;
+    // The date itself is cancelled for every class that day (whole-day, or an
+    // AM/PM half that holds all of the day's meets).
+    final cancelledDay = noClass != null && openSlots.isEmpty ? noClass : null;
 
     return SliverToBoxAdapter(
       child: Padding(
@@ -1084,6 +1114,7 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
               stripKey: const ValueKey('student-class-date-selector'),
               pickerHelpText: 'Choose class date',
               hasEvent: (date) =>
+                  data.noClassOn(date)?.isWholeDay != true &&
                   data.slots.any((slot) => slot.day == date.weekday),
               onChanged: (date) => setState(
                 () => _selectedDate = DateTime.utc(
@@ -1094,66 +1125,74 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
               ),
             ),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Showing $count ${count == 1 ? 'class' : 'classes'}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
+            if (cancelledDay != null)
+              PortalNoClassPlaceholder(day: cancelledDay)
+            else ...[
+              if (noClass != null) ...[
+                PortalNoClassNotice(day: noClass),
+                const SizedBox(height: 8),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Showing $count ${count == 1 ? 'class' : 'classes'}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                ),
-                TextButton.icon(
-                  onPressed: () => setState(() {
-                    const options = ['All', 'Completed', 'Pending'];
-                    _classFilter =
-                        options[(options.indexOf(_classFilter) + 1) %
-                            options.length];
-                  }),
-                  icon: const Icon(LucideIcons.listFilter, size: 14),
-                  label: Text(
-                    _classFilter,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  style: TextButton.styleFrom(
-                    foregroundColor: theme.colorScheme.onSurface,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 0,
+                  TextButton.icon(
+                    onPressed: () => setState(() {
+                      const options = ['All', 'Completed', 'Pending'];
+                      _classFilter =
+                          options[(options.indexOf(_classFilter) + 1) %
+                              options.length];
+                    }),
+                    icon: const Icon(LucideIcons.listFilter, size: 14),
+                    label: Text(
+                      _classFilter,
+                      style: const TextStyle(fontSize: 12),
                     ),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
+                    style: TextButton.styleFrom(
+                      foregroundColor: theme.colorScheme.onSurface,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 0,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (count == 0)
-              ZEmpty(
-                icon: LucideIcons.calendarDays,
-                title: data.slots.isEmpty
-                    ? 'No classes yet'
-                    : query.isNotEmpty
-                    ? 'No classes match'
-                    : _classFilter == 'All'
-                    ? 'No classes'
-                    : 'No ${_classFilter.toLowerCase()} classes',
-                subtitle: data.slots.isEmpty
-                    ? 'No published classes for this term. Ask the school office to check your section schedule.'
-                    : query.isNotEmpty
-                    ? 'Try a different search.'
-                    : _classFilter != 'All'
-                    ? 'No ${_classFilter.toLowerCase()} classes for this date.'
-                    : 'No scheduled classes on ${const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][day - 1]}.',
-              )
-            else
-              for (final slot in filtered) ...[
-                _classCard(context, slot, config),
-                const SizedBox(height: 12),
-              ],
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (count == 0)
+                ZEmpty(
+                  icon: LucideIcons.calendarDays,
+                  title: data.slots.isEmpty
+                      ? 'No classes yet'
+                      : query.isNotEmpty
+                      ? 'No classes match'
+                      : _classFilter == 'All'
+                      ? 'No classes'
+                      : 'No ${_classFilter.toLowerCase()} classes',
+                  subtitle: data.slots.isEmpty
+                      ? 'No published classes for this term. Ask the school office to check your section schedule.'
+                      : query.isNotEmpty
+                      ? 'Try a different search.'
+                      : _classFilter != 'All'
+                      ? 'No ${_classFilter.toLowerCase()} classes for this date.'
+                      : 'No scheduled classes on ${const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][day - 1]}.',
+                )
+              else
+                for (final slot in filtered) ...[
+                  _classCard(context, slot, config),
+                  const SizedBox(height: 12),
+                ],
+            ],
           ],
         ),
       ),
