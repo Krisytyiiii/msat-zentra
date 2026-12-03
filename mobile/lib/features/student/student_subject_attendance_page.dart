@@ -39,6 +39,9 @@ class _StudentSubjectAttendanceState
   /// Attendance-log page, 5 dated entries per page.
   int _logPage = 0;
 
+  /// Heatmap page, 5 week rows per page so a full term stays card-sized.
+  int _heatmapPage = 0;
+
   bool get _isParent => widget.childId != null;
 
   ParentSubjectKey? get _parentKey => _isParent
@@ -46,20 +49,24 @@ class _StudentSubjectAttendanceState
       : null;
 
   AsyncValue<PortalSubjectAttendanceDetail> _watchRecord() => _isParent
-      ? ref.watch(parentSubjectAttendanceProvider(_parentKey!))
-      : ref.watch(studentSubjectAttendanceProvider(widget.subjectId));
+      ? ref.watch(parentSubjectAttendanceViewProvider(_parentKey!))
+      : ref.watch(studentSubjectAttendanceViewProvider(widget.subjectId));
 
   void _invalidate() {
     if (_isParent) {
       ref.invalidate(parentSubjectAttendanceProvider(_parentKey!));
+      ref.invalidate(parentScheduleProvider(widget.childId!));
+      ref.invalidate(parentSubjectAttendanceViewProvider(_parentKey!));
     } else {
       ref.invalidate(studentSubjectAttendanceProvider(widget.subjectId));
+      ref.invalidate(studentScheduleProvider);
+      ref.invalidate(studentSubjectAttendanceViewProvider(widget.subjectId));
     }
   }
 
   Future<PortalSubjectAttendanceDetail> _future() => _isParent
-      ? ref.read(parentSubjectAttendanceProvider(_parentKey!).future)
-      : ref.read(studentSubjectAttendanceProvider(widget.subjectId).future);
+      ? ref.read(parentSubjectAttendanceViewProvider(_parentKey!).future)
+      : ref.read(studentSubjectAttendanceViewProvider(widget.subjectId).future);
 
   void _close() {
     if (context.canPop()) {
@@ -229,11 +236,14 @@ class _StudentSubjectAttendanceState
     final keys = weeks.keys
         .where((key) => weeks[key]!.values.any((day) => day.state != 'none'))
         .toList()
-      ..sort();
-    // Old saved payloads can still carry the previous "no record" state; the
-    // server now reports elapsed unmarked days as absences.
-    final hasMissing = record.days.any((day) => day.state == 'missing');
-    return ZCard(
+      // Most recent weeks first, like the attendance log below.
+      ..sort((a, b) => b.compareTo(a));
+    const weeksPerPage = 5;
+    final pages = (keys.length / weeksPerPage).ceil().clamp(1, 100000);
+    final page = _heatmapPage.clamp(0, pages - 1);
+    final start = page * weeksPerPage;
+    final visibleKeys = keys.skip(start).take(weeksPerPage).toList();
+    final card = ZCard(
       key: const ValueKey('student-attendance-heatmap'),
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -277,7 +287,7 @@ class _StudentSubjectAttendanceState
               ),
             )
           else
-            for (final key in keys) ...[
+            for (final key in visibleKeys) ...[
             Row(
               children: [
                 SizedBox(
@@ -303,21 +313,57 @@ class _StudentSubjectAttendanceState
             spacing: 10,
             runSpacing: 6,
             children: [
-              for (final entry in [
-                const ('present', 'Present'),
-                const ('absent', 'Absent'),
-                const ('late', 'Late'),
-                const ('excused', 'Excused'),
-                if (hasMissing) const ('missing', 'No record'),
-                const ('upcoming', 'Upcoming'),
-                const ('no-class', 'No class'),
-                const ('none', 'Not scheduled'),
+              for (final entry in const [
+                ('present', 'Present'),
+                ('absent', 'Absent'),
+                ('late', 'Late'),
+                ('excused', 'Excused'),
+                ('upcoming', 'Upcoming'),
+                ('no-class', 'No class'),
+                ('none', 'Not scheduled'),
               ])
                 _legend(theme, entry.$1, entry.$2),
             ],
           ),
         ],
       ),
+    );
+    if (keys.isEmpty) return card;
+    final weekLabel = keys.length == 1 ? 'week' : 'weeks';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        card,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 0, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Showing ${start + 1}–${start + visibleKeys.length} of ${keys.length} $weekLabel',
+                  style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
+              if (pages > 1) ...[
+                IconButton(
+                  tooltip: 'Previous page',
+                  onPressed: page > 0 ? () => setState(() => _heatmapPage = page - 1) : null,
+                  icon: const Icon(Icons.chevron_left, size: 20),
+                ),
+                Text(
+                  '${page + 1} / $pages',
+                  style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+                ),
+                IconButton(
+                  tooltip: 'Next page',
+                  onPressed: page < pages - 1 ? () => setState(() => _heatmapPage = page + 1) : null,
+                  icon: const Icon(Icons.chevron_right, size: 20),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 

@@ -9,6 +9,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../core/api_client.dart';
 import '../core/config.dart';
 import '../core/session.dart';
+import '../shared/attendance_meetups.dart';
 import '../shared/models.dart';
 
 final portalTermIdProvider = StateProvider.autoDispose<String?>((ref) {
@@ -108,7 +109,56 @@ final studentSubjectRecordProvider =
 });
 
 final studentAttendanceProvider = FutureProvider.autoDispose<PortalAttendance>((ref) async {
-  return PortalAttendance.fromJson(await _get(ref, '/api/student/attendance', query: _termQuery(ref)));
+  final base = PortalAttendance.fromJson(
+    await _get(ref, '/api/student/attendance', query: _termQuery(ref)),
+  );
+  // Rebuild each class on its elapsed meetups instead of only recorded rows.
+  // The subject records and schedule are the same reads the detail desk uses,
+  // so the mobile read cache serves them here as well.
+  List<PortalScheduleSlot> slots = const [];
+  try {
+    slots = PortalSchedule.fromJson(
+      await _get(ref, '/api/student/schedule', query: _termQuery(ref)),
+    ).slots;
+  } catch (_) {
+    // Offline without a saved schedule: the heatmap fallback still counts one
+    // meetup per scheduled day.
+  }
+  final entries = base.bySubject.map((subject) async {
+    try {
+      final detail = PortalSubjectAttendanceDetail.fromJson(
+        await _get(
+          ref,
+          '/api/student/subjects/${Uri.encodeComponent(subject.subjectId)}/attendance',
+          query: _termQuery(ref),
+        ),
+      );
+      return MapEntry<String, PortalSubjectAttendanceDetail?>(
+        subject.subjectId,
+        withMeetupAttendance(detail, slots),
+      );
+    } catch (_) {
+      return MapEntry<String, PortalSubjectAttendanceDetail?>(
+        subject.subjectId,
+        null,
+      );
+    }
+  });
+  final results = await Future.wait(entries);
+  final details = <String, PortalSubjectAttendanceDetail>{
+    for (final entry in results)
+      if (entry.value != null) entry.key: entry.value!,
+  };
+  final subjects = [
+    for (final subject in base.bySubject)
+      withMeetupSubjectSummary(subject, details[subject.subjectId]),
+  ];
+  return PortalAttendance(
+    term: base.term,
+    summary: meetupOverallSummary(subjects),
+    bySubject: subjects,
+    recent: base.recent,
+  );
 });
 
 /// One subject's attendance record (summary, log, heatmap).
@@ -121,6 +171,22 @@ final studentSubjectAttendanceProvider =
       query: _termQuery(ref),
     ),
   );
+});
+
+/// One subject's attendance record with elapsed-meetup totals. The teacher
+/// Student Profile gets these from its own endpoint; the portal rebuilds them
+/// from the published timetable and this subject's heatmap/log.
+final studentSubjectAttendanceViewProvider =
+    FutureProvider.autoDispose.family<PortalSubjectAttendanceDetail, String>((ref, subjectId) async {
+  final detail = await ref.watch(studentSubjectAttendanceProvider(subjectId).future);
+  List<PortalScheduleSlot> slots = const [];
+  try {
+    slots = (await ref.watch(studentScheduleProvider.future)).slots;
+  } catch (_) {
+    // Offline without a saved schedule: the heatmap fallback still counts one
+    // meetup per scheduled day.
+  }
+  return withMeetupAttendance(detail, slots);
 });
 
 final studentScheduleProvider = FutureProvider.autoDispose<PortalSchedule>((ref) async {
@@ -321,8 +387,72 @@ final parentSubjectAttendanceProvider =
   );
 });
 
+/// One child subject's attendance record with elapsed-meetup totals.
+final parentSubjectAttendanceViewProvider =
+    FutureProvider.autoDispose.family<PortalSubjectAttendanceDetail, ParentSubjectKey>(
+        (ref, key) async {
+  final detail = await ref.watch(parentSubjectAttendanceProvider(key).future);
+  List<PortalScheduleSlot> slots = const [];
+  try {
+    slots = (await ref.watch(parentScheduleProvider(key.childId).future)).slots;
+  } catch (_) {
+    // Offline without a saved schedule: fall back to one meetup per day.
+  }
+  return withMeetupAttendance(detail, slots);
+});
+
 final parentAttendanceProvider = FutureProvider.autoDispose.family<PortalAttendance, String>((ref, childId) async {
-  return PortalAttendance.fromJson(await _get(ref, '/api/parent/children/$childId/attendance', query: _termQuery(ref)));
+  final base = PortalAttendance.fromJson(
+    await _get(ref, '/api/parent/children/$childId/attendance', query: _termQuery(ref)),
+  );
+  List<PortalScheduleSlot> slots = const [];
+  try {
+    slots = PortalSchedule.fromJson(
+      await _get(
+        ref,
+        '/api/parent/children/$childId/schedule',
+        query: _termQuery(ref),
+      ),
+    ).slots;
+  } catch (_) {
+    // Offline without a saved schedule: fall back to one meetup per day.
+  }
+  final entries = base.bySubject.map((subject) async {
+    try {
+      final detail = PortalSubjectAttendanceDetail.fromJson(
+        await _get(
+          ref,
+          '/api/parent/children/$childId/subjects/'
+          '${Uri.encodeComponent(subject.subjectId)}/attendance',
+          query: _termQuery(ref),
+        ),
+      );
+      return MapEntry<String, PortalSubjectAttendanceDetail?>(
+        subject.subjectId,
+        withMeetupAttendance(detail, slots),
+      );
+    } catch (_) {
+      return MapEntry<String, PortalSubjectAttendanceDetail?>(
+        subject.subjectId,
+        null,
+      );
+    }
+  });
+  final results = await Future.wait(entries);
+  final details = <String, PortalSubjectAttendanceDetail>{
+    for (final entry in results)
+      if (entry.value != null) entry.key: entry.value!,
+  };
+  final subjects = [
+    for (final subject in base.bySubject)
+      withMeetupSubjectSummary(subject, details[subject.subjectId]),
+  ];
+  return PortalAttendance(
+    term: base.term,
+    summary: meetupOverallSummary(subjects),
+    bySubject: subjects,
+    recent: base.recent,
+  );
 });
 
 final parentScheduleProvider = FutureProvider.autoDispose.family<PortalSchedule, String>((ref, childId) async {

@@ -501,7 +501,11 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendancePage> {
   bool _descending = false;
 
   Future<void> _refresh() async {
+    markPortalFresh();
     ref.invalidate(studentAttendanceProvider);
+    ref.invalidate(studentScheduleProvider);
+    ref.invalidate(studentSubjectAttendanceProvider);
+    ref.invalidate(studentSubjectAttendanceViewProvider);
     try {
       await ref.read(studentAttendanceProvider.future);
     } catch (_) {}

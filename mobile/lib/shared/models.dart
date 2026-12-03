@@ -489,6 +489,7 @@ class PortalSubjectAttendanceDetail {
   final List<PortalAttendanceHeatDay> days;
   final String? heatStart;
   final String? heatEnd;
+  final String? heatToday;
 
   PortalSubjectAttendanceDetail({
     required this.subjectId,
@@ -502,6 +503,7 @@ class PortalSubjectAttendanceDetail {
     required this.days,
     this.heatStart,
     this.heatEnd,
+    this.heatToday,
   });
 
   factory PortalSubjectAttendanceDetail.fromJson(Map<String, dynamic> j) {
@@ -526,6 +528,7 @@ class PortalSubjectAttendanceDetail {
       ],
       heatStart: heatmap['startDate']?.toString(),
       heatEnd: heatmap['endDate']?.toString(),
+      heatToday: heatmap['today']?.toString(),
     );
   }
 }

@@ -641,9 +641,15 @@ class _ParentAttendanceState extends ConsumerState<ParentAttendancePage> {
 
   Future<void> _refresh() async {
     final selectedChildId = ref.read(selectedChildProvider);
-    if (selectedChildId != null) {
-      ref.invalidate(parentAttendanceProvider(selectedChildId));
-    }
+    if (selectedChildId == null) return;
+    markPortalFresh();
+    ref.invalidate(parentAttendanceProvider(selectedChildId));
+    ref.invalidate(parentScheduleProvider(selectedChildId));
+    ref.invalidate(parentSubjectAttendanceProvider);
+    ref.invalidate(parentSubjectAttendanceViewProvider);
+    try {
+      await ref.read(parentAttendanceProvider(selectedChildId).future);
+    } catch (_) {}
   }
 
   @override
