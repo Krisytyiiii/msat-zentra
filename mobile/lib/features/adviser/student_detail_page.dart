@@ -4,6 +4,7 @@
 // + ADM (GET /api/adm/my-cases filtered by studentId|lrn, hidden if none)
 // + Referrals. All fetches in parallel; per-section errors degrade locally.
 
+import 'package:dio/dio.dart' show Options;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -289,7 +290,12 @@ class _StudentDetailState extends ConsumerState<StudentDetailPage> {
           },
         );
     final attendanceFuture = api.dio
-        .get('/api/teacher/advisory/students/$id/attendance')
+        .get(
+          '/api/teacher/advisory/students/$id/attendance',
+          // Meetup totals depend on administrator no-class days; a cached
+          // copy from before a cancellation would keep counting that day.
+          options: Options(headers: const {'x-zentra-fresh': '1'}),
+        )
         .then((r) => Map<String, dynamic>.from(r.data as Map))
         .catchError((Object _) => <String, dynamic>{});
     final academicFuture = api.dio

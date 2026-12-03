@@ -538,6 +538,8 @@ class _ParentGradesState extends ConsumerState<ParentGradesPage> {
 
   Widget _list(BuildContext context, PortalGrades data, String query) {
     final theme = Theme.of(context);
+    final termNumber =
+        data.term?.termNumber ?? portalScopeTerm(ref)?.termNumber;
     final grades = data.grades
         .where((g) => query.isEmpty || g.subjectName.toLowerCase().contains(query))
         .toList()
@@ -608,6 +610,7 @@ class _ParentGradesState extends ConsumerState<ParentGradesPage> {
                 final childId = ref.read(selectedChildProvider);
                 return PortalGradeCard(
                   grade: grade,
+                  termNumber: termNumber,
                   onTap: childId == null
                       ? null
                       : () => context.push(
@@ -852,10 +855,12 @@ class _ParentAttendanceState extends ConsumerState<ParentAttendancePage> {
                       ? sub.teacherName!
                       : sub.subjectCode,
                   trailing: ZStatusPill(
-                    text: sub.hasMarks ? '${sub.percent}%' : 'No marks',
+                    text: sub.hasMarks
+                        ? '${attendancePercentLabel(sub.rate)}%'
+                        : 'No marks',
                     tone: !sub.hasMarks
                         ? StatusTone.neutral
-                        : sub.percent < 80
+                        : sub.rate < 0.8
                             ? StatusTone.red
                             : StatusTone.green,
                     label: 'Present rate',

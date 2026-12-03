@@ -110,6 +110,7 @@ class _SheetState extends ConsumerState<AttendanceSheetPage>
       _sheet!.start,
       _sheet!.end,
       _now,
+      noClass: _sheet!.noClass,
     );
     if (gate.slot != _sheet!.gate.slot) {
       return 'The meetup changed. Refresh to open its sheet.';

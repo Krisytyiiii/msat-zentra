@@ -15,6 +15,7 @@ import '../core/notifications.dart';
 import '../core/session.dart';
 import '../features/parent/link_learner_sheet.dart';
 import '../features/parent/parent_link_prompt.dart';
+import '../features/portal/portal_notifications_page.dart';
 import '../services/portal_service.dart';
 import '../shared/models.dart';
 import '../shared/offline_notice.dart';
@@ -368,9 +369,14 @@ class PortalProfileScreen extends ConsumerWidget {
         roleLabel: roleLabel,
         inbox: ref.watch(notificationsProvider),
         onSeeAll: (ctx) {
-          final router = GoRouter.of(ctx);
-          Navigator.of(ctx).pop();
-          router.go('/portal/notifications');
+          // Same stack as the adviser profile: the full inbox opens above the
+          // account panel, so Back returns to Profile.
+          Navigator.of(ctx, rootNavigator: true).push<void>(
+            MaterialPageRoute<void>(
+              settings: const RouteSettings(name: '/portal/notifications'),
+              builder: (_) => PortalNotificationsPage(portal: portal),
+            ),
+          );
         },
         settingsPath: '/portal/settings',
         qrPath: isStudent ? '/student/profile/qr' : null,

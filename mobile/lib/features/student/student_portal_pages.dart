@@ -29,6 +29,7 @@ class StudentOverviewPage extends ConsumerStatefulWidget {
 class _StudentOverviewState extends ConsumerState<StudentOverviewPage> {
   Future<void> _refresh() async {
     ref.invalidate(studentHomeProvider);
+    ref.invalidate(studentRiskLevelProvider);
     try {
       await ref.read(studentHomeProvider.future);
     } catch (_) {}
@@ -43,23 +44,25 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage> {
         color: theme.scaffoldBackgroundColor,
         child: RefreshIndicator(
           onRefresh: _refresh,
-          child: ref.watch(studentHomeProvider).when(
-            loading: () => const ScreenSkeleton(
-              layout: SkeletonLayout.overview,
-              label: 'Loading overview',
-            ),
-            error: (error, _) => ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(16),
-              children: [
-                ErrorView(
-                  message: error,
-                  onRetry: () => ref.invalidate(studentHomeProvider),
+          child: ref
+              .watch(studentHomeProvider)
+              .when(
+                loading: () => const ScreenSkeleton(
+                  layout: SkeletonLayout.overview,
+                  label: 'Loading overview',
                 ),
-              ],
-            ),
-            data: (home) => _body(context, home),
-          ),
+                error: (error, _) => ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    ErrorView(
+                      message: error,
+                      onRetry: () => ref.invalidate(studentHomeProvider),
+                    ),
+                  ],
+                ),
+                data: (home) => _body(context, home),
+              ),
         ),
       ),
     );
@@ -72,8 +75,26 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage> {
     final now = philippineTime(DateTime.now());
     final dayConfig = SchoolDayConfig.tryFromJson(home.config);
     final slots = home.todaySlots
-        .where((s) => query.isEmpty || s.subjectName.toLowerCase().contains(query))
+        .where(
+          (s) => query.isEmpty || s.subjectName.toLowerCase().contains(query),
+        )
         .toList();
+
+    // The risk lookup always evaluates the active term, so only surface it
+    // while the overview shows that same term (browsing history hides it).
+    final activeTermId = ref
+        .watch(portalTermsResultProvider)
+        .asData
+        ?.value
+        .activeTermId;
+    final riskLevel = ref
+        .watch(studentRiskLevelProvider(home.learner.studentId))
+        .asData
+        ?.value;
+    final showRisk =
+        riskLevel != null &&
+        activeTermId != null &&
+        home.term.id == activeTermId;
 
     final inProgress = home.grades.where((g) => !g.isFinal).length;
     final attention = <Widget>[
@@ -116,6 +137,10 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _welcome(home),
+              if (showRisk) ...[
+                const SizedBox(height: 12),
+                _riskBanner(context, riskLevel),
+              ],
               const SizedBox(height: 16),
               OverviewBoard(
                 icon: LucideIcons.bell,
@@ -225,6 +250,80 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage> {
           ],
         ),
       ],
+    );
+  }
+
+  Widget _riskBanner(BuildContext context, String level) {
+    final theme = Theme.of(context);
+    final colors = statusColors(riskTone(level), theme);
+    final normalized = level.toLowerCase();
+    final low = normalized == 'low';
+    final message = switch (normalized) {
+      'high' => 'You need extra support right now. Your adviser or guidance counselor can help.',
+      'moderate' => 'Some risk factors are flagged. Your adviser can help you get back on track.',
+      _ => 'No risk factors are flagged right now. Keep it up.',
+    };
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.background,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.foreground.withValues(alpha: 0.24)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.foreground.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              low ? LucideIcons.shieldCheck : LucideIcons.triangleAlert,
+              size: 20,
+              color: colors.foreground,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Risk level',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.4,
+                          color: zMutedInk(context),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    RiskBadge(level: level),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  message,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: zInk(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -403,14 +502,24 @@ class _StudentGradesState extends ConsumerState<StudentGradesPage> {
 
   Widget _list(BuildContext context, PortalGrades data, String query) {
     final theme = Theme.of(context);
-    final grades = data.grades
-        .where((g) => query.isEmpty || g.subjectName.toLowerCase().contains(query))
-        .toList()
-      ..sort(
-        (a, b) => _descending
-            ? b.subjectName.toLowerCase().compareTo(a.subjectName.toLowerCase())
-            : a.subjectName.toLowerCase().compareTo(b.subjectName.toLowerCase()),
-      );
+    final termNumber =
+        data.term?.termNumber ?? portalScopeTerm(ref)?.termNumber;
+    final grades =
+        data.grades
+            .where(
+              (g) =>
+                  query.isEmpty || g.subjectName.toLowerCase().contains(query),
+            )
+            .toList()
+          ..sort(
+            (a, b) => _descending
+                ? b.subjectName.toLowerCase().compareTo(
+                    a.subjectName.toLowerCase(),
+                  )
+                : a.subjectName.toLowerCase().compareTo(
+                    b.subjectName.toLowerCase(),
+                  ),
+          );
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
@@ -427,7 +536,10 @@ class _StudentGradesState extends ConsumerState<StudentGradesPage> {
                 Expanded(
                   child: Text(
                     'Showing ${grades.length} subjects',
-                    style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
                 TextButton.icon(
@@ -439,7 +551,10 @@ class _StudentGradesState extends ConsumerState<StudentGradesPage> {
                   ),
                   style: TextButton.styleFrom(
                     foregroundColor: theme.colorScheme.onSurface,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 0,
+                    ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     visualDensity: VisualDensity.compact,
@@ -455,7 +570,9 @@ class _StudentGradesState extends ConsumerState<StudentGradesPage> {
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: ZEmpty(
                 icon: Icons.grade_outlined,
-                title: data.grades.isEmpty ? 'No subjects yet' : 'No subjects match',
+                title: data.grades.isEmpty
+                    ? 'No subjects yet'
+                    : 'No subjects match',
                 subtitle: data.grades.isEmpty
                     ? 'No published subjects for this term. Ask the school office to check your section schedule.'
                     : 'Try a different search.',
@@ -472,6 +589,7 @@ class _StudentGradesState extends ConsumerState<StudentGradesPage> {
                 final grade = grades[index];
                 return PortalGradeCard(
                   grade: grade,
+                  termNumber: termNumber,
                   onTap: () => context.push(
                     '/student/grades/${Uri.encodeComponent(grade.subjectId)}',
                     extra: grade.subjectName,
@@ -492,7 +610,8 @@ class _StudentGradesState extends ConsumerState<StudentGradesPage> {
 class StudentAttendancePage extends ConsumerStatefulWidget {
   const StudentAttendancePage({super.key});
   @override
-  ConsumerState<StudentAttendancePage> createState() => _StudentAttendanceState();
+  ConsumerState<StudentAttendancePage> createState() =>
+      _StudentAttendanceState();
 }
 
 class _StudentAttendanceState extends ConsumerState<StudentAttendancePage> {
@@ -621,14 +740,23 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendancePage> {
   Widget _list(BuildContext context, PortalAttendance data, String query) {
     final theme = Theme.of(context);
     final s = data.summary;
-    final bySubject = data.bySubject
-        .where((sub) => query.isEmpty || sub.subjectName.toLowerCase().contains(query))
-        .toList()
-      ..sort(
-        (a, b) => _descending
-            ? b.subjectName.toLowerCase().compareTo(a.subjectName.toLowerCase())
-            : a.subjectName.toLowerCase().compareTo(b.subjectName.toLowerCase()),
-      );
+    final bySubject =
+        data.bySubject
+            .where(
+              (sub) =>
+                  query.isEmpty ||
+                  sub.subjectName.toLowerCase().contains(query),
+            )
+            .toList()
+          ..sort(
+            (a, b) => _descending
+                ? b.subjectName.toLowerCase().compareTo(
+                    a.subjectName.toLowerCase(),
+                  )
+                : a.subjectName.toLowerCase().compareTo(
+                    b.subjectName.toLowerCase(),
+                  ),
+          );
 
     return SliverMainAxisGroup(
       slivers: [
@@ -646,7 +774,10 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendancePage> {
                 Expanded(
                   child: Text(
                     'Showing ${bySubject.length} classes',
-                    style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
                 TextButton.icon(
@@ -658,7 +789,10 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendancePage> {
                   ),
                   style: TextButton.styleFrom(
                     foregroundColor: theme.colorScheme.onSurface,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 0,
+                    ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     visualDensity: VisualDensity.compact,
@@ -681,15 +815,17 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendancePage> {
                   title: sub.subjectName,
                   subtitle:
                       sub.teacherName != null && sub.teacherName!.isNotEmpty
-                          ? sub.teacherName!
-                          : sub.subjectCode,
+                      ? sub.teacherName!
+                      : sub.subjectCode,
                   trailing: ZStatusPill(
-                    text: sub.hasMarks ? '${sub.percent}%' : 'No marks',
+                    text: sub.hasMarks
+                        ? '${attendancePercentLabel(sub.rate)}%'
+                        : 'No marks',
                     tone: !sub.hasMarks
                         ? StatusTone.neutral
-                        : sub.percent < 80
-                            ? StatusTone.red
-                            : StatusTone.green,
+                        : sub.rate < 0.8
+                        ? StatusTone.red
+                        : StatusTone.green,
                     label: 'Present rate',
                   ),
                   footer: sub.hasMarks ? '' : 'No attendance marks yet',
@@ -715,7 +851,9 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendancePage> {
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: ZEmpty(
                 icon: Icons.calendar_month_outlined,
-                title: data.bySubject.isEmpty ? 'No classes yet' : 'No matching classes',
+                title: data.bySubject.isEmpty
+                    ? 'No classes yet'
+                    : 'No matching classes',
                 subtitle: data.bySubject.isEmpty
                     ? 'No published classes for this term. Ask the school office to check your section schedule.'
                     : 'Try a different search.',
@@ -760,11 +898,13 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
     final end = term?.endDate;
     if (start != null) {
       final parsed = DateTime.tryParse(start);
-      if (parsed != null) first = DateTime.utc(parsed.year, parsed.month, parsed.day);
+      if (parsed != null)
+        first = DateTime.utc(parsed.year, parsed.month, parsed.day);
     }
     if (end != null) {
       final parsed = DateTime.tryParse(end);
-      if (parsed != null) last = DateTime.utc(parsed.year, parsed.month, parsed.day);
+      if (parsed != null)
+        last = DateTime.utc(parsed.year, parsed.month, parsed.day);
     }
     return (first, last);
   }
@@ -904,13 +1044,16 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
     final (first, last) = _bounds(portalScopeTerm(ref));
 
     final searchMatches = data.slots
-        .where((s) => query.isEmpty || s.subjectName.toLowerCase().contains(query))
+        .where(
+          (s) => query.isEmpty || s.subjectName.toLowerCase().contains(query),
+        )
         .toList();
     final daySlots = searchMatches.where((s) => s.day == day).toList()
       ..sort((a, b) => a.period.compareTo(b.period));
 
     bool completed(PortalScheduleSlot slot) {
-      final window = config != null &&
+      final window =
+          config != null &&
               slot.period >= 0 &&
               slot.period < config.periods.length
           ? config.periods[slot.period]
@@ -943,7 +1086,11 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
               hasEvent: (date) =>
                   data.slots.any((slot) => slot.day == date.weekday),
               onChanged: (date) => setState(
-                () => _selectedDate = DateTime.utc(date.year, date.month, date.day),
+                () => _selectedDate = DateTime.utc(
+                  date.year,
+                  date.month,
+                  date.day,
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -990,17 +1137,17 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
                 title: data.slots.isEmpty
                     ? 'No classes yet'
                     : query.isNotEmpty
-                        ? 'No classes match'
-                        : _classFilter == 'All'
-                            ? 'No classes'
-                            : 'No ${_classFilter.toLowerCase()} classes',
+                    ? 'No classes match'
+                    : _classFilter == 'All'
+                    ? 'No classes'
+                    : 'No ${_classFilter.toLowerCase()} classes',
                 subtitle: data.slots.isEmpty
                     ? 'No published classes for this term. Ask the school office to check your section schedule.'
                     : query.isNotEmpty
-                        ? 'Try a different search.'
-                        : _classFilter != 'All'
-                            ? 'No ${_classFilter.toLowerCase()} classes for this date.'
-                            : 'No scheduled classes on ${const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][day - 1]}.',
+                    ? 'Try a different search.'
+                    : _classFilter != 'All'
+                    ? 'No ${_classFilter.toLowerCase()} classes for this date.'
+                    : 'No scheduled classes on ${const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][day - 1]}.',
               )
             else
               for (final slot in filtered) ...[
@@ -1018,7 +1165,8 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
     PortalScheduleSlot slot,
     SchoolDayConfig? config,
   ) {
-    final window = config != null &&
+    final window =
+        config != null &&
             slot.period >= 0 &&
             slot.period < config.periods.length
         ? config.periods[slot.period]
@@ -1046,6 +1194,7 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
 
 class StudentModulesPage extends ConsumerStatefulWidget {
   const StudentModulesPage({super.key, this.kind});
+
   /// `adm` opens the ADM Modules desk (ADM learners only).
   final String? kind;
   @override
@@ -1211,23 +1360,34 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage> {
       children: [
         TextSpan(
           text: '\n$label',
-          style: TextStyle(fontWeight: FontWeight.w400, color: zMutedInk(context)),
+          style: TextStyle(
+            fontWeight: FontWeight.w400,
+            color: zMutedInk(context),
+          ),
         ),
       ],
     ),
     textAlign: TextAlign.center,
-    style: const TextStyle(fontSize: 12, height: 1.6, fontWeight: FontWeight.w600),
+    style: const TextStyle(
+      fontSize: 12,
+      height: 1.6,
+      fontWeight: FontWeight.w600,
+    ),
   );
 
   Widget _list(BuildContext context, PortalModules data, String query) {
-    final activeTermId =
-        ref.watch(portalTermsResultProvider).asData?.value.activeTermId;
+    final activeTermId = ref
+        .watch(portalTermsResultProvider)
+        .asData
+        ?.value
+        .activeTermId;
     final selectedTermId = ref.watch(portalTermIdProvider);
     // Historical terms stay read-only; answers only belong to the open term.
-    final canSubmit =
-        selectedTermId == null || selectedTermId == activeTermId;
+    final canSubmit = selectedTermId == null || selectedTermId == activeTermId;
     final modules = data.modules
-        .where((m) => query.isEmpty || m.moduleName.toLowerCase().contains(query))
+        .where(
+          (m) => query.isEmpty || m.moduleName.toLowerCase().contains(query),
+        )
         .toList();
     if (modules.isEmpty) {
       return SliverFillRemaining(
@@ -1236,7 +1396,9 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage> {
           child: ZEmpty(
             icon: Icons.folder_shared_outlined,
             title: data.modules.isEmpty
-                ? (_admOnly ? 'No ADM modules released yet' : 'No modules released yet')
+                ? (_admOnly
+                      ? 'No ADM modules released yet'
+                      : 'No modules released yet')
                 : 'No modules match',
             subtitle: data.modules.isEmpty ? null : 'Try a different search.',
           ),
@@ -1256,11 +1418,11 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage> {
                 module: m,
                 onSubmit: canSubmit
                     ? () => showModalBottomSheet(
-                          context: context,
-                          isScrollControlled: true,
-                          showDragHandle: true,
-                          builder: (_) => ModuleSubmissionSheet(module: m),
-                        )
+                        context: context,
+                        isScrollControlled: true,
+                        showDragHandle: true,
+                        builder: (_) => ModuleSubmissionSheet(module: m),
+                      )
                     : null,
               );
             },
@@ -1276,7 +1438,11 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage> {
                   IconButton(
                     tooltip: 'Previous page',
                     onPressed: data.page > 1
-                        ? () => ref.read(portalModulePageProvider.notifier).state = data.page - 1
+                        ? () =>
+                              ref
+                                      .read(portalModulePageProvider.notifier)
+                                      .state =
+                                  data.page - 1
                         : null,
                     icon: const Icon(Icons.chevron_left),
                   ),
@@ -1284,7 +1450,11 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage> {
                   IconButton(
                     tooltip: 'Next page',
                     onPressed: data.page < data.totalPages
-                        ? () => ref.read(portalModulePageProvider.notifier).state = data.page + 1
+                        ? () =>
+                              ref
+                                      .read(portalModulePageProvider.notifier)
+                                      .state =
+                                  data.page + 1
                         : null,
                     icon: const Icon(Icons.chevron_right),
                   ),
@@ -1420,9 +1590,15 @@ class _StudentSessionsState extends ConsumerState<StudentSessionsPage> {
     );
   }
 
-  Widget _list(BuildContext context, List<PortalSession> sessions, String query) {
+  Widget _list(
+    BuildContext context,
+    List<PortalSession> sessions,
+    String query,
+  ) {
     final filtered = sessions
-        .where((s) => query.isEmpty || s.sessionType.toLowerCase().contains(query))
+        .where(
+          (s) => query.isEmpty || s.sessionType.toLowerCase().contains(query),
+        )
         .toList();
     if (filtered.isEmpty) {
       return SliverFillRemaining(
@@ -1450,15 +1626,25 @@ class _StudentSessionsState extends ConsumerState<StudentSessionsPage> {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                Icon(s.track == 'ADM' ? Icons.family_restroom : Icons.support_agent, size: 20),
+                Icon(
+                  s.track == 'ADM'
+                      ? Icons.family_restroom
+                      : Icons.support_agent,
+                  size: 20,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        s.track == 'ADM' ? 'Parent conference' : s.sessionType.replaceAll('_', ' '),
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        s.track == 'ADM'
+                            ? 'Parent conference'
+                            : s.sessionType.replaceAll('_', ' '),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       Text(
                         '${formatPortalDate(s.scheduledAt)} · ${s.venue.isEmpty ? 'Venue TBA' : s.venue}',

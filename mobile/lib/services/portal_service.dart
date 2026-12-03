@@ -50,7 +50,11 @@ void markPortalFresh() {
 
 bool get _freshBurst => _freshUntil?.isAfter(DateTime.now()) ?? false;
 
-Future<Map<String, dynamic>> _get(Ref ref, String path, {Map<String, dynamic>? query}) async {
+Future<Map<String, dynamic>> _get(
+  Ref ref,
+  String path, {
+  Map<String, dynamic>? query,
+}) async {
   final api = ref.watch(apiClientProvider);
   try {
     final res = await api.dio.get(
@@ -68,7 +72,9 @@ Future<Map<String, dynamic>> _get(Ref ref, String path, {Map<String, dynamic>? q
 
 // ---- Student -------------------------------------------------------------
 
-final studentMeProvider = FutureProvider.autoDispose<PortalLearner>((ref) async {
+final studentMeProvider = FutureProvider.autoDispose<PortalLearner>((
+  ref,
+) async {
   final data = await _get(ref, '/api/student/me', query: _termQuery(ref));
   final learner = data['learner'];
   if (learner is! Map) {
@@ -83,32 +89,61 @@ final studentMeProvider = FutureProvider.autoDispose<PortalLearner>((ref) async 
   return PortalLearner.fromJson(Map<String, dynamic>.from(learner));
 });
 
-final studentTermsProvider = FutureProvider.autoDispose<List<PortalTerm>>((ref) async {
+final studentTermsProvider = FutureProvider.autoDispose<List<PortalTerm>>((
+  ref,
+) async {
   final data = await _get(ref, '/api/student/terms');
-  return [for (final t in (data['terms'] as List? ?? [])) PortalTerm.fromJson(Map<String, dynamic>.from(t as Map))];
+  return [
+    for (final t in (data['terms'] as List? ?? []))
+      PortalTerm.fromJson(Map<String, dynamic>.from(t as Map)),
+  ];
 });
 
 final studentHomeProvider = FutureProvider.autoDispose<PortalHome>((ref) async {
-  return PortalHome.fromJson(await _get(ref, '/api/student/home', query: _termQuery(ref)));
-});
-
-final studentGradesProvider = FutureProvider.autoDispose<PortalGrades>((ref) async {
-  return PortalGrades.fromJson(await _get(ref, '/api/student/grades', query: _termQuery(ref)));
-});
-
-/// One subject's assessment record (read-only Grade Record).
-final studentSubjectRecordProvider =
-    FutureProvider.autoDispose.family<PortalSubjectRecord, String>((ref, subjectId) async {
-  return PortalSubjectRecord.fromJson(
-    await _get(
-      ref,
-      '/api/student/subjects/${Uri.encodeComponent(subjectId)}/record',
-      query: _termQuery(ref),
-    ),
+  return PortalHome.fromJson(
+    await _get(ref, '/api/student/home', query: _termQuery(ref)),
   );
 });
 
-final studentAttendanceProvider = FutureProvider.autoDispose<PortalAttendance>((ref) async {
+/// The learner's live risk level — the same engine value the intervention
+/// desks show. `/api/risk/students/:id` already lets a student read their own
+/// row (`isSelf` in riskLookups.service), so the overview needs no new API.
+/// It is always computed for the server's active term; the page hides it while
+/// an older term is being browsed.
+final studentRiskLevelProvider = FutureProvider.autoDispose
+    .family<String?, String>((ref, studentId) async {
+      if (studentId.isEmpty) return null;
+      final data = await _get(
+        ref,
+        '/api/risk/students/${Uri.encodeComponent(studentId)}',
+      );
+      final level = (data['riskLevel'] ?? '').toString().trim();
+      return level.isEmpty ? null : level;
+    });
+
+final studentGradesProvider = FutureProvider.autoDispose<PortalGrades>((
+  ref,
+) async {
+  return PortalGrades.fromJson(
+    await _get(ref, '/api/student/grades', query: _termQuery(ref)),
+  );
+});
+
+/// One subject's assessment record (read-only Grade Record).
+final studentSubjectRecordProvider = FutureProvider.autoDispose
+    .family<PortalSubjectRecord, String>((ref, subjectId) async {
+      return PortalSubjectRecord.fromJson(
+        await _get(
+          ref,
+          '/api/student/subjects/${Uri.encodeComponent(subjectId)}/record',
+          query: _termQuery(ref),
+        ),
+      );
+    });
+
+final studentAttendanceProvider = FutureProvider.autoDispose<PortalAttendance>((
+  ref,
+) async {
   final base = PortalAttendance.fromJson(
     await _get(ref, '/api/student/attendance', query: _termQuery(ref)),
   );
@@ -162,54 +197,69 @@ final studentAttendanceProvider = FutureProvider.autoDispose<PortalAttendance>((
 });
 
 /// One subject's attendance record (summary, log, heatmap).
-final studentSubjectAttendanceProvider =
-    FutureProvider.autoDispose.family<PortalSubjectAttendanceDetail, String>((ref, subjectId) async {
-  return PortalSubjectAttendanceDetail.fromJson(
-    await _get(
-      ref,
-      '/api/student/subjects/${Uri.encodeComponent(subjectId)}/attendance',
-      query: _termQuery(ref),
-    ),
-  );
-});
+final studentSubjectAttendanceProvider = FutureProvider.autoDispose
+    .family<PortalSubjectAttendanceDetail, String>((ref, subjectId) async {
+      return PortalSubjectAttendanceDetail.fromJson(
+        await _get(
+          ref,
+          '/api/student/subjects/${Uri.encodeComponent(subjectId)}/attendance',
+          query: _termQuery(ref),
+        ),
+      );
+    });
 
 /// One subject's attendance record with elapsed-meetup totals. The teacher
 /// Student Profile gets these from its own endpoint; the portal rebuilds them
 /// from the published timetable and this subject's heatmap/log.
-final studentSubjectAttendanceViewProvider =
-    FutureProvider.autoDispose.family<PortalSubjectAttendanceDetail, String>((ref, subjectId) async {
-  final detail = await ref.watch(studentSubjectAttendanceProvider(subjectId).future);
-  List<PortalScheduleSlot> slots = const [];
-  try {
-    slots = (await ref.watch(studentScheduleProvider.future)).slots;
-  } catch (_) {
-    // Offline without a saved schedule: the heatmap fallback still counts one
-    // meetup per scheduled day.
-  }
-  return withMeetupAttendance(detail, slots);
-});
+final studentSubjectAttendanceViewProvider = FutureProvider.autoDispose
+    .family<PortalSubjectAttendanceDetail, String>((ref, subjectId) async {
+      final detail = await ref.watch(
+        studentSubjectAttendanceProvider(subjectId).future,
+      );
+      List<PortalScheduleSlot> slots = const [];
+      try {
+        slots = (await ref.watch(studentScheduleProvider.future)).slots;
+      } catch (_) {
+        // Offline without a saved schedule: the heatmap fallback still counts one
+        // meetup per scheduled day.
+      }
+      return withMeetupAttendance(detail, slots);
+    });
 
-final studentScheduleProvider = FutureProvider.autoDispose<PortalSchedule>((ref) async {
-  return PortalSchedule.fromJson(await _get(ref, '/api/student/schedule', query: _termQuery(ref)));
-});
-
-final studentSessionsProvider = FutureProvider.autoDispose<List<PortalSession>>((ref) async {
-  final data = await _get(ref, '/api/student/sessions');
-  return [for (final s in (data['sessions'] as List? ?? [])) PortalSession.fromJson(Map<String, dynamic>.from(s as Map))];
-});
-
-final studentModulesProvider =
-    FutureProvider.autoDispose.family<PortalModules, String?>((ref, kind) async {
-  final page = ref.watch(portalModulePageProvider);
-  return PortalModules.fromJson(
-    await _get(ref, '/api/student/modules', query: {
-      ..._termQuery(ref),
-      'page': page,
-      'pageSize': 15,
-      'kind': ?kind,
-    }),
+final studentScheduleProvider = FutureProvider.autoDispose<PortalSchedule>((
+  ref,
+) async {
+  return PortalSchedule.fromJson(
+    await _get(ref, '/api/student/schedule', query: _termQuery(ref)),
   );
 });
+
+final studentSessionsProvider = FutureProvider.autoDispose<List<PortalSession>>(
+  (ref) async {
+    final data = await _get(ref, '/api/student/sessions');
+    return [
+      for (final s in (data['sessions'] as List? ?? []))
+        PortalSession.fromJson(Map<String, dynamic>.from(s as Map)),
+    ];
+  },
+);
+
+final studentModulesProvider = FutureProvider.autoDispose
+    .family<PortalModules, String?>((ref, kind) async {
+      final page = ref.watch(portalModulePageProvider);
+      return PortalModules.fromJson(
+        await _get(
+          ref,
+          '/api/student/modules',
+          query: {
+            ..._termQuery(ref),
+            'page': page,
+            'pageSize': 15,
+            'kind': ?kind,
+          },
+        ),
+      );
+    });
 
 // ---- Portal scope (term breadcrumbs + parent child picker) ---------------
 
@@ -221,28 +271,32 @@ class PortalTermsResult {
   const PortalTermsResult({required this.terms, this.activeTermId});
 }
 
-final portalTermsResultProvider = FutureProvider.autoDispose<PortalTermsResult>((ref) async {
-  final role = ref.watch(authProvider).role;
-  final childId = role == 'parent' ? ref.watch(selectedChildProvider) : null;
-  if (role == 'parent' && childId == null) {
-    return const PortalTermsResult(terms: []);
-  }
-  final path = role == 'parent'
-      ? '/api/parent/children/$childId/terms'
-      : '/api/student/terms';
-  final data = await _get(ref, path);
-  return PortalTermsResult(
-    terms: [
-      for (final t in (data['terms'] as List? ?? []))
-        PortalTerm.fromJson(Map<String, dynamic>.from(t as Map)),
-    ],
-    activeTermId: data['activeTermId']?.toString(),
-  );
-});
+final portalTermsResultProvider = FutureProvider.autoDispose<PortalTermsResult>(
+  (ref) async {
+    final role = ref.watch(authProvider).role;
+    final childId = role == 'parent' ? ref.watch(selectedChildProvider) : null;
+    if (role == 'parent' && childId == null) {
+      return const PortalTermsResult(terms: []);
+    }
+    final path = role == 'parent'
+        ? '/api/parent/children/$childId/terms'
+        : '/api/student/terms';
+    final data = await _get(ref, path);
+    return PortalTermsResult(
+      terms: [
+        for (final t in (data['terms'] as List? ?? []))
+          PortalTerm.fromJson(Map<String, dynamic>.from(t as Map)),
+      ],
+      activeTermId: data['activeTermId']?.toString(),
+    );
+  },
+);
 
 /// Term currently shown: the one picked from the drawer, else the server's
 /// active term, else the newest term the learner has.
-final portalScopeProvider = Provider.autoDispose<AsyncValue<PortalTerm?>>((ref) {
+final portalScopeProvider = Provider.autoDispose<AsyncValue<PortalTerm?>>((
+  ref,
+) {
   final wanted = ref.watch(portalTermIdProvider);
   return ref.watch(portalTermsResultProvider).whenData((result) {
     final target = wanted ?? result.activeTermId;
@@ -259,21 +313,26 @@ PortalTerm? portalScopeTerm(WidgetRef ref) =>
 
 // ---- Parent --------------------------------------------------------------
 
-final parentChildrenProvider = FutureProvider.autoDispose<List<PortalChild>>((ref) async {
+final parentChildrenProvider = FutureProvider.autoDispose<List<PortalChild>>((
+  ref,
+) async {
   final data = await _get(ref, '/api/parent/children');
-  return [for (final c in (data['children'] as List? ?? [])) PortalChild.fromJson(Map<String, dynamic>.from(c as Map))];
+  return [
+    for (final c in (data['children'] as List? ?? []))
+      PortalChild.fromJson(Map<String, dynamic>.from(c as Map)),
+  ];
 });
 
 /// Pending LRN link requests filed by this guardian (approved links become
 /// children). Polled by the parent overview while a request is waiting.
 final parentLinkRequestsProvider =
     FutureProvider.autoDispose<List<PortalLinkRequest>>((ref) async {
-  final data = await _get(ref, '/api/parent/link-requests');
-  return [
-    for (final r in (data['requests'] as List? ?? []))
-      PortalLinkRequest.fromJson(Map<String, dynamic>.from(r as Map)),
-  ];
-});
+      final data = await _get(ref, '/api/parent/link-requests');
+      return [
+        for (final r in (data['requests'] as List? ?? []))
+          PortalLinkRequest.fromJson(Map<String, dynamic>.from(r as Map)),
+      ];
+    });
 
 /// File an LRN link request; the administrator approves it from the school
 /// desk, after which [parentChildrenProvider] starts returning the learner.
@@ -299,13 +358,14 @@ Future<void> requestParentLink(
 Future<void> cancelParentLink(WidgetRef ref, String id) async {
   final api = ref.read(apiClientProvider);
   try {
-    await api.dio.delete('/api/parent/link-requests/${Uri.encodeComponent(id)}');
+    await api.dio.delete(
+      '/api/parent/link-requests/${Uri.encodeComponent(id)}',
+    );
   } on DioException catch (e) {
     throw api.toApiException(e);
   }
   ref.invalidate(parentLinkRequestsProvider);
 }
-
 
 /// The guardian's own identity for the account panel (name/email only).
 final parentMeProvider = FutureProvider.autoDispose<PortalParent?>((ref) async {
@@ -348,131 +408,169 @@ void selectPortalChild(WidgetRef ref, String childId) {
   ref.read(_storedChildIdProvider.notifier).state = childId;
 }
 
-final parentHomeProvider = FutureProvider.autoDispose.family<PortalHome, String>((ref, childId) async {
-  return PortalHome.fromJson(await _get(ref, '/api/parent/children/$childId/home', query: _termQuery(ref)));
-});
+final parentHomeProvider = FutureProvider.autoDispose
+    .family<PortalHome, String>((ref, childId) async {
+      return PortalHome.fromJson(
+        await _get(
+          ref,
+          '/api/parent/children/$childId/home',
+          query: _termQuery(ref),
+        ),
+      );
+    });
 
-final parentGradesProvider = FutureProvider.autoDispose.family<PortalGrades, String>((ref, childId) async {
-  return PortalGrades.fromJson(await _get(ref, '/api/parent/children/$childId/grades', query: _termQuery(ref)));
-});
+final parentGradesProvider = FutureProvider.autoDispose
+    .family<PortalGrades, String>((ref, childId) async {
+      return PortalGrades.fromJson(
+        await _get(
+          ref,
+          '/api/parent/children/$childId/grades',
+          query: _termQuery(ref),
+        ),
+      );
+    });
 
 /// Child + subject key for the shared Grade Record / Attendance Record screens.
 typedef ParentSubjectKey = ({String childId, String subjectId});
 
 /// One child's assessment record for a subject (read-only Grade Record).
-final parentSubjectRecordProvider =
-    FutureProvider.autoDispose.family<PortalSubjectRecord, ParentSubjectKey>(
-        (ref, key) async {
-  return PortalSubjectRecord.fromJson(
-    await _get(
-      ref,
-      '/api/parent/children/${Uri.encodeComponent(key.childId)}/subjects/'
-      '${Uri.encodeComponent(key.subjectId)}/record',
-      query: _termQuery(ref),
-    ),
-  );
-});
-
-/// One child's attendance record for a subject (summary, log, heatmap).
-final parentSubjectAttendanceProvider =
-    FutureProvider.autoDispose.family<PortalSubjectAttendanceDetail, ParentSubjectKey>(
-        (ref, key) async {
-  return PortalSubjectAttendanceDetail.fromJson(
-    await _get(
-      ref,
-      '/api/parent/children/${Uri.encodeComponent(key.childId)}/subjects/'
-      '${Uri.encodeComponent(key.subjectId)}/attendance',
-      query: _termQuery(ref),
-    ),
-  );
-});
-
-/// One child subject's attendance record with elapsed-meetup totals.
-final parentSubjectAttendanceViewProvider =
-    FutureProvider.autoDispose.family<PortalSubjectAttendanceDetail, ParentSubjectKey>(
-        (ref, key) async {
-  final detail = await ref.watch(parentSubjectAttendanceProvider(key).future);
-  List<PortalScheduleSlot> slots = const [];
-  try {
-    slots = (await ref.watch(parentScheduleProvider(key.childId).future)).slots;
-  } catch (_) {
-    // Offline without a saved schedule: fall back to one meetup per day.
-  }
-  return withMeetupAttendance(detail, slots);
-});
-
-final parentAttendanceProvider = FutureProvider.autoDispose.family<PortalAttendance, String>((ref, childId) async {
-  final base = PortalAttendance.fromJson(
-    await _get(ref, '/api/parent/children/$childId/attendance', query: _termQuery(ref)),
-  );
-  List<PortalScheduleSlot> slots = const [];
-  try {
-    slots = PortalSchedule.fromJson(
-      await _get(
-        ref,
-        '/api/parent/children/$childId/schedule',
-        query: _termQuery(ref),
-      ),
-    ).slots;
-  } catch (_) {
-    // Offline without a saved schedule: fall back to one meetup per day.
-  }
-  final entries = base.bySubject.map((subject) async {
-    try {
-      final detail = PortalSubjectAttendanceDetail.fromJson(
+final parentSubjectRecordProvider = FutureProvider.autoDispose
+    .family<PortalSubjectRecord, ParentSubjectKey>((ref, key) async {
+      return PortalSubjectRecord.fromJson(
         await _get(
           ref,
-          '/api/parent/children/$childId/subjects/'
-          '${Uri.encodeComponent(subject.subjectId)}/attendance',
+          '/api/parent/children/${Uri.encodeComponent(key.childId)}/subjects/'
+          '${Uri.encodeComponent(key.subjectId)}/record',
           query: _termQuery(ref),
         ),
       );
-      return MapEntry<String, PortalSubjectAttendanceDetail?>(
-        subject.subjectId,
-        withMeetupAttendance(detail, slots),
+    });
+
+/// One child's attendance record for a subject (summary, log, heatmap).
+final parentSubjectAttendanceProvider = FutureProvider.autoDispose
+    .family<PortalSubjectAttendanceDetail, ParentSubjectKey>((ref, key) async {
+      return PortalSubjectAttendanceDetail.fromJson(
+        await _get(
+          ref,
+          '/api/parent/children/${Uri.encodeComponent(key.childId)}/subjects/'
+          '${Uri.encodeComponent(key.subjectId)}/attendance',
+          query: _termQuery(ref),
+        ),
       );
-    } catch (_) {
-      return MapEntry<String, PortalSubjectAttendanceDetail?>(
-        subject.subjectId,
-        null,
+    });
+
+/// One child subject's attendance record with elapsed-meetup totals.
+final parentSubjectAttendanceViewProvider = FutureProvider.autoDispose
+    .family<PortalSubjectAttendanceDetail, ParentSubjectKey>((ref, key) async {
+      final detail = await ref.watch(
+        parentSubjectAttendanceProvider(key).future,
       );
-    }
-  });
-  final results = await Future.wait(entries);
-  final details = <String, PortalSubjectAttendanceDetail>{
-    for (final entry in results)
-      if (entry.value != null) entry.key: entry.value!,
-  };
-  final subjects = [
-    for (final subject in base.bySubject)
-      withMeetupSubjectSummary(subject, details[subject.subjectId]),
-  ];
-  return PortalAttendance(
-    term: base.term,
-    summary: meetupOverallSummary(subjects),
-    bySubject: subjects,
-    recent: base.recent,
-  );
-});
+      List<PortalScheduleSlot> slots = const [];
+      try {
+        slots = (await ref.watch(parentScheduleProvider(key.childId).future))
+            .slots;
+      } catch (_) {
+        // Offline without a saved schedule: fall back to one meetup per day.
+      }
+      return withMeetupAttendance(detail, slots);
+    });
 
-final parentScheduleProvider = FutureProvider.autoDispose.family<PortalSchedule, String>((ref, childId) async {
-  return PortalSchedule.fromJson(await _get(ref, '/api/parent/children/$childId/schedule', query: _termQuery(ref)));
-});
+final parentAttendanceProvider = FutureProvider.autoDispose
+    .family<PortalAttendance, String>((ref, childId) async {
+      final base = PortalAttendance.fromJson(
+        await _get(
+          ref,
+          '/api/parent/children/$childId/attendance',
+          query: _termQuery(ref),
+        ),
+      );
+      List<PortalScheduleSlot> slots = const [];
+      try {
+        slots = PortalSchedule.fromJson(
+          await _get(
+            ref,
+            '/api/parent/children/$childId/schedule',
+            query: _termQuery(ref),
+          ),
+        ).slots;
+      } catch (_) {
+        // Offline without a saved schedule: fall back to one meetup per day.
+      }
+      final entries = base.bySubject.map((subject) async {
+        try {
+          final detail = PortalSubjectAttendanceDetail.fromJson(
+            await _get(
+              ref,
+              '/api/parent/children/$childId/subjects/'
+              '${Uri.encodeComponent(subject.subjectId)}/attendance',
+              query: _termQuery(ref),
+            ),
+          );
+          return MapEntry<String, PortalSubjectAttendanceDetail?>(
+            subject.subjectId,
+            withMeetupAttendance(detail, slots),
+          );
+        } catch (_) {
+          return MapEntry<String, PortalSubjectAttendanceDetail?>(
+            subject.subjectId,
+            null,
+          );
+        }
+      });
+      final results = await Future.wait(entries);
+      final details = <String, PortalSubjectAttendanceDetail>{
+        for (final entry in results)
+          if (entry.value != null) entry.key: entry.value!,
+      };
+      final subjects = [
+        for (final subject in base.bySubject)
+          withMeetupSubjectSummary(subject, details[subject.subjectId]),
+      ];
+      return PortalAttendance(
+        term: base.term,
+        summary: meetupOverallSummary(subjects),
+        bySubject: subjects,
+        recent: base.recent,
+      );
+    });
 
-final parentSessionsProvider = FutureProvider.autoDispose.family<List<PortalSession>, String>((ref, childId) async {
-  final data = await _get(ref, '/api/parent/children/$childId/sessions');
-  return [for (final s in (data['sessions'] as List? ?? [])) PortalSession.fromJson(Map<String, dynamic>.from(s as Map))];
-});
+final parentScheduleProvider = FutureProvider.autoDispose
+    .family<PortalSchedule, String>((ref, childId) async {
+      return PortalSchedule.fromJson(
+        await _get(
+          ref,
+          '/api/parent/children/$childId/schedule',
+          query: _termQuery(ref),
+        ),
+      );
+    });
 
-final parentModulesProvider = FutureProvider.autoDispose.family<PortalModules, String>((ref, childId) async {
-  final page = ref.watch(portalModulePageProvider);
-  return PortalModules.fromJson(
-    await _get(ref, '/api/parent/children/$childId/modules',
-        query: {..._termQuery(ref), 'page': page, 'pageSize': 15}),
-  );
-});
+final parentSessionsProvider = FutureProvider.autoDispose
+    .family<List<PortalSession>, String>((ref, childId) async {
+      final data = await _get(ref, '/api/parent/children/$childId/sessions');
+      return [
+        for (final s in (data['sessions'] as List? ?? []))
+          PortalSession.fromJson(Map<String, dynamic>.from(s as Map)),
+      ];
+    });
 
-final parentTermsProvider = FutureProvider.autoDispose.family<List<PortalTerm>, String>((ref, childId) async {
-  final data = await _get(ref, '/api/parent/children/$childId/terms');
-  return [for (final t in (data['terms'] as List? ?? [])) PortalTerm.fromJson(Map<String, dynamic>.from(t as Map))];
-});
+final parentModulesProvider = FutureProvider.autoDispose
+    .family<PortalModules, String>((ref, childId) async {
+      final page = ref.watch(portalModulePageProvider);
+      return PortalModules.fromJson(
+        await _get(
+          ref,
+          '/api/parent/children/$childId/modules',
+          query: {..._termQuery(ref), 'page': page, 'pageSize': 15},
+        ),
+      );
+    });
+
+final parentTermsProvider = FutureProvider.autoDispose
+    .family<List<PortalTerm>, String>((ref, childId) async {
+      final data = await _get(ref, '/api/parent/children/$childId/terms');
+      return [
+        for (final t in (data['terms'] as List? ?? []))
+          PortalTerm.fromJson(Map<String, dynamic>.from(t as Map)),
+      ];
+    });

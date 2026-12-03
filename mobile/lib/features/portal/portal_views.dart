@@ -2,12 +2,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
-import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/notifications.dart';
-import '../../core/session.dart';
 import '../../shared/models.dart';
 import '../../shared/widgets.dart';
 import '../../shared/identity_tile.dart';
@@ -488,42 +484,4 @@ Future<void> _open(String url) async {
   await launchUrl(uri, mode: LaunchMode.externalApplication);
 }
 
-class PortalNotificationsPage extends ConsumerWidget {
-  const PortalNotificationsPage({super.key});
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final inbox = ref.watch(notificationsProvider);
-    final portal = ref.watch(authProvider).portal ?? 'student';
-    return PortalAsync(
-      value: inbox,
-      builder: (list) {
-        if (list.isEmpty) {
-          return const Center(child: ZEmpty(icon: Icons.notifications_none, title: 'No notifications yet'));
-        }
-        return ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: list.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 8),
-          itemBuilder: (context, i) {
-            final n = list[i];
-            return ZCard(
-              padding: const EdgeInsets.all(12),
-              onTap: () async {
-                if (!n.isRead) await markNotificationRead(ref, n.id);
-                if (context.mounted) context.go(portalNotificationTarget(n, portal));
-              },
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(portalNotificationTitle(n), style: TextStyle(fontWeight: n.isRead ? FontWeight.w500 : FontWeight.w700, fontSize: 13)),
-                if (n.message.isNotEmpty) ...[const SizedBox(height: 2), Text(n.message, style: theme.textTheme.bodySmall)],
-                const SizedBox(height: 2),
-                Text(DateFormat('MMM d, y · HH:mm').format(DateTime.tryParse(n.createdAt)?.toLocal() ?? DateTime.now()), style: theme.textTheme.labelSmall),
-              ]),
-            );
-          },
-        );
-      },
-    );
-  }
-}

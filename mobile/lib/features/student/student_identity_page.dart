@@ -1,12 +1,12 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
 
+import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../design/overview_theme.dart';
 import '../../services/portal_service.dart';
@@ -33,11 +33,11 @@ class StudentIdentityPage extends ConsumerStatefulWidget {
 
 class _IdentityState extends ConsumerState<StudentIdentityPage> {
   final _cardKey = GlobalKey();
-  bool _sharing = false;
+  bool _saving = false;
 
-  Future<void> _share() async {
-    if (_sharing) return;
-    setState(() => _sharing = true);
+  Future<void> _download() async {
+    if (_saving) return;
+    setState(() => _saving = true);
     ui.Image? image;
     try {
       await WidgetsBinding.instance.endOfFrame;
@@ -48,19 +48,27 @@ class _IdentityState extends ConsumerState<StudentIdentityPage> {
       image = await boundary.toImage(pixelRatio: 3);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       if (bytes == null || !mounted) return;
-      final box = context.findRenderObject() as RenderBox;
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [
-            XFile.fromData(
-              bytes.buffer.asUint8List(),
-              mimeType: 'image/png',
-              name: 'zentra-student-qr.png',
-            ),
-          ],
-          fileNameOverrides: ['zentra-student-qr.png'],
-          sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
-        ),
+      final data = bytes.buffer.asUint8List();
+      String? saved;
+      try {
+        saved = await FileSaver.instance.saveToDownloads(
+          name: 'zentra-student-qr',
+          bytes: data,
+          fileExtension: 'png',
+          mimeType: MimeType.png,
+        );
+      } on UnsupportedError {
+        // iOS has no shared Downloads folder: use the document picker.
+        saved = await FileSaver.instance.saveAs(
+          name: 'zentra-student-qr',
+          bytes: data,
+          fileExtension: 'png',
+          mimeType: MimeType.png,
+        );
+      }
+      if (!mounted || saved == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('QR code saved.')),
       );
     } catch (error) {
       if (mounted) {
@@ -69,7 +77,7 @@ class _IdentityState extends ConsumerState<StudentIdentityPage> {
       }
     } finally {
       image?.dispose();
-      if (mounted) setState(() => _sharing = false);
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -113,7 +121,7 @@ class _IdentityState extends ConsumerState<StudentIdentityPage> {
                     ? _QrScreen(
                         learner: student,
                         cardKey: _cardKey,
-                        onShare: _sharing ? null : _share,
+                        onExport: _saving ? null : _download,
                       )
                     : Column(
                         children: [
@@ -145,23 +153,23 @@ const _blue = Color(0xFF2444B8);
 const _muted = Color(0xFF71809B);
 const _border = Color(0xFFE0E7FA);
 
-/// Dedicated QR presentation: just the QR card (sharing stays on the card's
-/// own export action).
+/// Dedicated QR presentation: just the QR card (downloading stays on the
+/// card's own export action).
 class _QrScreen extends StatelessWidget {
   const _QrScreen({
     required this.learner,
     required this.cardKey,
-    required this.onShare,
+    required this.onExport,
   });
 
   final PortalLearner learner;
   final GlobalKey cardKey;
-  final VoidCallback? onShare;
+  final VoidCallback? onExport;
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
     key: cardKey,
-    child: StudentQrCard(learner: learner, onExport: onShare),
+    child: StudentQrCard(learner: learner, onExport: onExport),
   );
 }
 
@@ -287,7 +295,7 @@ class StudentQrCard extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Save or share QR card',
+                tooltip: 'Download QR card',
                 onPressed: hasIdentity ? onExport : null,
                 icon: const Icon(Icons.file_download_outlined, color: _blue),
               ),

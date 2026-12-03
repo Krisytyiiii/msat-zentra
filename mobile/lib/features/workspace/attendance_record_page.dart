@@ -282,31 +282,24 @@ class _AttendanceRecordPageState extends ConsumerState<AttendanceRecordPage>
           AttendanceLearner(row as Map),
       ];
       // Match the matrix's elapsed-meetup calendar, including its weekday
-      // fallback when no timetable has been published.
+      // fallback when no timetable has been published. Administrator no-class
+      // days cancel their meetups, exactly like the server's meetup plan.
       final calendar = <String, int>{};
       final start = DateTime.tryParse(days['termStart']?.toString() ?? '');
       final end = DateTime.tryParse(days['termEnd']?.toString() ?? '');
       if (start != null && end != null) {
-        final today = attendanceDay(
-          ref.read(attendanceClockProvider)().toUtc(),
+        calendar.addAll(
+          attendanceMeetupCalendar(
+            start: start,
+            end: end,
+            today: attendanceDay(
+              ref.read(attendanceClockProvider)().toUtc(),
+            ),
+            slots: widget.pair.slots,
+            config: widget.pair.config,
+            noClassDays: noClassDaysFrom(days['noClassDays']),
+          ),
         );
-        final last = attendanceDay(end).compareTo(today) < 0
-            ? attendanceDay(end)
-            : today;
-        for (
-          var day = DateTime.utc(start.year, start.month, start.day);
-          attendanceDay(day).compareTo(last) <= 0;
-          day = day.add(const Duration(days: 1))
-        ) {
-          final count = widget.pair.slots.isEmpty
-              ? (day.weekday <= 5 ? 1 : 0)
-              : widget.pair.slots
-                    .where((slot) => slot.day == day.weekday)
-                    .map((slot) => slot.period)
-                    .toSet()
-                    .length;
-          if (count > 0) calendar[attendanceDay(day)] = count;
-        }
       }
       final records = (days['records'] as List).cast<Map>();
       final rates = <double>[];
@@ -449,7 +442,7 @@ class _AttendanceRecordPageState extends ConsumerState<AttendanceRecordPage>
                       : _error != null
                       ? ErrorView(message: _error, onRetry: _load)
                       : RefreshIndicator(
-                          onRefresh: _load,
+                          onRefresh: () => _load(fresh: true),
                           child: ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
                             padding: const EdgeInsets.fromLTRB(12, 16, 12, 168),

@@ -18,9 +18,9 @@ import 'student/student_portal_pages.dart';
 import 'student/student_subject_attendance_page.dart';
 import 'student/student_subject_record_page.dart';
 import 'parent/parent_portal_pages.dart';
+import 'portal/portal_notifications_page.dart';
 import 'portal/portal_settings_page.dart';
 import 'portal/portal_term_select_page.dart';
-import 'portal/portal_views.dart';
 import '../shared/models.dart';
 import 'adviser/academic_overview_page.dart';
 import 'adviser/adm_cases_page.dart';
@@ -195,13 +195,6 @@ List<RouteBase> _portalRoutes() => [
     builder: (context, state, child) =>
         PortalShellChrome(location: state.uri.path, child: child),
     routes: [
-      GoRoute(
-        path: '/portal/notifications',
-        pageBuilder: (context, state) => NoTransitionPage<void>(
-          key: state.pageKey,
-          child: const PortalNotificationsPage(),
-        ),
-      ),
       GoRoute(
         path: '/student/home',
         redirect: (context, _) => '/student/overview',
@@ -385,6 +378,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           key: state.pageKey,
           child: const PortalSettingsPage(),
         ),
+      ),
+      // Full-screen learner inbox, above the portal shell exactly like the
+      // staff Notifications screen.
+      GoRoute(
+        path: '/portal/notifications',
+        builder: (context, state) => const PortalNotificationsPage(),
       ),
       GoRoute(
         path: '/student/profile',

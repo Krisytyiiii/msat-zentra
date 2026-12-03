@@ -31,6 +31,7 @@ class PortalSubjectCard extends StatelessWidget {
     this.footerValue,
     this.footerChild,
     this.onTap,
+    this.alignTrailingTop = false,
   });
 
   final String seed;
@@ -44,6 +45,10 @@ class PortalSubjectCard extends StatelessWidget {
   final Widget? footerChild;
   final VoidCallback? onTap;
 
+  /// Pins [trailing] to the top-right of the card content instead of centring
+  /// it in the identity row (the Grades card keeps its grade in that corner).
+  final bool alignTrailingTop;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -52,6 +57,9 @@ class PortalSubjectCard extends StatelessWidget {
       child: Column(
         children: [
           Row(
+            crossAxisAlignment: alignTrailingTop
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
             children: [
               ZIdentityTile(name: title, seed: seed),
               const SizedBox(width: 12),
@@ -143,41 +151,63 @@ class PortalSubjectCard extends StatelessWidget {
 }
 
 /// One subject's term grade on the Grades desk.
+///
+/// The top-right pill carries the grade itself (a locked final is official;
+/// while a subject is open the unlocked transmuted value or computed average
+/// is shown as the preview), and the footer names the term being viewed.
 class PortalGradeCard extends StatelessWidget {
   final PortalGrade grade;
+
+  /// Selected term number, rendered as the card's `Term N` footer.
+  final int? termNumber;
   final VoidCallback? onTap;
-  const PortalGradeCard({super.key, required this.grade, this.onTap});
+  const PortalGradeCard({
+    super.key,
+    required this.grade,
+    this.termNumber,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final finalGrade = grade.transmutedGrade;
-    final passed = grade.isFinal && finalGrade != null && finalGrade >= 75;
-    final failed = grade.isFinal && finalGrade != null && finalGrade < 75;
-    final tone = !grade.isFinal
-        ? StatusTone.amber
-        : failed
-            ? StatusTone.red
-            : passed
-                ? StatusTone.green
-                : StatusTone.neutral;
-    final title = grade.isFinal
-        ? (finalGrade?.toStringAsFixed(0) ?? '—')
-        : 'In progress';
-    final bottom = grade.isFinal
-        ? [
-            'Final grade',
-            if (grade.remarks != null && grade.remarks!.isNotEmpty) grade.remarks!,
-          ].join(' · ')
-        : 'Term Grade';
+    final transmuted = grade.transmutedGrade;
+    final computed = grade.computedAverage;
+    final official = grade.isFinal && transmuted != null;
+    final value = transmuted ?? computed;
+    final valueIsComputed = !official && transmuted == null && computed != null;
+    final failed = grade.isFinal && transmuted != null && transmuted < 75;
+    final passed = grade.isFinal && transmuted != null && transmuted >= 75;
+    final tone = failed
+        ? StatusTone.red
+        : passed
+        ? StatusTone.green
+        : value != null
+        ? StatusTone.blue
+        : StatusTone.amber;
+    final gradeLabel = value == null
+        ? 'In progress'
+        : valueIsComputed
+        ? computed.toStringAsFixed(1)
+        : value.toStringAsFixed(0);
     return PortalSubjectCard(
       seed: grade.subjectId,
       title: grade.subjectName,
       subtitle: grade.teacherName != null && grade.teacherName!.isNotEmpty
           ? grade.teacherName!
           : grade.subjectCode,
-      trailing: ZStatusPill(text: title, tone: tone, label: 'Term grade'),
-      footer: bottom,
-      footerValue: grade.isFinal ? null : '—',
+      trailing: ZStatusPill(
+        text: gradeLabel,
+        tone: tone,
+        label: official
+            ? 'Final grade'
+            : value != null
+            ? transmuted != null
+                  ? 'Grade (not final)'
+                  : 'Computed average'
+            : 'Term grade',
+      ),
+      footer: termNumber == null ? 'Term' : 'Term $termNumber',
+      alignTrailingTop: true,
       onTap: onTap,
     );
   }
@@ -197,10 +227,7 @@ class PortalGradeSectionPill extends StatelessWidget {
     final section = sectionName?.trim() ?? '';
     final text = [
       if (grade.isNotEmpty)
-        grade.replaceFirst(
-          RegExp(r'^Grade\s*', caseSensitive: false),
-          'G',
-        ),
+        grade.replaceFirst(RegExp(r'^Grade\s*', caseSensitive: false), 'G'),
       if (section.isNotEmpty) section,
     ].join(' · ');
     if (text.isEmpty) return const SizedBox.shrink();
@@ -244,7 +271,8 @@ class PortalAttendanceBreakdown extends StatelessWidget {
     );
   }
 
-  Widget _item(BuildContext context, String label, int value, Color color) => Row(
+  Widget _item(BuildContext context, String label, int value, Color color) =>
+      Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
@@ -255,7 +283,11 @@ class PortalAttendanceBreakdown extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             '$value',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: zInk(context)),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: zInk(context),
+            ),
           ),
           const SizedBox(width: 3),
           Text(
@@ -265,6 +297,9 @@ class PortalAttendanceBreakdown extends StatelessWidget {
         ],
       );
 }
+
+/// Attendance labels use whole percentages: 2-of-57 reads `4%`.
+String attendancePercentLabel(double rate) => (rate * 100).round().toString();
 
 /// Attendance rate card: the present-rate headline, its progress bar and the
 /// counter strip, shared by the Attendance desk and one subject's Attendance
@@ -295,12 +330,16 @@ class PortalAttendanceRateCard extends StatelessWidget {
                   children: [
                     Text(
                       'Present rate',
-                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       summary.hasMarks
-                          ? (atRisk ? 'Below the 80% attendance target' : 'On track this term')
+                          ? (atRisk
+                                ? 'Below the 80% attendance target'
+                                : 'On track this term')
                           : 'Nothing recorded yet',
                       style: TextStyle(
                         fontSize: 11,
@@ -314,7 +353,9 @@ class PortalAttendanceRateCard extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Text(
-                summary.hasMarks ? '${summary.percent}%' : '—',
+                summary.hasMarks
+                    ? '${attendancePercentLabel(summary.rate)}%'
+                    : '—',
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 28,
@@ -322,8 +363,8 @@ class PortalAttendanceRateCard extends StatelessWidget {
                   color: atRisk
                       ? theme.colorScheme.error
                       : summary.hasMarks
-                          ? null
-                          : theme.colorScheme.onSurfaceVariant,
+                      ? null
+                      : theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -334,7 +375,9 @@ class PortalAttendanceRateCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: summary.hasMarks ? summary.rate.clamp(0, 1) : 0,
               minHeight: 8,
-              color: atRisk ? theme.colorScheme.error : theme.colorScheme.primary,
+              color: atRisk
+                  ? theme.colorScheme.error
+                  : theme.colorScheme.primary,
             ),
           ),
           const SizedBox(height: 12),
@@ -344,7 +387,10 @@ class PortalAttendanceRateCard extends StatelessWidget {
             Text(
               note!,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 11,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ],
@@ -387,15 +433,36 @@ class PortalGradeSummaryCard extends StatelessWidget {
         .where((g) => g.isFinal && g.transmutedGrade != null)
         .map((g) => g.transmutedGrade!)
         .toList();
-    final average = finalized.isEmpty
+    // While no subject is finalized, read the same preview the cards show
+    // (the unlocked transmuted grade, else the computed average) — the values
+    // the adviser's Student Profile already reads.
+    final preview = grades
+        .where(
+          (g) => !g.isFinal && (g.transmutedGrade ?? g.computedAverage) != null,
+        )
+        .map((g) => (g.transmutedGrade ?? g.computedAverage)!)
+        .toList();
+    final usingFinal = finalized.isNotEmpty;
+    final values = usingFinal ? finalized : preview;
+    final average = values.isEmpty
         ? null
-        : finalized.reduce((a, b) => a + b) / finalized.length;
-    final failing = finalized.where((g) => g < 75).length;
-    final ratio = grades.isEmpty ? 0.0 : finalized.length / grades.length;
+        : values.reduce((a, b) => a + b) / values.length;
+    final failing = values.where((g) => g < 75).length;
+    final ratio = grades.isEmpty ? 0.0 : values.length / grades.length;
     final below = average != null && average < 75;
     final label = average == null
         ? '—'
         : average.toStringAsFixed(average == average.roundToDouble() ? 0 : 1);
+    final title = usingFinal
+        ? 'Term average'
+        : preview.isNotEmpty
+        ? 'Average so far'
+        : 'Term average';
+    final caption = usingFinal
+        ? '${finalized.length} of ${grades.length} subjects finalized'
+        : preview.isNotEmpty
+        ? '${preview.length} of ${grades.length} subjects graded · finals not yet locked'
+        : 'Nothing finalized yet';
     return ZCard(
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -409,14 +476,14 @@ class PortalGradeSummaryCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Term average',
-                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                      title,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      finalized.isEmpty
-                          ? 'Nothing finalized yet'
-                          : '${finalized.length} of ${grades.length} subjects finalized',
+                      caption,
                       style: TextStyle(
                         fontSize: 11,
                         color: below
@@ -437,8 +504,8 @@ class PortalGradeSummaryCard extends StatelessWidget {
                   color: below
                       ? theme.colorScheme.error
                       : average == null
-                          ? theme.colorScheme.onSurfaceVariant
-                          : null,
+                      ? theme.colorScheme.onSurfaceVariant
+                      : null,
                 ),
               ),
             ],
@@ -449,13 +516,25 @@ class PortalGradeSummaryCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: ratio.clamp(0, 1),
               minHeight: 8,
-              color: below ? theme.colorScheme.error : theme.colorScheme.primary,
+              color: below
+                  ? theme.colorScheme.error
+                  : theme.colorScheme.primary,
             ),
           ),
           const SizedBox(height: 12),
           PortalCounterStrip(
-            labels: const ['Subjects', 'Final', 'In progress', 'Below 75'],
-            values: [grades.length, finalized.length, grades.length - finalized.length, failing],
+            labels: [
+              'Subjects',
+              usingFinal ? 'Final' : 'Graded',
+              'In progress',
+              'Below 75',
+            ],
+            values: [
+              grades.length,
+              values.length,
+              grades.length - values.length,
+              failing,
+            ],
           ),
         ],
       ),
@@ -495,38 +574,38 @@ class PortalCounterStrip extends StatelessWidget {
   }
 
   Widget _counter(BuildContext context, String label, int value) => Expanded(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '$value',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.6,
-                fontWeight: FontWeight.w700,
-                color: zInk(context),
-              ),
-            ),
-            // Long labels ("In progress") scale down instead of wrapping, so a
-            // counter always keeps its value-over-label shape.
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                softWrap: false,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.3,
-                  fontWeight: FontWeight.w400,
-                  color: zMutedInk(context),
-                ),
-              ),
-            ),
-          ],
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$value',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12,
+            height: 1.6,
+            fontWeight: FontWeight.w700,
+            color: zInk(context),
+          ),
         ),
-      );
+        // Long labels ("In progress") scale down instead of wrapping, so a
+        // counter always keeps its value-over-label shape.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.3,
+              fontWeight: FontWeight.w400,
+              color: zMutedInk(context),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _CounterDivider extends StatelessWidget {
@@ -538,7 +617,11 @@ class _CounterDivider extends StatelessWidget {
 }
 
 class PortalSessionRow extends StatelessWidget {
-  const PortalSessionRow({super.key, required this.session, required this.onTap});
+  const PortalSessionRow({
+    super.key,
+    required this.session,
+    required this.onTap,
+  });
 
   final PortalSession session;
   final VoidCallback onTap;
@@ -557,7 +640,9 @@ class PortalSessionRow extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              session.track == 'ADM' ? Icons.family_restroom : Icons.support_agent,
+              session.track == 'ADM'
+                  ? Icons.family_restroom
+                  : Icons.support_agent,
               size: 20,
             ),
             const SizedBox(width: 10),
@@ -609,7 +694,9 @@ class PortalUpNextClass extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accent = theme.colorScheme.primary;
-    final parts = start == null ? const <String>[] : clockLabel(start!).split(' ');
+    final parts = start == null
+        ? const <String>[]
+        : clockLabel(start!).split(' ');
     return Row(
       children: [
         if (parts.isNotEmpty) ...[
@@ -760,7 +847,9 @@ class PortalModuleCard extends ConsumerWidget {
                     ),
                   ZStatusPill(
                     text: module.submitted ? 'Answer on file' : 'No answer yet',
-                    tone: module.submitted ? StatusTone.green : StatusTone.neutral,
+                    tone: module.submitted
+                        ? StatusTone.green
+                        : StatusTone.neutral,
                   ),
                 ],
               ),
@@ -785,7 +874,10 @@ class PortalModuleCard extends ConsumerWidget {
                         module.dueDate == null
                             ? 'No due date'
                             : 'Due ${formatPortalDate(module.dueDate)}',
-                        style: TextStyle(fontSize: 12, color: zMutedInk(context)),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: zMutedInk(context),
+                        ),
                       ),
                     ],
                   ),
@@ -801,7 +893,10 @@ class PortalModuleCard extends ConsumerWidget {
                         const SizedBox(width: 5),
                         Text(
                           'Submitted ${formatPortalDate(module.submittedAt)}',
-                          style: TextStyle(fontSize: 12, color: zMutedInk(context)),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: zMutedInk(context),
+                          ),
                         ),
                       ],
                     ),
@@ -1079,8 +1174,7 @@ class ModuleDetails extends StatelessWidget {
                         ? null
                         : formatPortalDate(module.submittedAt),
                   ),
-                if (module.remarks != null &&
-                    module.remarks!.trim().isNotEmpty)
+                if (module.remarks != null && module.remarks!.trim().isNotEmpty)
                   fact('Remarks', module.remarks),
               ],
             ),

@@ -18,6 +18,133 @@ final attendanceClockProvider = Provider<DateTime Function()>(
 
 String attendanceDay(DateTime date) => date.toIso8601String().substring(0, 10);
 
+/// One administrator no-class declaration for a date (`whole_day`, `am`, `pm`).
+class NoClassDayInfo {
+  const NoClassDayInfo({
+    required this.date,
+    required this.scope,
+    required this.reason,
+  });
+  final String date;
+  final String scope;
+  final String reason;
+
+  bool get isWholeDay => scope == 'whole_day';
+
+  factory NoClassDayInfo.fromJson(Map json) {
+    final raw = json['date']?.toString() ?? '';
+    return NoClassDayInfo(
+      date: raw.length >= 10 ? raw.substring(0, 10) : raw,
+      scope: json['scope']?.toString() ?? 'whole_day',
+      reason: json['reason']?.toString() ?? 'No classes',
+    );
+  }
+}
+
+/// Parses the `noClassDays` array `/api/attendance/subject-days` returns.
+List<NoClassDayInfo> noClassDaysFrom(Object? raw) => raw is List
+    ? [for (final row in raw) if (row is Map) NoClassDayInfo.fromJson(row)]
+    : const [];
+
+/// The same rule the server's `blocksPeriod` uses: a whole-day declaration
+/// cancels every meetup, an AM/PM one only the periods in that half.
+bool noClassBlocksPeriod(
+  NoClassDayInfo? entry,
+  SchoolDayConfig? config,
+  int period,
+) {
+  if (entry == null) return false;
+  if (entry.isWholeDay) return true;
+  final after = config?.lunchAfterPeriod;
+  if (after == null) return false;
+  return entry.scope == (period < after ? 'am' : 'pm');
+}
+
+/// Web `noClassForDate`: a whole-day row always cancels; an AM/PM row cancels
+/// only when every one of this subject's periods that weekday falls inside the
+/// cancelled half.
+NoClassDayInfo? noClassForDate(
+  List<NoClassDayInfo> days,
+  String date,
+  List<({int day, int period})> slots,
+  SchoolDayConfig? config,
+) {
+  NoClassDayInfo? hit;
+  for (final day in days) {
+    if (day.date == date) {
+      hit = day;
+      break;
+    }
+  }
+  final entry = hit;
+  if (entry == null) return null;
+  if (entry.isWholeDay) return entry;
+  final parsed = DateTime.tryParse(date);
+  if (parsed == null) return entry;
+  final periods = slots
+      .where((slot) => slot.day == parsed.weekday)
+      .map((slot) => slot.period)
+      .toList();
+  if (periods.isEmpty) return entry;
+  final after = config?.lunchAfterPeriod;
+  if (after == null) return null;
+  final outside = periods.any(
+    (period) => (period < after ? 'am' : 'pm') != entry.scope,
+  );
+  return outside ? null : entry;
+}
+
+/// The gate/notice copy, matching web's teacher attendance desk.
+String noClassMessage(NoClassDayInfo entry, String date) =>
+    'No class on $date'
+    '${entry.isWholeDay ? '' : ' (${entry.scope.toUpperCase()} only)'} — '
+    '${entry.reason}';
+
+/// Elapsed meetup calendar for one subject (date → period count), matching the
+/// server's `loadSubjectMeetups`: whole-day cancellations drop out, and an
+/// AM/PM cancellation drops only the periods in that half when the day shape is
+/// known. A subject without a published grid keeps one meetup per weekday.
+Map<String, int> attendanceMeetupCalendar({
+  required DateTime start,
+  required DateTime end,
+  required String today,
+  required List<({int day, int period})> slots,
+  SchoolDayConfig? config,
+  List<NoClassDayInfo> noClassDays = const [],
+}) {
+  final byDate = {for (final day in noClassDays) day.date: day};
+  final calendar = <String, int>{};
+  // Compare date-only UTC midnights so a +08 device never shifts the "today"
+  // cutoff by one day.
+  final todayDate = today.length >= 10
+      ? DateTime.tryParse('${today.substring(0, 10)}T00:00:00Z')
+      : null;
+  if (todayDate == null) return calendar;
+  final endDate = DateTime.utc(end.year, end.month, end.day);
+  final last = todayDate.isBefore(endDate) ? todayDate : endDate;
+  for (
+    var day = DateTime.utc(start.year, start.month, start.day);
+    !day.isAfter(last);
+    day = day.add(const Duration(days: 1))
+  ) {
+    final key = attendanceDay(day);
+    final cancellation = byDate[key];
+    if (cancellation?.isWholeDay == true) continue;
+    final count = slots.isEmpty
+        ? (day.weekday <= 5 ? 1 : 0)
+        : slots
+              .where((slot) => slot.day == day.weekday)
+              .map((slot) => slot.period)
+              .toSet()
+              .where(
+                (period) => !noClassBlocksPeriod(cancellation, config, period),
+              )
+              .length;
+    if (count > 0) calendar[key] = count;
+  }
+  return calendar;
+}
+
 class AttendancePair {
   AttendancePair(
     this.sectionId,
@@ -29,6 +156,7 @@ class AttendancePair {
   final String sectionId, sectionName, subjectId, subjectName;
   final String? gradeLevel;
   final slots = <({int day, int period})>[];
+  SchoolDayConfig? config;
   String get key => '$sectionId|$subjectId';
 }
 
@@ -66,8 +194,9 @@ AttendanceGate attendanceGate(
   String date,
   String? start,
   String? end,
-  DateTime instant,
-) {
+  DateTime instant, {
+  NoClassDayInfo? noClass,
+}) {
   final now = philippineTime(instant);
   final today = attendanceDay(now);
   final selected = DateTime.parse(date);
@@ -79,6 +208,9 @@ AttendanceGate attendanceGate(
   }
   if (date.compareTo(start) < 0 || date.compareTo(end) > 0) {
     return const AttendanceGate(1, 'This date is outside the selected term.');
+  }
+  if (noClass != null) {
+    return AttendanceGate(1, noClassMessage(noClass, date));
   }
   if (selected.weekday > 5 ||
       !pair.slots.any((s) => s.day == selected.weekday)) {
@@ -184,6 +316,7 @@ class AttendanceSheet {
     required this.canMark,
     this.assignmentId,
     this.owner,
+    this.noClass,
     this.marksUnavailable = false,
   });
   final List<AttendanceLearner> learners;
@@ -191,6 +324,11 @@ class AttendanceSheet {
   final AttendanceGate gate;
   final String termId;
   final String? start, end, assignmentId, owner;
+
+  /// The administrator's cancellation for this sheet's date, if it cancels all
+  /// of this subject's meetups that day (whole-day, or an AM/PM half that holds
+  /// every period).
+  final NoClassDayInfo? noClass;
   final bool mine, canMark;
 
   /// True when the sheet opened from cached roster/dates while the marks and
@@ -231,18 +369,20 @@ class AttendanceService {
       );
       pair.slots.add((day: row['day'] as int, period: row['period'] as int));
     }
-    final config = (results[0].data as Map)['config'];
-    return AttendanceAccess(
-      me,
-      pairs.values.toList(),
-      config is Map
-          ? SchoolDayConfig.fromJson(Map<String, dynamic>.from(config))
-          : null,
-      {
-        for (final s in (results[1].data as Map)['advisorySections'] as List)
-          s['id'] as String,
-      },
-    );
+    final configRaw = (results[0].data as Map)['config'];
+    final config = configRaw is Map
+        ? SchoolDayConfig.fromJson(Map<String, dynamic>.from(configRaw))
+        : null;
+    final pairList = pairs.values.toList();
+    if (config != null) {
+      for (final pair in pairList) {
+        pair.config = config;
+      }
+    }
+    return AttendanceAccess(me, pairList, config, {
+      for (final s in (results[1].data as Map)['advisorySections'] as List)
+        s['id'] as String,
+    });
   }
 
   Future<AttendanceSheet> sheet(
@@ -276,7 +416,21 @@ class AttendanceService {
     String? day(Object? value) => value?.toString().substring(0, 10);
     final start = day(days['termStart']);
     final end = day(days['termEnd']);
-    final gate = attendanceGate(pair, access.config, date, start, end, now);
+    final noClass = noClassForDate(
+      noClassDaysFrom(days['noClassDays']),
+      date,
+      pair.slots,
+      access.config,
+    );
+    final gate = attendanceGate(
+      pair,
+      access.config,
+      date,
+      start,
+      end,
+      now,
+      noClass: noClass,
+    );
     final details = await Future.wait([
       _offlineTolerant(
         api.dio.get(
@@ -320,6 +474,7 @@ class AttendanceService {
       termId: termId,
       start: start,
       end: end,
+      noClass: noClass,
       mine: data['mine'] != false,
       owner: (data['submittedBy'] as Map?)?['name']?.toString(),
       // Without the offer read (the offline warm has not run yet) the cached

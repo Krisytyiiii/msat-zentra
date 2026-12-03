@@ -102,7 +102,7 @@ void main() {
       expect(qr.errorCorrectionLevel, QrErrorCorrectLevel.H);
       expect(qr.embeddedImage, isA<AssetImage>());
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byTooltip('Save or share QR card'));
+      await tester.tap(find.byTooltip('Download QR card'));
       expect(exports, 1);
     });
   }

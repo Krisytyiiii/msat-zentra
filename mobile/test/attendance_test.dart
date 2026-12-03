@@ -333,6 +333,63 @@ void main() {
     expect(gate('2026-11-17', thursday).slot, 1);
   });
 
+  test('no-class days gate the sheet instead of opening an editable meetup', () {
+    final pair = AttendancePair('s', 'Arts', 'u', 'Math')
+      ..slots.addAll([(day: 2, period: 0), (day: 2, period: 1)]);
+    final timing = SchoolDayConfig.fromJson(config);
+    const whole = NoClassDayInfo(
+      date: '2026-11-17',
+      scope: 'whole_day',
+      reason: 'Typhoon',
+    );
+    const am = NoClassDayInfo(date: '2026-11-17', scope: 'am', reason: 'Inset');
+    const pm = NoClassDayInfo(date: '2026-11-17', scope: 'pm', reason: 'Inset');
+    final now = DateTime.utc(2026, 11, 17, 0, 30);
+
+    final gate = attendanceGate(
+      pair,
+      timing,
+      '2026-11-17',
+      '2026-11-01',
+      '2026-12-31',
+      now,
+      noClass: whole,
+    );
+    expect(gate.locked, isTrue);
+    expect(gate.message, 'No class on 2026-11-17 — Typhoon');
+
+    // Both meetups sit before the lunch break, so an AM cancellation cancels
+    // the subject's whole day while a PM one does not.
+    final amHit = noClassForDate(const [am], '2026-11-17', pair.slots, timing);
+    final pmHit = noClassForDate(const [pm], '2026-11-17', pair.slots, timing);
+    expect(amHit, isNotNull);
+    expect(pmHit, isNull);
+    expect(
+      attendanceGate(
+        pair,
+        timing,
+        '2026-11-17',
+        '2026-11-01',
+        '2026-12-31',
+        now,
+        noClass: amHit,
+      ).message,
+      'No class on 2026-11-17 (AM only) — Inset',
+    );
+    expect(
+      attendanceGate(
+        pair,
+        timing,
+        '2026-11-17',
+        '2026-11-01',
+        '2026-12-31',
+        now,
+        noClass: pmHit,
+      ).locked,
+      false,
+    );
+  });
+
   for (final linked in [false, true]) {
     testWidgets('code/entry gate prevents loading classes: linked=$linked', (
       tester,

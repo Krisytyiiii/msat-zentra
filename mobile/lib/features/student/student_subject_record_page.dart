@@ -453,10 +453,19 @@ class _StudentSubjectRecordState extends ConsumerState<StudentSubjectRecordPage>
   Widget _finalCard(BuildContext context, PortalSubjectRecord record) {
     final theme = Theme.of(context);
     final finalGrade = record.finalGrade;
+    final official = record.isFinal && record.transmutedGrade != null;
+    // The adviser's Student Profile shows the term grade while a subject is
+    // open (the unlocked row already carries the transmuted value) plus its
+    // computed average; the learner's record shows the same pair, labelled so
+    // neither is mistaken for the locked final.
+    final transmuted = record.transmutedGrade;
+    final computed = record.computedAverage;
+    final value = official ? transmuted : (transmuted ?? computed);
     return ZCard(
       key: const ValueKey('student-record-final'),
       padding: const EdgeInsets.all(14),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Column(
@@ -465,8 +474,14 @@ class _StudentSubjectRecordState extends ConsumerState<StudentSubjectRecordPage>
                 const Text('Term Grade', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text(
-                  record.isFinal
+                  official
                       ? 'Official for this term'
+                      : transmuted != null
+                      ? computed != null
+                            ? 'Not yet finalized · Computed average ${_number(computed)}'
+                            : 'Not yet finalized — your teacher has not locked it'
+                      : computed != null
+                      ? 'Computed average — your teacher has not finalized it yet'
                       : 'In progress — your teacher has not finalized it yet',
                   style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
                 ),
@@ -479,19 +494,19 @@ class _StudentSubjectRecordState extends ConsumerState<StudentSubjectRecordPage>
             ),
           ),
           const SizedBox(width: 12),
-          if (record.isFinal && record.transmutedGrade != null)
+          if (value != null)
             Text(
-              _number(record.transmutedGrade!),
+              _number(value),
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
-                color: record.transmutedGrade! < 75 ? theme.colorScheme.error : null,
+                color: value < 75 ? theme.colorScheme.error : null,
               ),
             )
           else
             ZStatusPill(
               text: 'In progress',
-              tone: record.computedAverage == null ? StatusTone.neutral : StatusTone.amber,
+              tone: computed == null ? StatusTone.neutral : StatusTone.amber,
             ),
         ],
       ),

@@ -201,6 +201,8 @@ void main() {
       const StudentSubjectRecordPage(subjectId: 'subject-1'),
     );
     expect(find.text('Mathematics'), findsOneWidget);
+    expect(find.textContaining('Not yet finalized'), findsOneWidget);
+    expect(find.text('92'), findsOneWidget);
     expect(adapter.paths, contains('/api/student/subjects/subject-1/record'));
 
     // App restart with no signal: the provider is rebuilt, the adapter is gone

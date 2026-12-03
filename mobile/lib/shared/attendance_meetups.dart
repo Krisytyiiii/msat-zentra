@@ -16,8 +16,9 @@
 // bounds and the schedule drive the total instead.
 //
 // Approximations:
-// - A half-day `NoClassDay` skips the whole day because the heatmap only says
-//   the day had a cancelled period, not which one.
+// - A partially cancelled half-day still counts that day's whole slot count:
+//   the learner payload does not say which period was cancelled. A day whose
+//   meetups are all cancelled reads `no-class` and is skipped.
 // - A subject with no published timetable falls back to one meetup per
 //   scheduled day (the heatmap's own weekday fallback).
 
@@ -230,6 +231,12 @@ PortalSubjectAttendanceDetail withMeetupAttendance(
   final periodsByWeekday = _periodsByWeekday(slots, detail.subjectId);
   final todayDate = _dateOnly(detail.heatToday);
   final todayKey = todayDate == null ? null : _dateKey(todayDate);
+  // A cancelled day never held a meetup, so a retroactively declared no-class
+  // day must not keep a saved/auto-absent row in the learner's log either.
+  final cancelledDates = <String>{
+    for (final day in detail.days)
+      if (day.state == 'no-class') _rowDateKey(day.date),
+  };
   return PortalSubjectAttendanceDetail(
     subjectId: detail.subjectId,
     subjectName: detail.subjectName,
@@ -238,7 +245,10 @@ PortalSubjectAttendanceDetail withMeetupAttendance(
     gradeLevel: detail.gradeLevel,
     term: detail.term,
     summary: totals?.toSummary() ?? detail.summary,
-    log: detail.log,
+    log: [
+      for (final entry in detail.log)
+        if (!cancelledDates.contains(_rowDateKey(entry.date))) entry,
+    ],
     days: [
       for (final day in detail.days)
         PortalAttendanceHeatDay(

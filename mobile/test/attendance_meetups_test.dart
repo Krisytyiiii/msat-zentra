@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zentra_mobile/features/portal/portal_widgets.dart';
 import 'package:zentra_mobile/shared/attendance_meetups.dart';
 import 'package:zentra_mobile/shared/models.dart';
 
@@ -33,6 +34,13 @@ PortalAttendanceLogEntry _log(
 );
 
 void main() {
+  test('attendance labels show whole percentages', () {
+    expect(attendancePercentLabel(2 / 57), '4');
+    expect(attendancePercentLabel(0.035), '4');
+    expect(attendancePercentLabel(0.8), '80');
+    expect(attendancePercentLabel(0), '0');
+  });
+
   test('counts elapsed meetups and treats unmarked days as absent', () {
     final days = <PortalAttendanceHeatDay>[];
     final log = <PortalAttendanceLogEntry>[];
@@ -301,5 +309,56 @@ void main() {
     expect(view.summary.present, 1);
     expect(view.summary.absent, 1);
     expect(view.days.map((day) => day.state), ['present', 'absent']);
+  });
+
+  test('a no-class day keeps its saved rows out of the attendance log', () {
+    final detail = PortalSubjectAttendanceDetail.fromJson({
+      'subject': {'id': 'ap7', 'name': 'Araling Panlipunan 7', 'code': 'AP7'},
+      'summary': {
+        'present': 2,
+        'absent': 0,
+        'late': 0,
+        'excused': 0,
+        'total': 2,
+        'hasMarks': true,
+        'rate': 1,
+        'isRisk': false,
+      },
+      'log': [
+        {
+          'id': 'r1',
+          'date': '2026-09-16T00:00:00.000Z',
+          'slot': 0,
+          'session': 'AM',
+          'status': 'present',
+        },
+        {
+          'id': 'r2',
+          'date': '2026-09-17T00:00:00.000Z',
+          'slot': 0,
+          'session': 'AM',
+          'status': 'absent',
+        },
+      ],
+      'heatmap': {
+        'startDate': '2026-09-16',
+        'endDate': '2026-12-18',
+        'today': '2026-09-18',
+        'days': [
+          {'date': '2026-09-16', 'state': 'present'},
+          {'date': '2026-09-17', 'state': 'no-class'},
+        ],
+      },
+    });
+
+    final view = withMeetupAttendance(detail, [_slot(3, 0), _slot(4, 0)]);
+
+    expect(view.summary.total, 1);
+    expect(view.summary.present, 1);
+    expect(view.log.map((entry) => entry.id), ['r1']);
+    expect(
+      view.days.firstWhere((day) => day.date == '2026-09-17').state,
+      'no-class',
+    );
   });
 }

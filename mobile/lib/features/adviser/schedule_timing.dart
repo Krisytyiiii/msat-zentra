@@ -1,7 +1,12 @@
 /// Server-configured periods, using the same lunch/recess precedence as web.
 class SchoolDayConfig {
-  SchoolDayConfig._(this.periods);
+  SchoolDayConfig._(this.periods, this.lunchAfterPeriod);
   final List<({int start, int end})> periods;
+
+  /// 1-based period the lunch break follows, matching the server's
+  /// `lunch.afterPeriod`: a 0-based timetable period before it is AM, the rest
+  /// are PM. Used to resolve AM/PM no-class declarations.
+  final int lunchAfterPeriod;
 
   /// Null-safe parse for payloads that may omit the day shape.
   static SchoolDayConfig? tryFromJson(Map<String, dynamic>? json) {
@@ -63,7 +68,7 @@ class SchoolDayConfig {
         minute += afternoon.minutes;
       }
     }
-    return SchoolDayConfig._(periods);
+    return SchoolDayConfig._(periods, lunch.after);
   }
 }
 

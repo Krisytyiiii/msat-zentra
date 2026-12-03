@@ -31,6 +31,7 @@ class AttendanceHistoryPage extends ConsumerStatefulWidget {
 class _HistoryState extends ConsumerState<AttendanceHistoryPage>
     with WidgetsBindingObserver {
   Map<String, Map<String, int>> _dates = {};
+  List<NoClassDayInfo> _noClassDays = const [];
   Object? _error;
   bool _loading = true;
   int _generation = 0;
@@ -38,6 +39,19 @@ class _HistoryState extends ConsumerState<AttendanceHistoryPage>
   bool _opening = false;
   DateTime? _termStart;
   DateTime? _termEnd;
+
+  void _alert(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  NoClassDayInfo? _cancellation(
+    String date,
+    AttendanceAccess access,
+    AttendancePair pair,
+  ) => noClassForDate(_noClassDays, date, pair.slots, access.config);
 
   Future<void> _pickDate() async {
     final scope = ref.read(termProvider);
@@ -95,6 +109,11 @@ class _HistoryState extends ConsumerState<AttendanceHistoryPage>
           'ACCESS_CHANGED',
           'Verify your teacher code and refresh your teaching load before opening attendance.',
         );
+      }
+      final noClass = _cancellation(date, access, pair);
+      if (noClass != null) {
+        _alert(noClassMessage(noClass, date));
+        return;
       }
       final theme = overviewScreenTheme(Theme.of(context));
       final task = await Navigator.of(context, rootNavigator: true)
@@ -191,9 +210,24 @@ class _HistoryState extends ConsumerState<AttendanceHistoryPage>
       );
       final start = body['termStart']?.toString().substring(0, 10);
       final end = body['termEnd']?.toString().substring(0, 10);
+      final noClassDays = noClassDaysFrom(body['noClassDays']);
+      // A cancelled meetup is not a recorded meeting: a retroactively declared
+      // no-class day can still carry auto-absent rows from the sweep.
+      final cancelled = <String>{
+        for (final day in noClassDays)
+          if (noClassForDate(
+                noClassDays,
+                day.date,
+                widget.pair.slots,
+                widget.pair.config,
+              ) !=
+              null)
+            day.date,
+      };
       for (final row in body['records'] as List) {
         final date = row['date'] as String;
         if (date.compareTo(today) > 0 ||
+            cancelled.contains(date) ||
             (start != null && date.compareTo(start) < 0) ||
             (end != null && date.compareTo(end) > 0)) {
           continue;
@@ -206,6 +240,7 @@ class _HistoryState extends ConsumerState<AttendanceHistoryPage>
       }
       setState(() {
         _dates = dates;
+        _noClassDays = noClassDays;
         _termStart = DateTime.tryParse(start ?? '');
         _termEnd = DateTime.tryParse(end ?? '');
         _error = null;
@@ -257,7 +292,7 @@ class _HistoryState extends ConsumerState<AttendanceHistoryPage>
             : _error != null
             ? ErrorView(message: _error, onRetry: _load)
             : RefreshIndicator(
-                onRefresh: _load,
+                onRefresh: () => _load(fresh: true),
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   physics: const AlwaysScrollableScrollPhysics(),

@@ -39,7 +39,10 @@ void main() {
         );
   });
 
-  Future<fixture.AttendanceApi> mount(WidgetTester tester) async {
+  Future<fixture.AttendanceApi> mount(
+    WidgetTester tester, {
+    List<Map<String, Object>> noClassDays = const [],
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 1000);
     addTearDown(tester.view.resetPhysicalSize);
@@ -61,6 +64,7 @@ void main() {
                   'termId': 'term',
                   'termStart': '2026-11-01T00:00:00Z',
                   'termEnd': '2026-12-31T00:00:00Z',
+                  'noClassDays': noClassDays,
                   'records': [
                     {
                       'date': '2026-11-17',
@@ -236,6 +240,27 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets('a whole-day no-class date is not listed as a meeting', (
+    tester,
+  ) async {
+    await mount(
+      tester,
+      noClassDays: const [
+        {'date': '2026-11-10', 'scope': 'whole_day', 'reason': 'Typhoon'},
+      ],
+    );
+    expect(
+      find.byKey(const ValueKey('attendance-history-2026-11-10')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('attendance-history-2026-11-17')),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('restored draft matching saved marks never blocks leaving', (
     tester,
