@@ -21,6 +21,8 @@ export interface SheetStudent {
   name: string;
   lrn: string;
   attendanceRate: number;
+  /** Persisted mascot character (StudentMascot sprite); null derives one. */
+  mascot?: string | null;
   /**
    * Signed ADM case: seat-time attendance is not recorded for this learner —
    * the sheet lists them separately and never submits their marks.
@@ -54,6 +56,8 @@ export interface SubjectDays {
   termStart: string | null;
   termEnd: string | null;
   noClassDays?: NoClassDayInfo[];
+  /** Elapsed meetup dates (timetable minus no-class days, through today). */
+  elapsedDates?: string[];
   records: SubjectDayRecord[];
 }
 
