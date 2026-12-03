@@ -98,35 +98,46 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> _restore() async {
     final revision = _sessionRevision;
-    final token = await api.accessToken();
-    if (token == null || revision != _sessionRevision || !mounted) return;
-    final box = Hive.box(AppConfig.portalBox);
-    final role = sessionRoleHint(box.get('role') as String?, token);
-    // Cache identity is best-effort; a Hive failure must not block a session
-    // restore (the API still authorizes every request server-side).
     try {
-      final userId = sessionSubject(token);
-      if (role != null && box.get('role') != role) {
-        // Keep the cache key (and the coordinator header check) in sync even
-        // when an older install only stored the role inside the token.
-        await box.put('role', role);
+      // `accessToken()` already treats a broken secure-storage read as "no
+      // session"; this outer guard also covers a closed/unreadable Hive box so
+      // a restore failure can never leave the app without a route.
+      final token = await api.accessToken();
+      if (token == null || revision != _sessionRevision || !mounted) return;
+      final box = Hive.box(AppConfig.portalBox);
+      final role = sessionRoleHint(box.get('role') as String?, token);
+      // Cache identity is best-effort; a Hive failure must not block a session
+      // restore (the API still authorizes every request server-side).
+      try {
+        final userId = sessionSubject(token);
+        if (role != null && box.get('role') != role) {
+          // Keep the cache key (and the coordinator header check) in sync even
+          // when an older install only stored the role inside the token.
+          await box.put('role', role);
+        }
+        if (userId != null && box.get('userId') != userId) {
+          await box.put('userId', userId);
+          // A token minted for another account is an account hand-off.
+          purgeReadStores();
+        }
+      } catch (_) {
+        // The read cache simply stays scoped by the previous identity.
       }
-      if (userId != null && box.get('userId') != userId) {
-        await box.put('userId', userId);
-        // A token minted for another account is an account hand-off.
-        purgeReadStores();
-      }
+      // Role is re-hydrated lazily via overview for staff; portal sessions
+      // persist both values so cold-start redirects land in the right shell.
+      if (!mounted || revision != _sessionRevision) return;
+      state = AuthState(
+        loggedIn: true,
+        portal:
+            mobilePortalForRole(role) ??
+            box.get('portal') as String? ??
+            'staff',
+        role: role,
+      );
     } catch (_) {
-      // The read cache simply stays scoped by the previous identity.
+      // Fall back to the login screen instead of an unhandled async error.
+      if (mounted && revision == _sessionRevision) state = const AuthState();
     }
-    // Role is re-hydrated lazily via overview for staff; portal sessions
-    // persist both values so cold-start redirects land in the right shell.
-    state = AuthState(
-      loggedIn: true,
-      portal:
-          mobilePortalForRole(role) ?? box.get('portal') as String? ?? 'staff',
-      role: role,
-    );
   }
 
   Future<bool> login({required String email, required String password}) async {

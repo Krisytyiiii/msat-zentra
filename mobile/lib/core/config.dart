@@ -52,7 +52,10 @@ class AppConfig {
   /// Read-cache store (raw GET payloads). Separate from [cacheBox], which is
   /// the attendance draft box and must never be wiped by cache housekeeping.
   static const queryCacheBox = 'zentra.query';
-  static const queryCacheSchema = 1;
+  /// Bumped when the stored key/value shape changes. Version 2 bounds long
+  /// keys to Hive's 255-byte limit (older boxes could be corrupted by a long
+  /// attendance key) and drops every pre-fix payload on the next launch.
+  static const queryCacheSchema = 2;
 
   /// Offline document store (generated PDFs) index. The files themselves live
   /// in `<app support>/zentra-docs`; this box only remembers when each one was

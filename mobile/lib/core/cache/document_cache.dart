@@ -21,6 +21,8 @@ import 'dart:typed_data';
 
 import 'package:hive/hive.dart';
 
+import 'hive_key.dart';
+
 class DocumentCache {
   DocumentCache({
     required Box indexBox,
@@ -68,7 +70,9 @@ class DocumentCache {
   /// cache documents under an unknown account).
   String? keyFor(String path) {
     final owner = _owner;
-    return owner == null ? null : '$owner$path';
+    if (owner == null) return null;
+    // Same one-byte key limit as the JSON store; paths can carry long ids.
+    return boundedHiveKey('$owner$path');
   }
 
   /// Documents stored before this instant must not be served as "still fresh"

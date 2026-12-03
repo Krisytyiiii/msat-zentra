@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -178,6 +179,41 @@ void main() {
       cache3.keyFor(req(query: {'a': 1})),
       isNot(cache3.keyFor(req(query: {'a': 2}))),
     );
+  });
+
+  test('long cache keys stay inside Hive\'s 255-byte limit', () {
+    // Hive writes a string key's byte length in one byte. A longer key wraps
+    // the length, the remainder is read as the value, and the next cold start
+    // cannot open the box (the "white screen" report).
+    final cache = makeCache();
+    final longQuery = {
+      'sectionId': '11111111-1111-1111-1111-111111111111',
+      'subjectId': '22222222-2222-2222-2222-222222222222',
+      'date': '2026-12-02',
+      'slot': 1,
+      'teacherId': '33333333-3333-3333-3333-333333333333',
+      'schoolYearId': '44444444-4444-4444-4444-444444444444',
+      'termId': '55555555-5555-5555-5555-555555555555',
+      'extra': List.generate(20, (i) => 'value-$i').join(','),
+    };
+    String attendance(Map<String, dynamic> query) =>
+        cache.keyFor(
+          req(path: '/api/teacher/advisory/attendance', query: query),
+        )!;
+
+    final key = attendance(longQuery);
+    expect(utf8.encode(key).length, lessThanOrEqualTo(255));
+    // The readable prefix survives, so account/term/path invalidation matches.
+    expect(
+      key,
+      startsWith(
+        'v1|user-1|adviser|year-1|term-1|GET|/api/teacher/advisory/attendance',
+      ),
+    );
+    expect(attendance(longQuery), key);
+    final changed = attendance({...longQuery, 'date': '2026-12-03'});
+    expect(changed, isNot(key));
+    expect(utf8.encode(changed).length, lessThanOrEqualTo(255));
   });
 
   test('no cached identity means no cache key', () {

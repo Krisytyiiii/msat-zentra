@@ -232,6 +232,15 @@ class CoordinatorApi extends ApiClient {
   Future<String?> accessToken() async => null;
 }
 
+class _AlreadyReturnedRepository extends CoordinatorRepository {
+  _AlreadyReturnedRepository() : super(ApiClient());
+
+  @override
+  Future<void> returnDevice(String id) async {
+    throw ApiException('ALREADY_RETURNED', 'Device already returned');
+  }
+}
+
 class CoordinatorAuth extends AuthNotifier {
   CoordinatorAuth(super.api) {
     state = const AuthState(
@@ -258,6 +267,7 @@ Future<void> mount(
   double width = 390,
   double scale = 1,
   ThemeData? theme,
+  List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = Size(width, 900);
   tester.view.devicePixelRatio = 1;
@@ -272,6 +282,7 @@ Future<void> mount(
         overviewProvider.overrideWith(
           (_) => throw StateError('Teacher provider called'),
         ),
+        ...overrides,
       ],
       child: MaterialApp(
         theme: theme ?? zWorkspaceTheme(),
@@ -295,6 +306,7 @@ void main() {
     Hive.init(temp.path);
     await Hive.openBox(AppConfig.portalBox);
     await Hive.openBox(AppConfig.termScopeBox);
+    await Hive.openBox(AppConfig.saveHistoryBox);
     await Hive.openBox('zentra.test.coordinator.docs');
   });
   tearDownAll(() async {
@@ -1366,6 +1378,16 @@ void main() {
     );
     expect(returned.message, 'Device return recorded');
     expect(api.writes.last.path, '/api/adm/devices/device-1/return');
+  });
+
+  test('already-returned devices count as a completed return save', () async {
+    final result = await runCoordinatorReturnDevice(
+      repository: _AlreadyReturnedRepository(),
+      deviceId: 'device-1',
+    );
+    expect(result.saved, 1);
+    expect(result.failed, 0);
+    expect(result.message, 'Device was already returned');
   });
 
   test('meeting saves reuse the existing book and reschedule endpoints', () async {

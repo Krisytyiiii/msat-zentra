@@ -21,6 +21,7 @@ import 'package:dio/dio.dart';
 import 'package:hive/hive.dart';
 
 import 'cache_policy.dart';
+import 'hive_key.dart';
 
 class CacheEntry {
   const CacheEntry({required this.at, required this.body, required this.bytes});
@@ -143,7 +144,10 @@ class QueryCache {
       path = path.substring(0, path.length - 1);
     }
     final query = _canonicalQuery(options.queryParameters);
-    return 'v$schema|$uid|$roleName|$year|$term|$method|$path$query';
+    // Hive key lengths are one byte: a longer key silently corrupts the frame.
+    return boundedHiveKey(
+      'v$schema|$uid|$roleName|$year|$term|$method|$path$query',
+    );
   }
 
   static String _canonicalQuery(Map<String, dynamic> queryParameters) {

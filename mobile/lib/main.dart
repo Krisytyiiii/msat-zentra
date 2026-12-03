@@ -4,8 +4,10 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -13,6 +15,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'core/api_client.dart';
 import 'core/auto_sync.dart';
+import 'core/boot_failure.dart';
 import 'core/cache/cache_warmup.dart';
 import 'core/cache/document_cache.dart';
 import 'core/cache/query_cache.dart';
@@ -30,15 +33,35 @@ import 'features/app_router.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  _installErrorReporting();
+  try {
+    await _bootstrap();
+  } catch (error, stack) {
+    debugPrint('Zentra startup failed: $error\n$stack');
+    runApp(
+      ZentraBootFailure(
+        error: error,
+        onRetry: _retryBootstrap,
+        onReset: _resetOfflineData,
+      ),
+    );
+    return;
+  }
+  runApp(const ProviderScope(child: ZentraApp()));
+}
+
+/// Opens every local store the app needs before the first frame. Kept separate
+/// so the failure screen can retry it without restarting the process.
+Future<void> _bootstrap() async {
   await Hive.initFlutter();
   await Hive.openBox(AppConfig.termScopeBox);
   await Hive.openBox(AppConfig.portalBox);
   await Hive.openBox(AppConfig.outboxBox);
-  await Hive.openBox(AppConfig.cacheBox);
+  await _openDisposableBox(AppConfig.cacheBox);
   await Hive.openBox(AppConfig.bamaBox);
   await Hive.openBox(AppConfig.saveHistoryBox);
-  await Hive.openBox(AppConfig.queryCacheBox);
-  await Hive.openBox(AppConfig.documentCacheBox);
+  await _openDisposableBox(AppConfig.queryCacheBox);
+  await _openDisposableBox(AppConfig.documentCacheBox);
   await openThemeSettingsBox();
   // Read cache: installed before runApp so every ApiClient built later adds
   // the interceptor. A cold start can then paint the landing screen from disk.
@@ -56,7 +79,93 @@ Future<void> main() async {
   // Must be registered before runApp; the OS may deliver a background frame
   // as soon as the process starts.
   FirebaseMessaging.onBackgroundMessage(zentraPushBackgroundHandler);
-  runApp(const ProviderScope(child: ZentraApp()));
+}
+
+/// Opens a disposable cache/draft box, rebuilding it when a previous crash or
+/// pre-fix long key left a frame Hive cannot decode. Sessions, queued writes
+/// and anecdote chats are deliberately opened normally: they must never be
+/// discarded silently.
+Future<void> _openDisposableBox(String name) async {
+  try {
+    await Hive.openBox(name);
+  } catch (error) {
+    debugPrint('[zentra] rebuilding unreadable $name: $error');
+    // Hive's own deleteBoxFromDisk also removes the lock file and throws when
+    // it is already gone. Only the box file matters: the failed open left no
+    // registered box, so dropping it makes the next open start clean.
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      final file = File('${docs.path}${Platform.pathSeparator}$name.hive');
+      if (await file.exists()) await file.delete();
+    } catch (_) {
+      // Fall back to Hive's delete path if the direct file delete failed.
+      try {
+        await Hive.deleteBoxFromDisk(name);
+      } catch (_) {}
+    }
+    await Hive.openBox(name);
+  }
+}
+
+Future<void> _retryBootstrap() async {
+  try {
+    await _bootstrap();
+    runApp(const ProviderScope(child: ZentraApp()));
+  } catch (error, stack) {
+    debugPrint('Zentra retry failed: $error\n$stack');
+    runApp(
+      ZentraBootFailure(
+        error: error,
+        onRetry: _retryBootstrap,
+        onReset: _resetOfflineData,
+      ),
+    );
+  }
+}
+
+/// Last-resort repair for a corrupt read cache or PDF store. The session,
+/// outbox and save history are deliberately kept: offline writes must not be
+/// discarded just because a cached payload could not be opened.
+Future<void> _resetOfflineData() async {
+  for (final name in [
+    AppConfig.queryCacheBox,
+    AppConfig.documentCacheBox,
+  ]) {
+    try {
+      if (Hive.isBoxOpen(name)) await Hive.box(name).close();
+      await Hive.deleteBoxFromDisk(name);
+    } catch (_) {
+      // Hive may not have initialized; the retry below reports the next error.
+    }
+  }
+  try {
+    final support = await getApplicationSupportDirectory();
+    final docs = Directory(
+      '${support.path}${Platform.pathSeparator}zentra-docs',
+    );
+    if (await docs.exists()) await docs.delete(recursive: true);
+  } catch (_) {
+    // A missing/unreadable document directory is already an online-only state.
+  }
+  await _retryBootstrap();
+}
+
+/// Release crashes used to render as an invisible grey box (or, for errors
+/// during boot, as a permanently white native splash). Log everything and make
+/// on-screen failures readable.
+void _installErrorReporting() {
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    debugPrint(
+      '[zentra] ${details.exceptionAsString()}\n${details.stack ?? ''}',
+    );
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('[zentra] uncaught: $error\n$stack');
+    return true;
+  };
+  // Keep Flutter's red error screen in debug; release gets the readable panel.
+  if (kReleaseMode) ErrorWidget.builder = releaseErrorPanel;
 }
 
 /// Opens the offline PDF store. A missing support directory or a filesystem

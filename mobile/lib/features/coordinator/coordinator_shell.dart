@@ -25,6 +25,7 @@ import '../../shared/widgets.dart';
 import 'coordinator_data.dart';
 import 'coordinator_forms.dart';
 import 'coordinator_notifications.dart';
+import 'coordinator_saves.dart';
 import 'coordinator_widgets.dart';
 import '../../design/desk_theme.dart';
 
@@ -71,6 +72,8 @@ class _CoordinatorShellState extends ConsumerState<CoordinatorShell>
   final _search = ScreenSearchController();
   final _text = TextEditingController();
   final _focus = FocusNode();
+  // Restored interrupted returns are re-armed once per task.
+  final _resumedReturns = <String>{};
   @override
   Future<void> reload() async =>
       ref.refresh(coordinatorInboxProvider.future).then((_) {});
@@ -79,10 +82,51 @@ class _CoordinatorShellState extends ConsumerState<CoordinatorShell>
   void initState() {
     super.initState();
     _search.addListener(_onSearchChanged);
+    // SaveTasks restores the history asynchronously after this shell mounts.
+    // A device return killed mid-request comes back as "Needs review"; the
+    // return is idempotent, so replay it as soon as the task list is ready.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _resumeInterruptedReturns(ref.read(saveTasksProvider).tasks);
+    });
   }
 
   void _onSearchChanged() {
     if (mounted) setState(() {});
+  }
+
+  /// Replays device-return tasks that were interrupted when the app closed.
+  /// The action closure is not serializable, so it is rebuilt from the saved
+  /// `deviceId`; meetings and device issuance stay "Needs review" because a
+  /// blind retry could create a duplicate.
+  void _resumeInterruptedReturns(List<SaveTask> tasks) {
+    final auth = ref.read(authProvider);
+    if (!auth.loggedIn || auth.role != 'adm_coordinator') return;
+    for (final task in tasks) {
+      final deviceId = task.recovery['deviceId']?.toString();
+      if (!task.interrupted ||
+          deviceId == null ||
+          deviceId.isEmpty ||
+          !_resumedReturns.add(task.id)) {
+        continue;
+      }
+      try {
+        final repository = ref.read(coordinatorRepositoryProvider);
+        ref
+            .read(saveTasksProvider)
+            .rearm(
+              task,
+              () => runCoordinatorReturnDevice(
+                repository: repository,
+                deviceId: deviceId,
+              ),
+            );
+      } catch (_) {
+        // The auth/repository was not ready yet; allow a later task update to
+        // try again instead of silently dropping the saved return.
+        _resumedReturns.remove(task.id);
+      }
+    }
   }
 
   @override
@@ -154,6 +198,7 @@ class _CoordinatorShellState extends ConsumerState<CoordinatorShell>
     // A meeting booking handed to the app-wide save queue settles here:
     // refresh the desks so the new meeting shows without waiting for the poll.
     ref.listen(saveTasksProvider, (previous, next) {
+      _resumeInterruptedReturns(next.tasks);
       if (previous == null) return;
       final before = <String, SaveTaskStatus>{
         for (final task in previous.tasks) task.id: task.status,

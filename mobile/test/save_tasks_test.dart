@@ -228,6 +228,42 @@ void main() {
     await task.finished;
   });
 
+  test('rearm replays an interrupted task in place', () async {
+    final first = await container();
+    final tasks = first.read(saveTasksProvider);
+    final held = Completer<SaveTaskResult>();
+    final task = tasks.submit(
+      title: 'Device return · Mira',
+      subtitle: 'SN-1',
+      route: '/coordinator/devices',
+      recovery: const {'deviceId': 'device-1'},
+      action: () => held.future,
+    );
+    await Future<void>.delayed(Duration.zero);
+    await tasks.persisted;
+    first.dispose();
+
+    final second = await container();
+    addTearDown(second.dispose);
+    final restored = second.read(saveTasksProvider).tasks.single;
+    expect(restored.interrupted, isTrue);
+
+    var attempts = 0;
+    second.read(saveTasksProvider).rearm(restored, () async {
+      attempts++;
+      return const SaveTaskResult(saved: 1, message: 'Device return recorded');
+    });
+    await restored.finished;
+    expect(attempts, 1);
+    expect(restored.interrupted, isFalse);
+    expect(restored.status, SaveTaskStatus.done);
+    expect(second.read(saveTasksProvider).tasks.single.id, task.id);
+    expect(second.read(saveTasksProvider).tasks, hasLength(1));
+
+    held.complete(const SaveTaskResult(saved: 1));
+    await task.finished;
+  });
+
   test(
     'dismiss clears only Saved, keeping failed edits and offline work',
     () async {

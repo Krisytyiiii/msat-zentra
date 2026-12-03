@@ -42,7 +42,9 @@ class SaveTask {
   /// server id once the create syncs.
   String? route;
   final Map<String, dynamic> recovery;
-  final Future<SaveTaskResult> Function()? action;
+  /// Mutable because a task restored after a killed write has no closure;
+  /// [SaveTasks.rearm] supplies it again from the task's recovery data.
+  Future<SaveTaskResult> Function()? action;
   final void Function(SaveTask)? onSettled;
   SaveTaskStatus status = SaveTaskStatus.running;
   String? error, message, owner;
@@ -351,6 +353,29 @@ class SaveTasks extends ChangeNotifier {
       .._finished = Completer<void>();
     unawaited(_run(task));
     _notify();
+  }
+
+  /// Re-arms a task restored after an interrupted write. The original action
+  /// was a closure and cannot be serialized, so the caller rebuilds it from
+  /// `recovery`; the same task row is reused so a restart never duplicates it.
+  /// Only interrupted tasks qualify: a live failed task already has an action.
+  void rearm(SaveTask task, Future<SaveTaskResult> Function() action) {
+    if (_disposed || !task.interrupted || task.generation != _generation) {
+      return;
+    }
+    task
+      ..action = action
+      ..interrupted = false
+      ..error = null
+      ..message = null
+      // Persist as running before the action: a kill between the re-arm and
+      // the request restores as "interrupted" and is resumed again, never as a
+      // dead failed row with no action.
+      ..status = SaveTaskStatus.running
+      .._finished = Completer<void>();
+    _persist(task);
+    _notify();
+    unawaited(_run(task));
   }
 
   void toggleExpanded() {

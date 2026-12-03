@@ -135,7 +135,6 @@ class _StudentSubjectAttendanceState
   Widget _body(BuildContext context, PortalSubjectAttendanceDetail record) {
     final theme = Theme.of(context);
     final term = record.term ?? portalScopeTerm(ref);
-    final unmarked = record.days.where((d) => d.state == 'missing').length;
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(12, 16, 12, 32),
@@ -185,7 +184,7 @@ class _StudentSubjectAttendanceState
         const SizedBox(height: 16),
         _summaryCard(context, record),
         const SizedBox(height: 12),
-        _heatmapCard(context, record, unmarked: unmarked),
+        _heatmapCard(context, record),
         const SizedBox(height: 16),
         Text(
           'ATTENDANCE LOG',
@@ -216,9 +215,8 @@ class _StudentSubjectAttendanceState
 
   Widget _heatmapCard(
     BuildContext context,
-    PortalSubjectAttendanceDetail record, {
-    required int unmarked,
-  }) {
+    PortalSubjectAttendanceDetail record,
+  ) {
     final theme = Theme.of(context);
     final weeks = <String, Map<int, PortalAttendanceHeatDay>>{};
     for (final day in record.days) {
@@ -232,6 +230,9 @@ class _StudentSubjectAttendanceState
         .where((key) => weeks[key]!.values.any((day) => day.state != 'none'))
         .toList()
       ..sort();
+    // Old saved payloads can still carry the previous "no record" state; the
+    // server now reports elapsed unmarked days as absences.
+    final hasMissing = record.days.any((day) => day.state == 'missing');
     return ZCard(
       key: const ValueKey('student-attendance-heatmap'),
       padding: const EdgeInsets.all(14),
@@ -244,7 +245,7 @@ class _StudentSubjectAttendanceState
           ),
           const SizedBox(height: 2),
           Text(
-            'Each square is a scheduled class day this term.',
+            'Each square is a scheduled class day this term. Unmarked days count as absent.',
             style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
@@ -302,26 +303,19 @@ class _StudentSubjectAttendanceState
             spacing: 10,
             runSpacing: 6,
             children: [
-              for (final entry in const [
-                ('present', 'Present'),
-                ('absent', 'Absent'),
-                ('late', 'Late'),
-                ('excused', 'Excused'),
-                ('missing', 'No record'),
-                ('upcoming', 'Upcoming'),
-                ('no-class', 'No class'),
-                ('none', 'Not scheduled'),
+              for (final entry in [
+                const ('present', 'Present'),
+                const ('absent', 'Absent'),
+                const ('late', 'Late'),
+                const ('excused', 'Excused'),
+                if (hasMissing) const ('missing', 'No record'),
+                const ('upcoming', 'Upcoming'),
+                const ('no-class', 'No class'),
+                const ('none', 'Not scheduled'),
               ])
                 _legend(theme, entry.$1, entry.$2),
             ],
           ),
-          if (unmarked > 0) ...[
-            const SizedBox(height: 8),
-            Text(
-              '$unmarked scheduled ${unmarked == 1 ? 'day has' : 'days have'} no recorded mark yet.',
-              style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
-            ),
-          ],
         ],
       ),
     );

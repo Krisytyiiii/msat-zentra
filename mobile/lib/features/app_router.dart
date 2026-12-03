@@ -301,57 +301,72 @@ List<RouteBase> _portalRoutes() => [
 final routerProvider = Provider<GoRouter>((ref) {
   final authChanges = ValueNotifier<int>(0);
   ref.listen(authProvider, (_, _) => authChanges.value++);
+
+  /// Resolves the landing route for [state]. Kept separate so a failure in any
+  /// dependency (secure storage, Hive, a provider) lands on the login screen
+  /// instead of leaving GoRouter without a page — a blank white app in release.
+  Future<String?> resolveRedirect(
+    BuildContext context,
+    GoRouterState state,
+  ) async {
+    final box = Hive.box(AppConfig.termScopeBox);
+    final hasTerm = box.get('termId') != null;
+    final container = ProviderScope.containerOf(context);
+    final token = await container.read(apiClientProvider).accessToken();
+    final loc = state.matchedLocation;
+    final registerRoute = _isRegisterRoute(loc);
+    if (token == null && loc != '/login' && !registerRoute) return '/login';
+    if (token != null) {
+      final role =
+          container.read(authProvider).role ??
+          sessionRoleHint(
+            Hive.box(AppConfig.portalBox).get('role') as String?,
+            token,
+          );
+      final coordinator = coordinatorRedirect(role, loc, hasTerm);
+      if (coordinator != null) return coordinator;
+      if (role == 'adm_coordinator') return null;
+      final portal =
+          mobilePortalForRole(role) ??
+          container.read(authProvider).portal ??
+          Hive.box(AppConfig.portalBox).get('portal') as String? ??
+          'staff';
+      if (portal == 'student' || portal == 'parent') {
+        if (loc.startsWith('/portal/') || loc.startsWith('/$portal/')) {
+          return null;
+        }
+        return '/$portal/overview';
+      }
+      if (loc.startsWith('/student') ||
+          loc.startsWith('/parent') ||
+          loc.startsWith('/portal/')) {
+        return hasTerm ? '/gate' : '/term';
+      }
+    }
+    if (token != null && (loc == '/login' || registerRoute)) {
+      return hasTerm ? '/gate' : '/term';
+    }
+    if (token != null && !hasTerm && loc != '/term') return '/term';
+    // Role gate for adviser routes (cached role set by overviewProvider).
+    final role = container.read(authProvider).role;
+    if (loc.startsWith('/adviser/') && role == 'subject_teacher') {
+      return '/workspace/classes';
+    }
+    // Root redirects to defaults.
+    if (loc == '/adviser') return '/workspace/overview';
+    if (loc == '/teacher') return '/workspace/overview';
+    return null;
+  }
+
   final router = GoRouter(
     refreshListenable: authChanges,
     initialLocation: '/login',
     redirect: (context, state) async {
-      final box = Hive.box(AppConfig.termScopeBox);
-      final hasTerm = box.get('termId') != null;
-      final container = ProviderScope.containerOf(context);
-      final token = await container.read(apiClientProvider).accessToken();
-      final loc = state.matchedLocation;
-      final registerRoute = _isRegisterRoute(loc);
-      if (token == null && loc != '/login' && !registerRoute) return '/login';
-      if (token != null) {
-        final role =
-            container.read(authProvider).role ??
-            sessionRoleHint(
-              Hive.box(AppConfig.portalBox).get('role') as String?,
-              token,
-            );
-        final coordinator = coordinatorRedirect(role, loc, hasTerm);
-        if (coordinator != null) return coordinator;
-        if (role == 'adm_coordinator') return null;
-        final portal =
-            mobilePortalForRole(role) ??
-            container.read(authProvider).portal ??
-            Hive.box(AppConfig.portalBox).get('portal') as String? ??
-            'staff';
-        if (portal == 'student' || portal == 'parent') {
-          if (loc.startsWith('/portal/') || loc.startsWith('/$portal/')) {
-            return null;
-          }
-          return '/$portal/overview';
-        }
-        if (loc.startsWith('/student') ||
-            loc.startsWith('/parent') ||
-            loc.startsWith('/portal/')) {
-          return hasTerm ? '/gate' : '/term';
-        }
+      try {
+        return await resolveRedirect(context, state);
+      } catch (_) {
+        return state.matchedLocation == '/login' ? null : '/login';
       }
-      if (token != null && (loc == '/login' || registerRoute)) {
-        return hasTerm ? '/gate' : '/term';
-      }
-      if (token != null && !hasTerm && loc != '/term') return '/term';
-      // Role gate for adviser routes (cached role set by overviewProvider).
-      final role = container.read(authProvider).role;
-      if (loc.startsWith('/adviser/') && role == 'subject_teacher') {
-        return '/workspace/classes';
-      }
-      // Root redirects to defaults.
-      if (loc == '/adviser') return '/workspace/overview';
-      if (loc == '/teacher') return '/workspace/overview';
-      return null;
     },
     routes: [
       // Learner full-screen details (identity, term scope, settings, subject

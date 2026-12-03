@@ -39,7 +39,11 @@ class ApiClient {
     }
     dio.interceptors.add(InterceptorsWrapper(
       onRequest: (opts, handler) async {
-        final token = await _storage.read(key: AppConfig.accessTokenKey);
+        // Secure-storage failures (a stale Keystore key after an app update is
+        // the common one) must not abort the interceptor before it calls the
+        // handler: that leaves the request pending forever, so a restored
+        // session would sit on a blank screen instead of falling back to login.
+        final token = await accessToken();
         final expectedOwner =
             opts.extra['saveOwner'] ?? Zone.current[#saveTaskOwner];
         if (expectedOwner != null && saveHistoryOwner(token) != expectedOwner) {
@@ -120,10 +124,17 @@ class ApiClient {
   }
 
   Future<String?> _refresh() async {
-    final refresh = await _storage.read(key: AppConfig.refreshTokenKey);
+    // A refresh must never hold a screen hostage: without timeouts a cold or
+    // unreachable API leaves the original 401 request pending forever, which
+    // looks like a blank/loading screen and blocks every desk behind it.
+    final refresh = await _read(AppConfig.refreshTokenKey);
     if (refresh == null || refresh.isEmpty) return null;
     try {
-      final res = await Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl)).post(
+      final res = await Dio(BaseOptions(
+        baseUrl: AppConfig.apiBaseUrl,
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 20),
+      )).post(
         '/api/auth/refresh',
         options: Options(headers: {
           'Cookie': '${AppConfig.refreshCookieName}=$refresh',
@@ -131,9 +142,9 @@ class ApiClient {
       );
       final access = res.data['accessToken'] as String?;
       final next = refreshCookieFrom(res) ?? res.data['refreshToken'] as String?;
-      if (access != null) await _storage.write(key: AppConfig.accessTokenKey, value: access);
+      if (access != null) await _write(AppConfig.accessTokenKey, access);
       if (next != null && next.isNotEmpty) {
-        await _storage.write(key: AppConfig.refreshTokenKey, value: next);
+        await _write(AppConfig.refreshTokenKey, next);
       }
       return access;
     } catch (_) {
@@ -149,11 +160,36 @@ class ApiClient {
   }
 
   Future<void> logout() async {
-    await _storage.delete(key: AppConfig.accessTokenKey);
-    await _storage.delete(key: AppConfig.refreshTokenKey);
+    try {
+      await _storage.delete(key: AppConfig.accessTokenKey);
+      await _storage.delete(key: AppConfig.refreshTokenKey);
+    } catch (_) {
+      // Signing out must still clear the in-memory session; a Keystore failure
+      // is handled by the next restore falling back to the login screen.
+    }
   }
 
-  Future<String?> accessToken() => _storage.read(key: AppConfig.accessTokenKey);
+  Future<String?> accessToken() => _read(AppConfig.accessTokenKey);
+
+  /// Secure-storage reads fail on some devices after an app update or a Keystore
+  /// reset. Treat that as "no session" instead of letting the exception escape
+  /// into a GoRouter redirect or a Dio interceptor (both leave the app blank).
+  Future<String?> _read(String key) async {
+    try {
+      return await _storage.read(key: key);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _write(String key, String value) async {
+    try {
+      await _storage.write(key: key, value: value);
+    } catch (_) {
+      // The refresh still answers this request; the next cold start signs in
+      // again instead of failing every request.
+    }
+  }
 
   Never throwApi(DioException e) => throw toApiException(e);
 

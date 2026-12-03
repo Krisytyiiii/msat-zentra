@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../design/adviser_navigation.dart';
 import '../../design/status_palette.dart';
 import '../../core/api_client.dart';
+import '../../core/cache/hive_key.dart';
 import '../../core/config.dart';
 import '../../core/save_tasks.dart';
 import '../../core/session.dart';
@@ -72,9 +73,10 @@ class _SheetState extends ConsumerState<AttendanceSheetPage>
     return '${term?.schoolYearId}:${term?.id}';
   }
 
-  String _draftKey(int slot) =>
-      'attendance.draft.${_access.teacherId}.$_scope.'
-      '${widget.pair.key}.$_date.$slot';
+  String _draftKey(int slot) => boundedHiveKey(
+    'attendance.draft.${_access.teacherId}.$_scope.'
+    '${widget.pair.key}.$_date.$slot',
+  );
   String get _storageKey => _draftKey(_sheet?.gate.slot ?? 1);
   String? _baseline(String id) => _queued[id] ?? _sheet?.marks[id];
   Map<String, String> get _delta => {
@@ -314,8 +316,9 @@ class _SheetState extends ConsumerState<AttendanceSheetPage>
         : DateFormat.jm().format(
             DateTime(2000, 1, 1).add(Duration(minutes: minutes)),
           );
-    final ruleKey =
-        'attendance.late-minutes.${_access.teacherId}.$_scope.${widget.pair.key}';
+    final ruleKey = boundedHiveKey(
+      'attendance.late-minutes.${_access.teacherId}.$_scope.${widget.pair.key}',
+    );
     final cache = await _cacheBox();
     if (!mounted ||
         _scope != _currentScope ||

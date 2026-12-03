@@ -177,6 +177,14 @@ class _ZentraShellState extends ConsumerState<ZentraShell> {
         (isTeacher || isStudent || isParent) &&
         location != '/teacher/more' &&
         !ref.watch(staffNavigationHiddenProvider);
+    // Record pages draw their own AppBar inside this body, so the notice has
+    // to clear that header. Other desks sit below the shell header already.
+    final offlineTop = recordDestination == null
+        ? 8.0
+        : MediaQuery.paddingOf(context).top +
+              (theme.appBarTheme.toolbarHeight ?? kToolbarHeight) +
+              1 + // record AppBar hairline
+              8;
     return Theme(
       data: theme,
       child: ScreenSearchScope(
@@ -268,16 +276,13 @@ class _ZentraShellState extends ConsumerState<ZentraShell> {
                       ),
                     ),
                   // Offline is display-only; the pages keep their cached data.
-                  // It floats under the shell header; record pages draw their
-                  // own header, so there it stays above the floating bar.
+                  // It floats just under the desk header, and under the record
+                  // page's own AppBar on Grade Record / Attendance Record.
                   if (showBottomNavigation)
                     Positioned(
                       left: 0,
                       right: 0,
-                      top: recordDestination == null ? 8 : null,
-                      bottom: recordDestination == null
-                          ? null
-                          : 76 + MediaQuery.paddingOf(context).bottom,
+                      top: offlineTop,
                       child: const IgnorePointer(
                         child: Center(child: OfflineNotice()),
                       ),

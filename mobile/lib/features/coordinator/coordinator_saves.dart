@@ -8,6 +8,7 @@
 // with Retry instead of being queued silently.
 
 import '../../core/save_tasks.dart';
+import '../../shared/models.dart';
 import 'coordinator_data.dart';
 import 'coordinator_models.dart';
 
@@ -59,10 +60,26 @@ Future<SaveTaskResult> runCoordinatorIssueDevice({
 }
 
 /// Records a device return against the school ledger.
+///
+/// A device that is already returned is the desired end state, not a failure:
+/// the desk's cards can be a few seconds stale after another coordinator or an
+/// earlier tap, and the server answers `ALREADY_RETURNED` (409) for it. Treat
+/// that as a completed save so the pill never reports a queue error for a
+/// return that is already on record.
 Future<SaveTaskResult> runCoordinatorReturnDevice({
   required CoordinatorRepository repository,
   required String deviceId,
 }) async {
-  await repository.returnDevice(deviceId);
-  return const SaveTaskResult(saved: 1, message: 'Device return recorded');
+  try {
+    await repository.returnDevice(deviceId);
+    return const SaveTaskResult(saved: 1, message: 'Device return recorded');
+  } on ApiException catch (error) {
+    if (error.code == 'ALREADY_RETURNED') {
+      return const SaveTaskResult(
+        saved: 1,
+        message: 'Device was already returned',
+      );
+    }
+    rethrow;
+  }
 }

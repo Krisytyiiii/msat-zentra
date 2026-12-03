@@ -224,14 +224,16 @@ class _DeviceDetailState extends ConsumerState<CoordinatorDeviceDetailPage> {
   Widget build(BuildContext context) {
     final theme = overviewScreenTheme(Theme.of(context));
     final initial = widget.initial;
-    final resolved = initial == null
-        ? ref.watch(coordinatorDeviceProvider(widget.deviceId))
-        : null;
-    final device = initial ?? resolved?.valueOrNull;
+    // Always read the live device as well as the card's snapshot: another
+    // coordinator (or an earlier tap) may already have returned it, and a
+    // stale "Issued" card used to leave the Record return button on screen
+    // only for the server to answer ALREADY_RETURNED.
+    final resolved = ref.watch(coordinatorDeviceProvider(widget.deviceId));
+    final device = resolved.valueOrNull ?? initial;
     Widget body;
     if (device != null) {
       body = _content(device);
-    } else if (resolved != null && resolved.hasError) {
+    } else if (resolved.hasError) {
       body = ErrorView(
         message: isOfflineError(resolved.error!)
             ? offlineUnsavedMessage
@@ -239,7 +241,7 @@ class _DeviceDetailState extends ConsumerState<CoordinatorDeviceDetailPage> {
         onRetry: () =>
             ref.invalidate(coordinatorDeviceProvider(widget.deviceId)),
       );
-    } else if (resolved != null && resolved.isLoading) {
+    } else if (resolved.isLoading) {
       body = const Padding(
         padding: EdgeInsets.all(16),
         child: ZSkeletonList(count: 4),
