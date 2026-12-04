@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../shared/back_button.dart';
 import '../../shared/user_messages.dart';
 import 'auth_flow_ui.dart';
 import 'google_auth.dart';
@@ -83,7 +82,31 @@ class _RegisterCompletePageState extends ConsumerState<RegisterCompletePage> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
-          child: _submitted ? _submittedCard(context) : _formCard(context),
+          child: _submitted
+              ? AuthPendingPanel(
+                  key: const Key('register-complete-submitted'),
+                  title: 'Request submitted',
+                  message:
+                      'Your account is pending registrar approval. You can sign in with Google once it has been approved.',
+                  steps: const [
+                    AuthPendingStep(
+                      title: 'The registrar receives your request',
+                      detail:
+                          'Your LRN is checked against the school’s learner records.',
+                    ),
+                    AuthPendingStep(
+                      title: 'The school approves the account',
+                      detail:
+                          'The registrar verifies your details before your account is activated.',
+                    ),
+                    AuthPendingStep(
+                      title: 'You sign in with Google',
+                      detail: 'Use the same Google account you signed up with.',
+                    ),
+                  ],
+                  onAction: () => context.go('/login'),
+                )
+              : _formCard(context),
         ),
       ),
     );
@@ -98,14 +121,13 @@ class _RegisterCompletePageState extends ConsumerState<RegisterCompletePage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ZBackButton(
-              key: const Key('register-complete-back'),
-              onPressed: _busy ? null : _back,
-            ),
+          AuthBrandHeader(
+            backKey: const Key('register-complete-back'),
+            onBack: _busy ? null : _back,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 26),
+          const AuthEyebrow(text: 'Step 2 of 2'),
+          const SizedBox(height: 8),
           Text(
             'One more step',
             style: theme.textTheme.headlineSmall?.copyWith(
@@ -175,27 +197,33 @@ class _RegisterCompletePageState extends ConsumerState<RegisterCompletePage> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: colors.error.withValues(alpha: 0.09),
-                border: Border.all(
-                  color: colors.error.withValues(alpha: 0.3),
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
                 ),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.error_outline, size: 15, color: colors.error),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      _error!,
-                      style: TextStyle(color: colors.error, fontSize: 12),
-                    ),
+                decoration: BoxDecoration(
+                  color: colors.error.withValues(alpha: 0.09),
+                  border: Border.all(
+                    color: colors.error.withValues(alpha: 0.3),
                   ),
-                ],
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.error_outline, size: 15, color: colors.error),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        _error!,
+                        style: TextStyle(color: colors.error, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -221,79 +249,14 @@ class _RegisterCompletePageState extends ConsumerState<RegisterCompletePage> {
               child: const Text('Start again'),
             ),
           ],
-          const SizedBox(height: 10),
-          Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                'Already approved?',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              TextButton(
-                onPressed: _busy ? null : () => context.go('/login'),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 32),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                ),
-                child: const Text('Sign in'),
-              ),
-            ],
+          const SizedBox(height: 16),
+          AuthSignInPrompt(
+            onPressed: _busy ? null : () => context.go('/login'),
           ),
+          const SizedBox(height: 16),
+          const AuthSchoolFooter(),
         ],
       ),
-    );
-  }
-
-  Widget _submittedCard(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Column(
-      key: const Key('register-complete-submitted'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Center(
-          child: Container(
-            width: 54,
-            height: 54,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(Icons.mark_email_read_outlined, color: colors.primary),
-          ),
-        ),
-        const SizedBox(height: 18),
-        Text(
-          'Request submitted',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            color: colors.onSurface,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Your account is pending registrar approval. You can sign in with Google once it has been approved.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: colors.onSurfaceVariant,
-            fontSize: 13,
-            height: 1.5,
-          ),
-        ),
-        const SizedBox(height: 22),
-        FilledButton(
-          onPressed: () => context.go('/login'),
-          child: const Text('Back to sign in'),
-        ),
-      ],
     );
   }
 }

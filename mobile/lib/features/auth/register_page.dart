@@ -12,7 +12,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/session.dart';
-import '../../shared/back_button.dart';
 import '../../shared/user_messages.dart';
 import 'auth_flow_ui.dart';
 import 'google_auth.dart';
@@ -151,19 +150,38 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
           child: _submitted
-              ? _submittedCard(context)
+              ? AuthPendingPanel(
+                  key: const Key('register-submitted'),
+                  title: 'Request received',
+                  message:
+                      'Your account is waiting for school approval. You can sign in with Google once the school office approves it.',
+                  steps: const [
+                    AuthPendingStep(
+                      title: 'The school receives your request',
+                      detail:
+                          'Your guardian account joins the school office review queue.',
+                    ),
+                    AuthPendingStep(
+                      title: 'Your details are checked',
+                      detail:
+                          'The school matches your request to its records before approving it.',
+                    ),
+                    AuthPendingStep(
+                      title: 'You sign in with Google',
+                      detail: 'Use the same Google account you signed up with.',
+                    ),
+                  ],
+                  onAction: () => context.go('/login'),
+                )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: ZBackButton(
-                        key: const Key('register-back'),
-                        onPressed: _busy ? null : _back,
-                      ),
+                    AuthBrandHeader(
+                      backKey: const Key('register-back'),
+                      onBack: _busy ? null : _back,
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 26),
                     Text(
                       'Create your account',
                       style: theme.textTheme.headlineSmall?.copyWith(
@@ -175,7 +193,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Use the Google account you want linked to your school record. The school office reviews every request.',
+                      'Use the Google account you want linked to your school record. The school office reviews every request before sign-in.',
                       style: TextStyle(
                         color: colors.onSurfaceVariant,
                         fontSize: 13,
@@ -193,7 +211,9 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                       const SizedBox(height: 14),
                       _errorBox(context, _error!),
                     ],
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 20),
+                    const AuthEyebrow(text: 'Choose an account type'),
+                    const SizedBox(height: 10),
                     _RoleOption(
                       icon: Icons.school_outlined,
                       title: 'Student',
@@ -206,7 +226,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                         onPressed: _busy ? null : () => _start('student'),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     _RoleOption(
                       icon: Icons.family_restroom_outlined,
                       title: 'Parent or guardian',
@@ -220,7 +240,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                       ),
                     ),
                     if (_busy) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       Center(
                         child: TextButton(
                           onPressed: () async {
@@ -236,80 +256,15 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                       ),
                     ],
                     const SizedBox(height: 18),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          'Already approved?',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: _busy ? null : () => context.go('/login'),
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(0, 32),
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                          ),
-                          child: const Text('Sign in'),
-                        ),
-                      ],
+                    AuthSignInPrompt(
+                      onPressed: _busy ? null : () => context.go('/login'),
                     ),
+                    const SizedBox(height: 16),
+                    const AuthSchoolFooter(),
                   ],
                 ),
         ),
       ),
-    );
-  }
-
-  Widget _submittedCard(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Column(
-      key: const Key('register-submitted'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Center(
-          child: Container(
-            width: 54,
-            height: 54,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(Icons.mark_email_read_outlined, color: colors.primary),
-          ),
-        ),
-        const SizedBox(height: 18),
-        Text(
-          'Request received',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            color: colors.onSurface,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Your account is waiting for school approval. You can sign in with Google once the school office approves it.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: colors.onSurfaceVariant,
-            fontSize: 13,
-            height: 1.5,
-          ),
-        ),
-        const SizedBox(height: 22),
-        FilledButton(
-          onPressed: () => context.go('/login'),
-          child: const Text('Back to sign in'),
-        ),
-      ],
     );
   }
 
@@ -338,22 +293,25 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     required IconData icon,
     required Color color,
     required String text,
-  }) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.09),
-      border: Border.all(color: color.withValues(alpha: 0.3)),
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 15, color: color),
-        const SizedBox(width: 7),
-        Expanded(
-          child: Text(text, style: TextStyle(color: color, fontSize: 12)),
-        ),
-      ],
+  }) => Semantics(
+    liveRegion: true,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.09),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 15, color: color),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(text, style: TextStyle(color: color, fontSize: 12)),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -375,42 +333,61 @@ class _RoleOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: colors.surface,
         border: Border.all(color: colors.outline),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 18, color: colors.onSurfaceVariant),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: colors.onSurface,
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: dark ? 0.18 : 0.10),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                    color: colors.primary.withValues(alpha: dark ? 0.4 : 0.24),
                   ),
+                ),
+                child: Icon(icon, size: 19, color: colors.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      description,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            description,
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.4,
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           child,
         ],
       ),

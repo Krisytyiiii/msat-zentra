@@ -226,6 +226,12 @@ void main() {
     await tester.pump();
     expect(find.text('Create your account'), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    // The pending panel uses the same narrow/large-text budget.
+    google.emit(const GoogleAuthResult.pending());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('register-submitted')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('student completion validates the LRN and submits it', (
