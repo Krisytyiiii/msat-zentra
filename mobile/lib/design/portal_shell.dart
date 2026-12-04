@@ -180,6 +180,7 @@ class _PortalShellState extends ConsumerState<PortalShell> {
           drawer: PortalDrawer(
             selectedPath: widget.selectedPath,
             portal: widget.portal,
+            modulesKind: uri?.queryParameters['kind'],
           ),
           bottomNavigationBar: ref.watch(portalNavigationHiddenProvider)
               ? null
@@ -287,10 +288,17 @@ class _PortalAvatar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
     final name = portal == 'student'
         ? ref.watch(studentMeProvider).asData?.value.name
         : ref.watch(parentMeProvider).asData?.value?.name;
     final initial = (name ?? '').trim();
+    final unread = ref
+        .watch(notificationsProvider)
+        .maybeWhen(
+          data: (items) => items.where((n) => !n.isRead).length,
+          orElse: () => 0,
+        );
     return Padding(
       padding: const EdgeInsets.only(right: 12),
       child: Tooltip(
@@ -299,30 +307,38 @@ class _PortalAvatar extends ConsumerWidget {
           key: const ValueKey('portal-account'),
           borderRadius: BorderRadius.circular(999),
           onTap: () => showPortalProfile(context, portal),
-          child: Container(
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: theme.colorScheme.outline),
-            ),
-            child: CircleAvatar(
-              radius: 16,
-              backgroundColor: theme.colorScheme.surfaceContainerLow,
-              child: initial.isEmpty
-                  ? Icon(
-                      portal == 'parent'
-                          ? Icons.family_restroom
-                          : Icons.school_outlined,
-                      size: 17,
-                    )
-                  : Text(
-                      initial.characters.first.toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurface,
+          child: Badge(
+            backgroundColor: dark
+                ? const Color(0xFF7EB2FF)
+                : const Color(0xFF2442A8),
+            textColor: dark ? const Color(0xFF06101F) : Colors.white,
+            isLabelVisible: unread > 0,
+            label: Text(unread > 99 ? '99+' : '$unread'),
+            child: Container(
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: theme.colorScheme.outline),
+              ),
+              child: CircleAvatar(
+                radius: 16,
+                backgroundColor: theme.colorScheme.surfaceContainerLow,
+                child: initial.isEmpty
+                    ? Icon(
+                        portal == 'parent'
+                            ? Icons.family_restroom
+                            : Icons.school_outlined,
+                        size: 17,
+                      )
+                    : Text(
+                        initial.characters.first.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: theme.colorScheme.onSurface,
+                        ),
                       ),
-                    ),
+              ),
             ),
           ),
         ),
@@ -381,9 +397,15 @@ class PortalProfileScreen extends ConsumerWidget {
         settingsPath: '/portal/settings',
         qrPath: isStudent ? '/student/profile/qr' : null,
         notificationTitle: portalNotificationTitle,
-        notificationTarget: (n) => portalNotificationTarget(n, portal),
+        notificationTarget: (n) {
+          if (portal == 'parent') {
+            final learnerId = learnerNotificationId(n);
+            if (learnerId != null) selectPortalChild(ref, learnerId);
+          }
+          return portalNotificationTarget(n, portal);
+        },
         emptySubtitle: isStudent
-            ? 'Grade locks, module updates, and session reminders appear here.'
+            ? 'Grade locks, ADM updates, and guidance sessions appear here.'
             : 'Updates about your linked learners appear here.',
       ),
     );
@@ -402,13 +424,22 @@ void showPortalProfile(BuildContext context, String portal) {
 class PortalDrawer extends ConsumerWidget {
   final String selectedPath;
   final String portal;
+
+  /// `general` or `adm` while the learner is on a Modules desk.
+  final String? modulesKind;
   const PortalDrawer({
     super.key,
     required this.selectedPath,
     required this.portal,
+    this.modulesKind,
   });
 
-  bool _selected(String path) => selectedPath == path;
+  bool _selected(String path) {
+    final base = path.split('?').first;
+    if (base != selectedPath) return false;
+    final kind = Uri.parse(path).queryParameters['kind'];
+    return kind == null || kind == modulesKind;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -453,18 +484,24 @@ class PortalDrawer extends ConsumerWidget {
                     const _DrawerHeader('Link Student'),
                     const _PortalChildPicker(),
                   ],
-                  if (portal == 'student' && learner?.isAdm == true) ...[
+                  if (portal == 'student') ...[
                     const SizedBox(height: 4),
-                    // ADM learners get their ADM module desk here; regular
-                    // learners keep just the term picker (Modules/Sessions stay
-                    // reachable from the Overview boards).
-                    const _DrawerHeader('ADM'),
+                    // Every learner sees the adviser's general posts; ADM
+                    // learners also get their tracked ADM module desk.
+                    const _DrawerHeader('Modules'),
                     _item(
                       context,
-                      LucideIcons.folderOpen,
-                      'ADM Modules',
-                      '/student/modules?kind=adm',
+                      LucideIcons.megaphone,
+                      'General Post',
+                      '/student/modules?kind=general',
                     ),
+                    if (learner?.isAdm == true)
+                      _item(
+                        context,
+                        LucideIcons.folderOpen,
+                        'ADM Modules',
+                        '/student/modules?kind=adm',
+                      ),
                   ],
                 ],
               ),

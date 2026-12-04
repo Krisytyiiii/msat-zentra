@@ -525,6 +525,46 @@ String? teacherNotificationTarget(ZNotification n, {required bool isAdviser}) {
 /// Portal titles: module releases get a first-class title; everything else
 /// reuses the staff label map.
 String portalNotificationTitle(ZNotification n) {
+  if (n.type == 'learner_grade_locked') return 'Grades finalized';
+  if (n.type == 'learner_adm_opened') return 'ADM case opened';
+  if (n.type == 'learner_adm_update') return 'ADM case update';
+  if (n.type == 'learner_adm_meeting') {
+    final msg = n.message;
+    if (_has(RegExp(r'cancelled', caseSensitive: false), msg)) {
+      return 'Parent meeting cancelled';
+    }
+    if (_has(RegExp(r'moved|rescheduled', caseSensitive: false), msg)) {
+      return 'Parent meeting rescheduled';
+    }
+    if (_has(RegExp(r'attended', caseSensitive: false), msg)) {
+      return 'Parent meeting recorded';
+    }
+    return 'Parent meeting booked';
+  }
+  if (n.type == 'learner_adm_device') {
+    return _has(RegExp(r'returned', caseSensitive: false), n.message)
+        ? 'Learning device returned'
+        : 'Learning device issued';
+  }
+  if (n.type == 'learner_intervention_opened') {
+    return 'Guidance follow-up opened';
+  }
+  if (n.type == 'learner_intervention_session') {
+    final msg = n.message;
+    if (_has(RegExp(r'cancelled', caseSensitive: false), msg)) {
+      return 'Guidance session cancelled';
+    }
+    if (_has(RegExp(r'completed', caseSensitive: false), msg)) {
+      return 'Guidance session completed';
+    }
+    if (_has(RegExp(r'moved|rescheduled', caseSensitive: false), msg)) {
+      return 'Guidance session rescheduled';
+    }
+    return 'Guidance session booked';
+  }
+  if (n.type == 'learner_intervention_outcome') {
+    return 'Guidance follow-up closed';
+  }
   if (n.type == 'module_released' || n.sourceTable == 'advisory_modules') {
     return 'New module released';
   }
@@ -537,9 +577,23 @@ String portalNotificationTitle(ZNotification n) {
   return teacherNotificationTitle(n);
 }
 
+/// Learner-facing rows carry the learner's user id in `sourceId`, so a
+/// guardian can be switched to the right child before the desk opens.
+String? learnerNotificationId(ZNotification n) {
+  if (!n.type.startsWith('learner_')) return null;
+  final id = n.sourceId?.trim();
+  return id == null || id.isEmpty ? null : id;
+}
+
 /// Portal notification taps: modules land on the module list, everything
 /// learner-related lands on the portal home (where sessions are surfaced).
 String portalNotificationTarget(ZNotification n, String portal) {
+  if (n.type == 'learner_grade_locked') return '/$portal/grades';
+  if (n.type == 'learner_adm_meeting' ||
+      n.type == 'learner_intervention_session') {
+    return '/$portal/sessions';
+  }
+  if (n.type.startsWith('learner_')) return '/$portal/overview';
   if (n.sourceTable == 'advisory_modules') return '/$portal/modules';
   return '/$portal/overview';
 }

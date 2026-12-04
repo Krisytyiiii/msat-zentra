@@ -1243,6 +1243,7 @@ class StudentModulesPage extends ConsumerStatefulWidget {
 class _StudentModulesState extends ConsumerState<StudentModulesPage> {
   String _lastQuery = '';
   String _lastTerm = '';
+  bool _descending = false;
 
   bool get _admOnly => widget.kind == 'adm';
 
@@ -1323,15 +1324,24 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage> {
     required bool compact,
   }) {
     final term = portalScopeTerm(ref);
+    final generalOnly = widget.kind == 'general';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!compact) ...[
           ZContentHeader(
-            title: _admOnly ? 'ADM Modules' : 'Modules',
-            icon: Icons.folder_shared_outlined,
+            title: _admOnly
+                ? 'ADM Modules'
+                : generalOnly
+                ? 'General Post'
+                : 'Modules',
+            icon: generalOnly
+                ? Icons.campaign_outlined
+                : Icons.folder_shared_outlined,
             description: _admOnly
                 ? 'Your ADM learning modules for this term.'
+                : generalOnly
+                ? 'Posts from your adviser for this term.'
                 : 'Your learning modules for this term.',
           ),
           const SizedBox(height: 12),
@@ -1415,6 +1425,7 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage> {
   );
 
   Widget _list(BuildContext context, PortalModules data, String query) {
+    final theme = Theme.of(context);
     final activeTermId = ref
         .watch(portalTermsResultProvider)
         .asData
@@ -1423,84 +1434,134 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage> {
     final selectedTermId = ref.watch(portalTermIdProvider);
     // Historical terms stay read-only; answers only belong to the open term.
     final canSubmit = selectedTermId == null || selectedTermId == activeTermId;
+    final generalOnly = widget.kind == 'general';
     final modules = data.modules
         .where(
           (m) => query.isEmpty || m.moduleName.toLowerCase().contains(query),
         )
-        .toList();
-    if (modules.isEmpty) {
-      return SliverFillRemaining(
-        hasScrollBody: false,
-        child: Center(
-          child: ZEmpty(
-            icon: Icons.folder_shared_outlined,
-            title: data.modules.isEmpty
-                ? (_admOnly
-                      ? 'No ADM modules released yet'
-                      : 'No modules released yet')
-                : 'No modules match',
-            subtitle: data.modules.isEmpty ? null : 'Try a different search.',
-          ),
-        ),
+        .toList()
+      ..sort(
+        (a, b) => _descending
+            ? b.moduleName.toLowerCase().compareTo(a.moduleName.toLowerCase())
+            : a.moduleName.toLowerCase().compareTo(b.moduleName.toLowerCase()),
       );
-    }
+    final noun = generalOnly ? 'post' : 'module';
     return SliverMainAxisGroup(
       slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          sliver: SliverList.separated(
-            itemCount: modules.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              final m = modules[index];
-              return PortalModuleCard(
-                module: m,
-                onSubmit: canSubmit
-                    ? () => showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        showDragHandle: true,
-                        builder: (_) => ModuleSubmissionSheet(module: m),
-                      )
-                    : null,
-              );
-            },
-          ),
-        ),
-        if (data.totalPages > 1)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconButton(
-                    tooltip: 'Previous page',
-                    onPressed: data.page > 1
-                        ? () =>
-                              ref
-                                      .read(portalModulePageProvider.notifier)
-                                      .state =
-                                  data.page - 1
-                        : null,
-                    icon: const Icon(Icons.chevron_left),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Showing ${modules.length} $noun${modules.length == 1 ? '' : 's'}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                  Text('${data.page} / ${data.totalPages}'),
-                  IconButton(
-                    tooltip: 'Next page',
-                    onPressed: data.page < data.totalPages
-                        ? () =>
-                              ref
-                                      .read(portalModulePageProvider.notifier)
-                                      .state =
-                                  data.page + 1
-                        : null,
-                    icon: const Icon(Icons.chevron_right),
+                ),
+                TextButton.icon(
+                  onPressed: () => setState(() => _descending = !_descending),
+                  icon: const Icon(LucideIcons.listFilter, size: 14),
+                  label: Text(
+                    _descending ? 'Name (Z-A)' : 'Name (A-Z)',
+                    style: const TextStyle(fontSize: 12),
                   ),
-                ],
-              ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: theme.colorScheme.onSurface,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 0,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ],
             ),
           ),
+        ),
+        if (modules.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: ZEmpty(
+                icon: Icons.folder_shared_outlined,
+                title: data.modules.isEmpty
+                    ? (_admOnly
+                          ? 'No ADM modules released yet'
+                          : generalOnly
+                          ? 'No general posts yet'
+                          : 'No modules released yet')
+                    : generalOnly
+                    ? 'No posts match'
+                    : 'No modules match',
+                subtitle: data.modules.isEmpty
+                    ? null
+                    : 'Try a different search.',
+              ),
+            ),
+          )
+        else ...[
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            sliver: SliverList.separated(
+              itemCount: modules.length,
+              separatorBuilder: (_, _) => const SizedBox.shrink(),
+              itemBuilder: (context, index) {
+                final m = modules[index];
+                return PortalModuleCard(
+                  module: m,
+                  onSubmit: canSubmit
+                      ? () => showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          showDragHandle: true,
+                          builder: (_) => ModuleSubmissionSheet(module: m),
+                        )
+                      : null,
+                );
+              },
+            ),
+          ),
+          if (data.totalPages > 1)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      tooltip: 'Previous page',
+                      onPressed: data.page > 1
+                          ? () =>
+                                ref
+                                        .read(portalModulePageProvider.notifier)
+                                        .state =
+                                    data.page - 1
+                          : null,
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Text('${data.page} / ${data.totalPages}'),
+                    IconButton(
+                      tooltip: 'Next page',
+                      onPressed: data.page < data.totalPages
+                          ? () =>
+                                ref
+                                        .read(portalModulePageProvider.notifier)
+                                        .state =
+                                    data.page + 1
+                          : null,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ],
     );
   }

@@ -30,6 +30,7 @@ import 'design/theme_mode.dart'
     show openThemeSettingsBox, themeSettingsProvider;
 import 'dev_preview/device_preview_host.dart';
 import 'features/app_router.dart';
+import 'services/portal_service.dart' show selectPortalChild;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -270,9 +271,22 @@ class _ZentraAppState extends ConsumerState<ZentraApp>
   /// Boots FCM after the router exists, then replays a tap that cold-started
   /// the app (deep link into the exact screen the notification points at).
   Future<void> _bootPush() async {
+    void applyLearner(String? learnerId) {
+      if (learnerId == null) return;
+      final storedPortal = Hive.isBoxOpen(AppConfig.portalBox)
+          ? Hive.box(AppConfig.portalBox).get('portal') as String?
+          : null;
+      final portal = ref.read(authProvider).portal ?? storedPortal;
+      if (portal == 'parent') selectPortalChild(ref, learnerId);
+    }
+
     PushService.instance.attach(
       api: ref.read(apiClientProvider),
-      navigate: (route) => ref.read(routerProvider).go(route),
+      navigate: (route) {
+        if (!mounted) return;
+        applyLearner(PushService.instance.takePendingLearnerId());
+        ref.read(routerProvider).go(route);
+      },
       onNotification: (_) {
         // The push payload invalidated the read cache; drop the mounted inbox
         // query too so the unread badge updates without waiting for a refetch.
@@ -283,6 +297,7 @@ class _ZentraAppState extends ConsumerState<ZentraApp>
     await PushService.instance.start();
     final initial = await PushService.instance.takeInitialRoute();
     if (initial != null && mounted) {
+      applyLearner(PushService.instance.takePendingLearnerId());
       ref.read(routerProvider).go(initial);
     }
   }

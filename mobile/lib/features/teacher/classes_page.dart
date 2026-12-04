@@ -9,6 +9,7 @@ import '../../core/session.dart';
 import '../../design/overview_theme.dart';
 import '../../design/status_palette.dart';
 import '../../shared/widgets.dart';
+import '../../shared/no_class_notice.dart';
 import '../../shared/identity_tile.dart';
 import '../../shared/date_strip_selector.dart';
 import '../adviser/schedule_timing.dart';
@@ -152,8 +153,9 @@ class _ClassesPageState extends ConsumerState<ClassesPage>
                     stripKey: const ValueKey('class-date-selector'),
                     pickerHelpText: 'Choose class date',
                     hasEvent: (date) =>
+                        data?.noClassOn(date)?.isWholeDay != true &&
                         data?.periods.any((slot) => slot.day == date.weekday) ==
-                        true,
+                            true,
                     onChanged: (date) => setState(() => _selectedDate = date),
                   ),
                   const SizedBox(height: 8),
@@ -162,20 +164,32 @@ class _ClassesPageState extends ConsumerState<ClassesPage>
                     error: (error, _) =>
                         ErrorView(message: error, onRetry: _refresh),
                     data: (week) {
-                      final periods = week.periods
-                          .where((slot) => slot.day == _day)
-                          .where((slot) {
-                            if (_classFilter == 'All') return true;
-                            final completed =
-                                _selectedDate.isBefore(today) ||
-                                (_selectedDate == today &&
-                                    now.hour * 60 + now.minute >=
-                                        week.config.periods[slot.period].end);
-                            return _classFilter == 'Completed'
-                                ? completed
-                                : !completed;
-                          })
+                      final noClass = week.noClassOn(_selectedDate);
+                      // A cancelled meetup is not a class on this date. A
+                      // whole-day declaration removes all of them; an AM/PM one
+                      // only removes that half.
+                      final dayPeriods = week.periods
+                          .where(
+                            (slot) =>
+                                slot.day == _day &&
+                                !(noClass?.blocksPeriod(
+                                      slot.period,
+                                      week.config.lunchAfterPeriod,
+                                    ) ??
+                                    false),
+                          )
                           .toList();
+                      final periods = dayPeriods.where((slot) {
+                        if (_classFilter == 'All') return true;
+                        final completed =
+                            _selectedDate.isBefore(today) ||
+                            (_selectedDate == today &&
+                                now.hour * 60 + now.minute >=
+                                    week.config.periods[slot.period].end);
+                        return _classFilter == 'Completed'
+                            ? completed
+                            : !completed;
+                      }).toList();
                       final unscheduled = week.classes
                           .where(
                             (entry) => !week.periods.any(
@@ -186,92 +200,106 @@ class _ClassesPageState extends ConsumerState<ClassesPage>
                       final count =
                           periods.length +
                           (_classFilter == 'All' ? unscheduled.length : 0);
+                      // The date itself is cancelled for every class that day
+                      // (whole-day, or an AM/PM half that holds all of this
+                      // teacher's meets).
+                      final cancelledDay = noClass != null && dayPeriods.isEmpty
+                          ? noClass
+                          : null;
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'Showing $count ${count == 1 ? 'class' : 'classes'}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                              TextButton.icon(
-                                onPressed: () => setState(() {
-                                  const options = [
-                                    'All',
-                                    'Completed',
-                                    'Pending',
-                                  ];
-                                  _classFilter =
-                                      options[(options.indexOf(_classFilter) +
-                                              1) %
-                                          options.length];
-                                }),
-                                icon: const Icon(
-                                  LucideIcons.listFilter,
-                                  size: 14,
-                                ),
-                                label: Text(
-                                  _classFilter,
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: Theme.of(context)
-                                      .colorScheme
-                                      .onSurface,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 0,
-                                  ),
-                                  minimumSize: Size.zero,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                              ),
+                          if (cancelledDay != null)
+                            PortalNoClassPlaceholder(day: cancelledDay)
+                          else ...[
+                            if (noClass != null) ...[
+                              PortalNoClassNotice(day: noClass),
+                              const SizedBox(height: 8),
                             ],
-                          ),
-                          const SizedBox(height: 12),
-                          if (count == 0)
-                            ZEmpty(
-                              icon: LucideIcons.calendarDays,
-                              title: _classFilter == 'All'
-                                  ? 'No classes'
-                                  : 'No ${_classFilter.toLowerCase()} classes',
-                              subtitle: week.classes.isEmpty
-                                  ? 'No published classes for this term. Ask the school office to check your teaching load.'
-                                  : _classFilter != 'All'
-                                  ? 'No ${_classFilter.toLowerCase()} classes for this date.'
-                                  : 'No scheduled classes on ${const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][_day - 1]}.',
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Showing $count ${count == 1 ? 'class' : 'classes'}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: () => setState(() {
+                                    const options = [
+                                      'All',
+                                      'Completed',
+                                      'Pending',
+                                    ];
+                                    _classFilter =
+                                        options[(options.indexOf(_classFilter) +
+                                                1) %
+                                            options.length];
+                                  }),
+                                  icon: const Icon(
+                                    LucideIcons.listFilter,
+                                    size: 14,
+                                  ),
+                                  label: Text(
+                                    _classFilter,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 0,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                ),
+                              ],
                             ),
-                          for (final slot in periods) ...[
-                            _classCard(
-                              context,
-                              week.classes.firstWhere(
-                                (entry) => entry.id == slot.classId,
+                            const SizedBox(height: 12),
+                            if (count == 0)
+                              ZEmpty(
+                                icon: LucideIcons.calendarDays,
+                                title: _classFilter == 'All'
+                                    ? 'No classes'
+                                    : 'No ${_classFilter.toLowerCase()} classes',
+                                subtitle: week.classes.isEmpty
+                                    ? 'No published classes for this term. Ask the school office to check your teaching load.'
+                                    : _classFilter != 'All'
+                                    ? 'No ${_classFilter.toLowerCase()} classes for this date.'
+                                    : 'No scheduled classes on ${const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][_day - 1]}.',
                               ),
-                              '${_time(week.config.periods[slot.period].start)} – ${_time(week.config.periods[slot.period].end)}',
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-                          // A class without published slots must still be reachable.
-                          for (final entry
-                              in _classFilter == 'All'
-                                  ? unscheduled
-                                  : <TeachingClass>[]) ...[
-                            _classCard(
-                              context,
-                              entry,
-                              'Schedule not published',
-                            ),
-                            const SizedBox(height: 12),
+                            for (final slot in periods) ...[
+                              _classCard(
+                                context,
+                                week.classes.firstWhere(
+                                  (entry) => entry.id == slot.classId,
+                                ),
+                                '${_time(week.config.periods[slot.period].start)} – ${_time(week.config.periods[slot.period].end)}',
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            // A class without published slots must still be reachable.
+                            for (final entry
+                                in _classFilter == 'All'
+                                    ? unscheduled
+                                    : <TeachingClass>[]) ...[
+                              _classCard(
+                                context,
+                                entry,
+                                'Schedule not published',
+                              ),
+                              const SizedBox(height: 12),
+                            ],
                           ],
                         ],
                       );
@@ -315,10 +343,7 @@ class _ClassesPageState extends ConsumerState<ClassesPage>
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ZIdentityTile(
-                    name: entry.subject,
-                    seed: entry.id,
-                  ),
+                  ZIdentityTile(name: entry.subject, seed: entry.id),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

@@ -314,6 +314,33 @@ void main() {
     expect(cache.read(students, _policy), isNotNull);
   });
 
+  test('learner notifications drop guardian and student reads', () {
+    final cache = makeCache(user: 'parent-1', role: 'parent');
+    final inbox = cache.keyFor(req(path: '/api/notifications/'))!;
+    final grades = cache.keyFor(
+      req(path: '/api/parent/children/child-1/grades'),
+    )!;
+    final teacherRoster = cache.keyFor(req())!;
+    cache.write(inbox, '/api/notifications/', {'rows': []}, _policy);
+    cache.write(
+      grades,
+      '/api/parent/children/child-1/grades',
+      {'subjects': []},
+      _policy,
+    );
+    cache.write(teacherRoster, '/api/teacher/advisory/students', {
+      'rows': [],
+    }, _policy);
+
+    cache.invalidateForNotification(
+      sourceTable: 'final_grades',
+      type: 'learner_grade_locked',
+    );
+    expect(cache.read(inbox, _policy), isNull);
+    expect(cache.read(grades, _policy), isNull);
+    expect(cache.read(teacherRoster, _policy), isNotNull);
+  });
+
   test(
     'disk tier survives a new store instance and prunes old schemas',
     () async {

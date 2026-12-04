@@ -1472,7 +1472,7 @@ class _ParentModulesState extends ConsumerState<ParentModulesPage> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           sliver: SliverList.separated(
             itemCount: modules.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox.shrink(),
             itemBuilder: (context, index) {
               final m = modules[index];
               return PortalModuleCard(module: m);

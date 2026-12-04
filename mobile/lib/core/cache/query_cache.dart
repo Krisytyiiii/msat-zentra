@@ -466,7 +466,13 @@ class QueryCache {
         paths.add('/api/parent/');
     }
     if (type != null) {
-      if (type.startsWith('attendance_')) {
+      if (type.startsWith('learner_')) {
+        // Family inbox rows can change the learner/guardian home, grades,
+        // sessions, and module reads. Keep their saved desks in step with the
+        // push so a tap never opens a pre-notification payload.
+        paths.add('/api/parent/');
+        paths.add('/api/student/');
+      } else if (type.startsWith('attendance_')) {
         paths.add('/api/attendance');
         paths.add('/api/teacher/my-load');
       } else if (type.startsWith('adm_')) {

@@ -11,6 +11,8 @@ import '../../shared/models.dart';
 import '../../shared/widgets.dart';
 import '../adviser/schedule_timing.dart';
 
+export '../../shared/no_class_notice.dart';
+
 /// Shared learner-portal cards.
 ///
 /// The student and parent workspaces read the same backend DTOs, so they render
@@ -763,69 +765,6 @@ class PortalUpNextClass extends StatelessWidget {
   }
 }
 
-/// Placeholder for a date the administrator declared no class. Mirrors the
-/// admin no-class desk: a whole-day suspension shows the reason, an AM/PM one
-/// names the cancelled half.
-class PortalNoClassPlaceholder extends StatelessWidget {
-  const PortalNoClassPlaceholder({super.key, required this.day});
-
-  final PortalNoClassDay day;
-
-  @override
-  Widget build(BuildContext context) {
-    final reason = day.reason.trim();
-    final subtitle = day.isWholeDay
-        ? (reason.isEmpty ? 'Classes are suspended on this date.' : reason)
-        : '${day.scopeLabel} classes are cancelled'
-            '${reason.isEmpty ? '.' : ' — $reason'}';
-    return ZEmpty(
-      key: const ValueKey('portal-no-class'),
-      icon: LucideIcons.calendarOff,
-      title: 'No class',
-      subtitle: subtitle,
-    );
-  }
-}
-
-/// Inline note above a day that still has classes: the administrator cancelled
-/// only one half of it.
-class PortalNoClassNotice extends StatelessWidget {
-  const PortalNoClassNotice({super.key, required this.day});
-
-  final PortalNoClassDay day;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final reason = day.reason.trim();
-    final ink = zLift(context, const Color(0xFFB45309));
-    return Container(
-      key: const ValueKey('portal-no-class-notice'),
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: zWash(context, const Color(0xFFFFFAEF)),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: zWash(context, const Color(0xFFF7E5B8))),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(LucideIcons.calendarOff, size: 16, color: ink),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '${day.scopeLabel} classes are cancelled'
-              '${reason.isEmpty ? '.' : ' — $reason'}',
-              style: theme.textTheme.bodySmall?.copyWith(color: ink),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Module card shared by the student (with answer submission) and the parent
 /// (read-only) desks. `onSubmit` is only wired for the student workspace.
 /// The card follows the adviser Interventions card: identity tile + title +
@@ -845,23 +784,36 @@ class PortalModuleCard extends ConsumerWidget {
       _ => ('Posted', StatusTone.neutral),
     };
     final description = module.description?.trim() ?? '';
+    final dateLabel = module.tracked
+        ? (module.dueDate == null
+              ? 'No due date'
+              : 'Due ${formatPortalDate(module.dueDate)}')
+        : module.releaseDate == null
+        ? 'Posted'
+        : 'Posted ${formatPortalDate(module.releaseDate)}';
     return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 1,
+      shadowColor: Colors.black.withValues(
+        alpha: theme.brightness == Brightness.dark ? 0.4 : 0.06,
+      ),
       color: zCard(context),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: zLine(context)),
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: theme.colorScheme.outline.withValues(alpha: 0.72),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _openDetails(context, ref),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ZIdentityTile(name: module.moduleName, seed: module.id),
                   const SizedBox(width: 12),
@@ -894,75 +846,70 @@ class PortalModuleCard extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  ZStatusPill(text: statusLabel, tone: statusTone),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: ZStatusPill(text: statusLabel, tone: statusTone),
+                  ),
                 ],
               ),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  if (module.tracked)
+              if (module.tracked)
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
                     const ZStatusPill(
                       text: 'ADM',
                       tone: StatusTone.violet,
                       label: 'Module type',
                     ),
-                  ZStatusPill(
-                    text: module.submitted ? 'Answer on file' : 'No answer yet',
-                    tone: module.submitted
-                        ? StatusTone.green
-                        : StatusTone.neutral,
-                  ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Divider(height: 1, color: zLine(context)),
-              ),
-              Wrap(
-                spacing: 12,
-                runSpacing: 4,
+                    ZStatusPill(
+                      text: module.submitted
+                          ? 'Answer on file'
+                          : 'No answer yet',
+                      tone: module.submitted
+                          ? StatusTone.green
+                          : StatusTone.neutral,
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 10),
+              Divider(height: 1, color: zLine(context)),
+              const SizedBox(height: 10),
+              Row(
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        LucideIcons.calendar,
-                        size: 13,
-                        color: zMutedInk(context),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        module.dueDate == null
-                            ? 'No due date'
-                            : 'Due ${formatPortalDate(module.dueDate)}',
+                  Icon(
+                    LucideIcons.calendar,
+                    size: 13,
+                    color: zMutedInk(context),
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      dateLabel,
+                      style: TextStyle(fontSize: 12, color: zMutedInk(context)),
+                    ),
+                  ),
+                  if (module.submitted && module.submittedAt != null) ...[
+                    const SizedBox(width: 8),
+                    Icon(
+                      LucideIcons.checkCircle2,
+                      size: 13,
+                      color: zMutedInk(context),
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        'Submitted ${formatPortalDate(module.submittedAt)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
                           color: zMutedInk(context),
                         ),
                       ),
-                    ],
-                  ),
-                  if (module.submitted && module.submittedAt != null)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          LucideIcons.checkCircle2,
-                          size: 13,
-                          color: zMutedInk(context),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          'Submitted ${formatPortalDate(module.submittedAt)}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: zMutedInk(context),
-                          ),
-                        ),
-                      ],
                     ),
+                  ],
                 ],
               ),
             ],

@@ -27,6 +27,7 @@ import 'config.dart';
 import 'notifications.dart'
     show
         ZNotification,
+        learnerNotificationId,
         portalNotificationTarget,
         portalNotificationTitle,
         teacherNotificationTitle;
@@ -147,6 +148,7 @@ class PushService with WidgetsBindingObserver {
   bool _observing = false;
   String? _registeredToken;
   RemoteMessage? _initialMessage;
+  String? _pendingLearnerId;
 
   final _local = FlutterLocalNotificationsPlugin();
   StreamSubscription<String>? _tokenSub;
@@ -229,7 +231,17 @@ class PushService with WidgetsBindingObserver {
     final n = _notificationFromMessage(message);
     _invalidate(n);
     await _markRead(n.id);
+    final learnerId = learnerNotificationId(n);
+    if (learnerId != null) _pendingLearnerId = learnerId;
     return pushDestination(n);
+  }
+
+  /// Learner id from the notification being opened, consumed by the app so a
+  /// guardian's selected child is changed before the portal route mounts.
+  String? takePendingLearnerId() {
+    final id = _pendingLearnerId;
+    _pendingLearnerId = null;
+    return id;
   }
 
   /// Opening a push is the same as opening its inbox row.
@@ -243,26 +255,33 @@ class PushService with WidgetsBindingObserver {
     }
   }
 
-  /// Local notification payload: route + row id, JSON so both survive.
-  String _encodePayload(ZNotification n, String route) =>
-      jsonEncode({'route': route, 'id': n.id});
+  /// Local notification payload: route + row id + learner id, JSON so all
+  /// survive until the tap.
+  String _encodePayload(ZNotification n, String route) => jsonEncode({
+    'route': route,
+    'id': n.id,
+    'learnerId': learnerNotificationId(n) ?? '',
+  });
 
   Future<void> _handlePayload(String? payload) async {
     if (payload == null || payload.isEmpty) return;
     var route = payload;
     var id = '';
+    var learnerId = '';
     if (payload.startsWith('{')) {
       try {
         final decoded = jsonDecode(payload);
         if (decoded is Map) {
           route = decoded['route']?.toString() ?? '';
           id = decoded['id']?.toString() ?? '';
+          learnerId = decoded['learnerId']?.toString() ?? '';
         }
       } catch (_) {
         return;
       }
     }
     if (route.isEmpty) return;
+    if (learnerId.isNotEmpty) _pendingLearnerId = learnerId;
     // A tap can arrive from a notification the background isolate drew; the
     // inbox is the one read we know is stale.
     QueryCache.active?.invalidatePath(notificationPathPrefix);

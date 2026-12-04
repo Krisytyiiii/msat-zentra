@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/notifications.dart';
 import '../../core/session.dart';
 import '../../design/overview_theme.dart';
+import '../../services/portal_service.dart';
 import '../../shared/user_messages.dart';
 import '../../shared/widgets.dart';
 
@@ -106,7 +107,7 @@ class PortalNotificationsPage extends ConsumerWidget {
                       title: 'No notifications yet',
                       subtitle: resolved == 'parent'
                           ? 'Updates about your linked learners appear here.'
-                          : 'Grade locks, module updates, and session reminders appear here.',
+                          : 'Grade locks, ADM updates, and guidance sessions appear here.',
                       onRefresh: reload,
                     );
                   }
@@ -145,6 +146,12 @@ class PortalNotificationsPage extends ConsumerWidget {
                               }
                               if (!context.mounted) return;
                               final router = GoRouter.of(context);
+                              if (resolved == 'parent') {
+                                final learnerId = learnerNotificationId(n);
+                                if (learnerId != null) {
+                                  selectPortalChild(ref, learnerId);
+                                }
+                              }
                               final target = portalNotificationTarget(
                                 n,
                                 resolved,

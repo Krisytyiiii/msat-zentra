@@ -13,6 +13,7 @@ import 'package:zentra_mobile/design/theme.dart';
 import 'package:zentra_mobile/features/adviser/schedule_timing.dart';
 import 'package:zentra_mobile/features/teacher/classes_data.dart';
 import 'package:zentra_mobile/features/teacher/classes_page.dart';
+import 'package:zentra_mobile/shared/models.dart';
 
 TeachingWeek week() => TeachingWeek(
   classes: [
@@ -48,6 +49,113 @@ void main() {
     await Hive.openBox(AppConfig.termScopeBox);
   });
   tearDownAll(() async => Hive.close());
+
+  String todayKey() {
+    final now = philippineTime(DateTime.now());
+    return DateFormat('yyyy-MM-dd')
+        .format(DateTime.utc(now.year, now.month, now.day));
+  }
+
+  TeachingWeek todayWeek({
+    List<int> periodIndexes = const [2],
+    List<PortalNoClassDay> noClassDays = const [],
+  }) => TeachingWeek(
+    classes: [
+      TeachingClass({
+        'subjectId': 'math',
+        'sectionId': 'arts',
+        'subjectName': 'Mathematics',
+        'sectionName': 'Arts',
+        'gradeLevel': 'G7',
+      }),
+    ],
+    periods: [
+      for (final period in periodIndexes)
+        TeachingPeriod({
+          'day': philippineTime(DateTime.now()).weekday,
+          'period': period,
+          'subject': {'id': 'math'},
+          'section': {'id': 'arts'},
+        }),
+    ],
+    config: week().config,
+    noClassDays: noClassDays,
+  );
+
+  Future<void> pumpWeek(WidgetTester tester, TeachingWeek data) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [teachingWeekProvider.overrideWith((ref) async => data)],
+        child: MaterialApp(
+          theme: zWorkspaceTheme(),
+          home: const Scaffold(body: ClassesPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('whole-day no class shows the placeholder and reason', (
+    tester,
+  ) async {
+    await pumpWeek(
+      tester,
+      todayWeek(
+        noClassDays: [
+          PortalNoClassDay(
+            date: todayKey(),
+            scope: 'whole_day',
+            reason: 'Typhoon signal no. 2',
+          ),
+        ],
+      ),
+    );
+    expect(find.text('No class'), findsOneWidget);
+    expect(find.text('Typhoon signal no. 2'), findsOneWidget);
+    expect(find.text('Mathematics'), findsNothing);
+    expect(find.textContaining('Showing'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('half-day no class cancels only that half and shows the notice', (
+    tester,
+  ) async {
+    await pumpWeek(
+      tester,
+      todayWeek(
+        periodIndexes: [2, 5],
+        noClassDays: [
+          PortalNoClassDay(date: todayKey(), scope: 'am', reason: 'Inset'),
+        ],
+      ),
+    );
+    expect(find.text('Morning classes are cancelled — Inset'), findsOneWidget);
+    expect(find.text('Mathematics'), findsOneWidget);
+    expect(find.text('Showing 1 class'), findsOneWidget);
+    expect(find.text('No class'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a no-class date leaves other days untouched', (tester) async {
+    final away = philippineTime(DateTime.now()).add(const Duration(days: 1));
+    await pumpWeek(
+      tester,
+      todayWeek(
+        noClassDays: [
+          PortalNoClassDay(
+            date: DateFormat('yyyy-MM-dd')
+                .format(DateTime.utc(away.year, away.month, away.day)),
+            scope: 'whole_day',
+            reason: 'Holiday',
+          ),
+        ],
+      ),
+    );
+    expect(find.text('Mathematics'), findsOneWidget);
+    expect(find.text('No class'), findsNothing);
+    expect(find.textContaining('Showing 1 class'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('pressing a class opens only that class list', (tester) async {
     final published = week();

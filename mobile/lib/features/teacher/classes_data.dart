@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/api_client.dart';
 import '../../core/session.dart';
@@ -35,10 +36,23 @@ class TeachingWeek {
     required this.classes,
     required this.periods,
     required this.config,
+    this.noClassDays = const [],
   });
   final List<TeachingClass> classes;
   final List<TeachingPeriod> periods;
   final SchoolDayConfig config;
+
+  /// Administrator no-class declarations inside the loaded term.
+  final List<PortalNoClassDay> noClassDays;
+
+  /// The declaration covering [date], if the administrator declared one.
+  PortalNoClassDay? noClassOn(DateTime date) {
+    final key = DateFormat('yyyy-MM-dd').format(date);
+    for (final day in noClassDays) {
+      if (day.date == key) return day;
+    }
+    return null;
+  }
 }
 
 final teachingWeekProvider = FutureProvider.autoDispose<TeachingWeek>((
@@ -80,6 +94,10 @@ final teachingWeekProvider = FutureProvider.autoDispose<TeachingWeek>((
     final config = SchoolDayConfig.fromJson(
       Map<String, dynamic>.from(json['config'] as Map),
     );
+    final noClassDays = [
+      for (final raw in (json['noClassDays'] as List? ?? []))
+        PortalNoClassDay.fromJson(Map<String, dynamic>.from(raw as Map)),
+    ];
     if (periods.any(
       (slot) =>
           slot.day < 1 ||
@@ -90,7 +108,12 @@ final teachingWeekProvider = FutureProvider.autoDispose<TeachingWeek>((
     )) {
       throw const FormatException('Invalid published teaching schedule');
     }
-    return TeachingWeek(classes: classes, periods: periods, config: config);
+    return TeachingWeek(
+      classes: classes,
+      periods: periods,
+      config: config,
+      noClassDays: noClassDays,
+    );
   } on DioException catch (error) {
     throw api.toApiException(error);
   }

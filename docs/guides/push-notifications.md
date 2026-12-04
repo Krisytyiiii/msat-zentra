@@ -133,7 +133,7 @@ that launches the app lands directly on the right screen.
 | timetable / schedule | `/adviser/schedule` |
 | advisory modules | `/adviser/academic` |
 | coordinator desk | `coordinatorNotificationTarget` (`/coordinator/*`) |
-| student / parent portals | `portalNotificationTarget` (`/<portal>/modules` or `/<portal>/home`) |
+| student / parent portals | `portalNotificationTarget` (`/<portal>/overview`, `/grades`, `/sessions`, or `/modules`); learner-facing rows also preselect the guardian's child from `sourceId` |
 | anything else | `/workspace/overview` |
 
 Opening a push marks that notification read (`POST /api/notifications/read/:id`)

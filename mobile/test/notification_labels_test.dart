@@ -178,6 +178,112 @@ void main() {
     });
   });
 
+  group('learner portal notifications', () {
+    test('titles stay learner-facing', () {
+      expect(
+        portalNotificationTitle(n(type: 'learner_grade_locked')),
+        'Grades finalized',
+      );
+      expect(
+        portalNotificationTitle(n(type: 'learner_adm_opened')),
+        'ADM case opened',
+      );
+      expect(
+        portalNotificationTitle(n(type: 'learner_adm_update')),
+        'ADM case update',
+      );
+      expect(
+        portalNotificationTitle(
+          n(
+            type: 'learner_adm_meeting',
+            message: 'The parent meeting for Maria was moved to Aug 5.',
+          ),
+        ),
+        'Parent meeting rescheduled',
+      );
+      expect(
+        portalNotificationTitle(
+          n(
+            type: 'learner_adm_meeting',
+            message: 'The parent meeting for Maria was recorded as attended.',
+          ),
+        ),
+        'Parent meeting recorded',
+      );
+      expect(
+        portalNotificationTitle(
+          n(
+            type: 'learner_adm_device',
+            message: 'The learning device for Maria was marked returned.',
+          ),
+        ),
+        'Learning device returned',
+      );
+      expect(
+        portalNotificationTitle(n(type: 'learner_intervention_opened')),
+        'Guidance follow-up opened',
+      );
+      expect(
+        portalNotificationTitle(
+          n(
+            type: 'learner_intervention_session',
+            message: 'Guidance cancelled the guidance session for Maria.',
+          ),
+        ),
+        'Guidance session cancelled',
+      );
+      expect(
+        portalNotificationTitle(n(type: 'learner_intervention_outcome')),
+        'Guidance follow-up closed',
+      );
+    });
+
+    test('targets open the learner desks', () {
+      expect(
+        portalNotificationTarget(
+          n(type: 'learner_grade_locked'),
+          'student',
+        ),
+        '/student/grades',
+      );
+      expect(
+        portalNotificationTarget(
+          n(type: 'learner_intervention_session'),
+          'parent',
+        ),
+        '/parent/sessions',
+      );
+      expect(
+        portalNotificationTarget(
+          n(type: 'learner_adm_meeting'),
+          'parent',
+        ),
+        '/parent/sessions',
+      );
+      expect(
+        portalNotificationTarget(
+          n(type: 'learner_adm_update'),
+          'parent',
+        ),
+        '/parent/overview',
+      );
+    });
+
+    test('only learner rows carry a learner id', () {
+      expect(
+        learnerNotificationId(
+          n(type: 'learner_grade_locked', sourceId: 'student-1'),
+        ),
+        'student-1',
+      );
+      expect(
+        learnerNotificationId(n(type: 'grade_locked', sourceId: 'grade-1')),
+        isNull,
+      );
+      expect(learnerNotificationId(n(type: 'learner_adm_update')), isNull);
+    });
+  });
+
   group('coordinator map matches the web desk', () {
     test('titles', () {
       expect(
