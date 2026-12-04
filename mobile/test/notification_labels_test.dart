@@ -81,6 +81,15 @@ void main() {
         ),
         'ADM case signed',
       );
+      expect(
+        teacherNotificationTitle(
+          n(
+            sourceTable: 'self_reflections',
+            message: 'Maria Santos submitted a self-reflection (G7-A).',
+          ),
+        ),
+        'Self reflection submitted',
+      );
     });
 
     test('self-action and fallback titles', () {
@@ -125,6 +134,23 @@ void main() {
       expect(
         teacherNotificationTarget(
           n(sourceTable: 'referrals', sourceId: 'r1'),
+          isAdviser: false,
+        ),
+        isNull,
+      );
+    });
+
+    test('self reflections open the adviser desk', () {
+      expect(
+        teacherNotificationTarget(
+          n(sourceTable: 'self_reflections'),
+          isAdviser: true,
+        ),
+        '/adviser/self-reflections',
+      );
+      expect(
+        teacherNotificationTarget(
+          n(sourceTable: 'self_reflections'),
           isAdviser: false,
         ),
         isNull,

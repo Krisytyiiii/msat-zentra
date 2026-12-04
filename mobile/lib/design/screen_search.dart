@@ -59,6 +59,11 @@ ScreenSearchSpec screenSearchSpecFor(String location, [Uri? uri]) {
     case '/student/modules':
     case '/parent/modules':
       return const ScreenSearchSpec.filter('Modules', 'Search modules');
+    case '/student/self-reflection':
+      return const ScreenSearchSpec.filter(
+        'Self Reflection',
+        'Search reflections',
+      );
     case '/student/sessions':
     case '/parent/sessions':
       return const ScreenSearchSpec.filter('Sessions', 'Search sessions');
@@ -107,6 +112,11 @@ ScreenSearchSpec screenSearchSpecFor(String location, [Uri? uri]) {
       return const ScreenSearchSpec.filter('Academic', 'Search name or LRN');
     case '/adviser/adm-cases':
       return const ScreenSearchSpec.filter('ADM cases', 'Filter by name or LRN');
+    case '/adviser/self-reflections':
+      return const ScreenSearchSpec.filter(
+        'Self Reflection',
+        'Search name or LRN',
+      );
     case '/adviser/anecdotal':
       return const ScreenSearchSpec.filter(
         'Anecdotal',
@@ -181,6 +191,11 @@ List<ScreenSearchDestination> screenSearchCatalog({required bool isAdviser}) {
         'ADM cases',
         '/adviser/adm-cases',
         Icons.folder_shared_outlined,
+      ),
+      const ScreenSearchDestination(
+        'Self Reflection',
+        '/adviser/self-reflections',
+        Icons.menu_book_outlined,
       ),
       const ScreenSearchDestination(
         'Anecdotal',

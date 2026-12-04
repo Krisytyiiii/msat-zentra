@@ -1063,6 +1063,7 @@ void main() {
       'deviceSerial': 'SN-1',
       'deviceType': 'Tablet',
       'issuedDate': '2026-11-17',
+      'conditionNotes': 'Minor scratches on the back.',
     });
     await mount(
       tester,
@@ -1075,6 +1076,11 @@ void main() {
     await settle(tester);
     expect(find.text('Device Details'), findsOneWidget);
     expect(find.text('Tablet'), findsWidgets);
+    expect(find.text('Condition Notes'), findsOneWidget);
+    expect(find.text('Minor scratches on the back.'), findsOneWidget);
+    expect(find.text('Display'), findsNothing);
+    expect(find.text('Operating System'), findsNothing);
+    expect(find.text('Storage'), findsNothing);
     await tester.scrollUntilVisible(
       find.text('Record return'),
       120,
@@ -1096,6 +1102,32 @@ void main() {
     ).read(saveTasksProvider);
     expect(tasks.tasks.single.status, SaveTaskStatus.done);
     expect(tasks.tasks.single.message, 'Device return recorded');
+  });
+
+  testWidgets('device details show type and condition notes only', (
+    tester,
+  ) async {
+    final api = CoordinatorApi();
+    final device = AdmDevice.fromJson({
+      'id': 'device-2',
+      'student': 'Mira Learner',
+      'deviceSerial': 'SN-2',
+      'deviceType': 'Learning tablet · 10.1" Android 14, 64GB',
+      'issuedDate': '2026-11-17',
+    });
+    await mount(
+      tester,
+      api,
+      Scaffold(body: CoordinatorDeviceCard(device: device)),
+    );
+    await tester.tap(find.byKey(const ValueKey('device-card-device-2')));
+    await settle(tester);
+    expect(find.text('Learning tablet'), findsWidgets);
+    expect(find.textContaining('10.1'), findsNothing);
+    expect(find.text('Operating System'), findsNothing);
+    expect(find.text('Storage'), findsNothing);
+    expect(find.text('Condition Notes'), findsOneWidget);
+    expect(find.text('No condition notes recorded.'), findsOneWidget);
   });
 
   testWidgets('polling stops while another route covers the desk', (
@@ -1163,6 +1195,8 @@ void main() {
     );
     await tester.tap(find.text('Open'));
     await settle(tester);
+    expect(find.text('Staff invitees'), findsNothing);
+    expect(find.text('Invite up to 10 staff'), findsNothing);
 
     await tester.ensureVisible(find.text('Save meeting'));
     await tester.tap(find.text('Save meeting'));
@@ -1175,6 +1209,10 @@ void main() {
     expect(find.text('Open'), findsOneWidget);
 
     expect(api.writes.single.path, '/api/adm/profile-1/meetings');
+    expect(
+      (api.writes.single.data as Map).containsKey('inviteeIds'),
+      isFalse,
+    );
     final container = ProviderScope.containerOf(
       tester.element(find.text('Open')),
     );

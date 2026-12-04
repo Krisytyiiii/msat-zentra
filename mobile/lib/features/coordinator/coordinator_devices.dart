@@ -287,7 +287,7 @@ class _DeviceDetailState extends ConsumerState<CoordinatorDeviceDetailPage> {
 
   Widget _content(AdmDevice d) {
     final name = d.student.isEmpty ? 'Device holder' : d.student;
-    final specs = _DeviceSpecs.parse(d.type);
+    final type = _deviceType(d.type);
     final serial = d.serial.isEmpty ? '—' : d.serial;
     final notes = d.notes.trim();
     return ListView(
@@ -449,43 +449,35 @@ class _DeviceDetailState extends ConsumerState<CoordinatorDeviceDetailPage> {
                 ],
               ),
               const SizedBox(height: 12),
-              _DeviceInfoRow(label: 'Type', value: specs.type),
-              const SizedBox(height: 8),
-              _DeviceInfoRow(label: 'Display', value: specs.display),
-              const SizedBox(height: 8),
-              _DeviceInfoRow(label: 'Operating System', value: specs.os),
-              const SizedBox(height: 8),
-              _DeviceInfoRow(label: 'Storage', value: specs.storage),
-            ],
-          ),
-        ),
-        if (notes.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: _card(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    _DeviceTitleIcon(
-                      icon: LucideIcons.fileText,
-                      foreground: zLift(context, Color(0xFFB45309)),
-                      background: zWash(context, const Color(0xFFFFF6E5)),
+              _DeviceInfoRow(label: 'Type', value: type),
+              const SizedBox(height: 12),
+              Divider(height: 1, thickness: 1, color: zLine(context)),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _DeviceTitleIcon(
+                    icon: LucideIcons.fileText,
+                    foreground: zLift(context, Color(0xFFB45309)),
+                    background: zWash(context, const Color(0xFFFFF6E5)),
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Condition Notes',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: zInk(context),
                     ),
-                    SizedBox(width: 8),
-                    Text(
-                      'Condition Notes',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: zInk(context),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (notes.isEmpty)
+                Text(
+                  'No condition notes recorded.',
+                  style: TextStyle(fontSize: 12, color: zMutedInk(context)),
+                )
+              else
                 Container(
                   padding: const EdgeInsets.only(left: 10),
                   decoration: const BoxDecoration(
@@ -502,10 +494,9 @@ class _DeviceDetailState extends ConsumerState<CoordinatorDeviceDetailPage> {
                     ),
                   ),
                 ),
-              ],
-            ),
+            ],
           ),
-        ],
+        ),
         if (!d.returned) ...[
           const SizedBox(height: 20),
           FilledButton(
@@ -639,64 +630,12 @@ class _DeviceTitleIcon extends StatelessWidget {
   );
 }
 
-/// The registry stores display/OS/storage inside the free-text device type
-/// (e.g. `Learning tablet · 10.1" Android 14, 64GB`). Pull them out when the
-/// value follows that shape and show `—` when it doesn't, never invent data.
-class _DeviceSpecs {
-  const _DeviceSpecs({
-    required this.type,
-    required this.display,
-    required this.os,
-    required this.storage,
-  });
-
-  final String type;
-  final String display;
-  final String os;
-  final String storage;
-
-  static final _displayPattern = RegExp(
-    r'(\d+(?:\.\d+)?)\s*(?:"|″|”|inch(?:es)?|in\b)',
-    caseSensitive: false,
-  );
-  static final _osPattern = RegExp(
-    r'(android|ios|ipados|windows|chromeos|harmonyos)\s*\d+(?:\.\d+)*',
-    caseSensitive: false,
-  );
-  static final _storagePattern = RegExp(
-    r'^\d+\s*(?:gb|tb)$',
-    caseSensitive: false,
-  );
-
-  factory _DeviceSpecs.parse(String raw) {
-    final value = raw.trim();
-    final parts = value.split('·');
-    final type = parts.first.trim();
-    var display = '—';
-    var os = '—';
-    var storage = '—';
-    for (final part in parts.skip(1)) {
-      for (final segment in part.split(',')) {
-        final text = segment.trim();
-        if (text.isEmpty) continue;
-        if (display == '—') {
-          final match = _displayPattern.firstMatch(text);
-          if (match != null) display = '${match.group(1)}"';
-        }
-        if (os == '—') {
-          final match = _osPattern.firstMatch(text);
-          if (match != null) os = match.group(0)!.trim();
-        }
-        if (storage == '—' && _storagePattern.hasMatch(text)) storage = text;
-      }
-    }
-    return _DeviceSpecs(
-      type: type.isEmpty ? '—' : type,
-      display: display,
-      os: os,
-      storage: storage,
-    );
-  }
+/// The registry stores one free-text `deviceType` field. The type is the part
+/// before the `·` separator (the remainder was the display/OS/storage specs the
+/// desk no longer shows); never invent a label when the value is empty.
+String _deviceType(String raw) {
+  final type = raw.split('·').first.trim();
+  return type.isEmpty ? '—' : type;
 }
 
 class CoordinatorIssueDevicePage extends ConsumerStatefulWidget {

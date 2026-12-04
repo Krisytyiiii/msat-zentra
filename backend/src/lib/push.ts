@@ -119,6 +119,7 @@ export function pushTitle(type: string, sourceTable?: string | null): string {
     score_saved_self: "Score saved",
     module_released: "New module released",
     module_submitted: "Module submitted",
+    self_reflection_submitted: "Self reflection submitted",
     device_issued: "Device issued",
     device_issued_self: "Device issued",
     device_returned: "Device returned",

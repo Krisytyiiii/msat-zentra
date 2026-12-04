@@ -1027,6 +1027,72 @@ class PortalSchedule {
       );
 }
 
+/// One learner-authored self-reflection entry. Unlike an ADM module answer
+/// there is no released module row; a learner may add several per term.
+class PortalSelfReflectionEntry {
+  final String id;
+  final String submissionKind;
+  final String? submissionUrl;
+  final String? fileUrl;
+  final String? fileName;
+  final String? submittedAt;
+  final String? remarks;
+  PortalSelfReflectionEntry({
+    required this.id,
+    required this.submissionKind,
+    this.submissionUrl,
+    this.fileUrl,
+    this.fileName,
+    this.submittedAt,
+    this.remarks,
+  });
+
+  factory PortalSelfReflectionEntry.fromJson(Map<String, dynamic> j) =>
+      PortalSelfReflectionEntry(
+        id: j['id']?.toString() ?? '',
+        submissionKind: j['submissionKind']?.toString() ?? 'link',
+        submissionUrl: j['submissionUrl']?.toString(),
+        fileUrl: j['fileUrl']?.toString(),
+        fileName: j['fileName']?.toString(),
+        submittedAt: j['submittedAt']?.toString(),
+        remarks: j['remarks']?.toString(),
+      );
+
+  bool get isLink => submissionKind == 'link';
+  bool get isPhysical => submissionKind == 'physical';
+  String get methodLabel => switch (submissionKind) {
+    'file' => 'File',
+    'physical' => 'In person',
+    _ => 'Link',
+  };
+  String get openUrl => (fileUrl ?? submissionUrl ?? '').trim();
+}
+
+class PortalSelfReflectionFeed {
+  final PortalTerm? term;
+  final bool canSubmit;
+  final List<PortalSelfReflectionEntry> reflections;
+  PortalSelfReflectionFeed({
+    required this.term,
+    required this.canSubmit,
+    required this.reflections,
+  });
+
+  factory PortalSelfReflectionFeed.fromJson(Map<String, dynamic> j) =>
+      PortalSelfReflectionFeed(
+        term: j['term'] is Map
+            ? PortalTerm.fromJson(Map<String, dynamic>.from(j['term'] as Map))
+            : null,
+        canSubmit: (j['canSubmit'] ?? false) as bool,
+        reflections: [
+          for (final x in (j['reflections'] as List? ?? []))
+            PortalSelfReflectionEntry.fromJson(
+              Map<String, dynamic>.from(x as Map),
+            ),
+        ],
+      );
+}
+
 class PortalModules {
   final int page;
   final int totalPages;

@@ -105,6 +105,7 @@ const TYPE_MAP: Record<string, string> = {
   "grade_flags:resolve": "grade_flag_resolved",
   "grade_flags:resolve_self": "grade_flag_resolved_self",
   "advisory_module_submissions:submit": "module_submitted",
+  "self_reflections:submit": "self_reflection_submitted",
   "student_roster:link": "account_linked",
   "parent_student_links:create": "account_link_requested",
   "parent_student_links:approve": "child_linked",

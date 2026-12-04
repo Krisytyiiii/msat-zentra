@@ -553,6 +553,13 @@ class ZentraDrawer extends ConsumerWidget {
                       ),
                       _item(
                         context,
+                        LucideIcons.bookOpen,
+                        'Self Reflection',
+                        '/adviser/self-reflections',
+                        _selected('/adviser/self-reflections'),
+                      ),
+                      _item(
+                        context,
                         LucideIcons.notebookPen,
                         'Anecdotal',
                         '/adviser/anecdotal',
@@ -870,6 +877,7 @@ extension AdviserRouteLocation on AdviserRoute {
     AdviserRoute.advisoryAttendance => '/adviser/advisory/attendance',
     AdviserRoute.academic => '/adviser/academic',
     AdviserRoute.admCases => '/adviser/adm-cases',
+    AdviserRoute.selfReflections => '/adviser/self-reflections',
     AdviserRoute.anecdotal => '/adviser/anecdotal',
     AdviserRoute.schedule => '/adviser/schedule',
     AdviserRoute.bama => '/adviser/bama',

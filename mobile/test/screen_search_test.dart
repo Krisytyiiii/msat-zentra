@@ -272,7 +272,12 @@ void main() {
       expect(adviser.first, 'Overview');
       expect(
         adviser,
-        containsAll(['Advisory list', 'Referrals', 'Attendance']),
+        containsAll([
+          'Advisory list',
+          'Referrals',
+          'Self Reflection',
+          'Attendance',
+        ]),
       );
       expect(adviser, isNot(contains('Advisory attendance')));
       expect(adviser, isNot(contains('Academic')));

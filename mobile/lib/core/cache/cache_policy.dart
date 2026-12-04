@@ -145,6 +145,7 @@ final _policies = <(RegExp, CachePolicy)>[
     _liveDisk.copyWith(maxStale: const Duration(days: 3)),
   ),
   (RegExp(r'^/api/teacher/advisory/interventions$'), _liveDisk),
+  (RegExp(r'^/api/teacher/advisory/self-reflections$'), _liveDisk),
   (RegExp(r'^/api/teacher/advisory/archived$'), _detailMemory),
   (RegExp(r'^/api/teacher/advisory/sections$'), _detailDisk),
   (RegExp(r'^/api/teacher/schedule/config$'), _detailDisk),
@@ -219,6 +220,7 @@ final _policies = <(RegExp, CachePolicy)>[
     RegExp(r'^/api/student/modules$'),
     _interactiveDisk.copyWith(ttl: const Duration(minutes: 2)),
   ),
+  (RegExp(r'^/api/student/self-reflection$'), _interactiveDisk),
   (
     RegExp(r'^/api/student/sessions$'),
     _interactiveDisk.copyWith(ttl: const Duration(minutes: 2)),

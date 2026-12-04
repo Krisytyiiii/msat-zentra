@@ -60,6 +60,7 @@ class CacheWarmup {
             path: '/api/student/modules',
             query: {...?term, 'page': 1, 'pageSize': 15},
           ),
+          (path: '/api/student/self-reflection', query: term),
           (path: '/api/student/sessions', query: null),
           (path: '/api/notifications/', query: null),
         ]);
@@ -121,6 +122,10 @@ class CacheWarmup {
         ]);
         if (role == 'adviser') {
           reads.add((path: '/api/teacher/advisory/students', query: null));
+          reads.add((
+            path: '/api/teacher/advisory/self-reflections',
+            query: null,
+          ));
         }
       }
 

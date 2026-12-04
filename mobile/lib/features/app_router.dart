@@ -16,6 +16,7 @@ import '../design/portal_shell.dart';
 import 'student/student_attention_page.dart';
 import 'student/student_identity_page.dart';
 import 'student/student_portal_pages.dart';
+import 'student/student_self_reflection_page.dart';
 import 'student/student_subject_attendance_page.dart';
 import 'student/student_subject_record_page.dart';
 import 'parent/parent_portal_pages.dart';
@@ -26,6 +27,7 @@ import '../shared/models.dart';
 import 'adviser/academic_overview_page.dart';
 import 'adviser/adm_cases_page.dart';
 import 'adviser/interventions_page.dart';
+import 'adviser/self_reflections_page.dart';
 import 'adviser/advisory_list_page.dart';
 import 'adviser/advisory_attendance_detail_page.dart';
 import 'adviser/advisory_attendance_page.dart';
@@ -152,6 +154,7 @@ const _staffShellPaths = {
   '/adviser/advisory/attendance',
   '/adviser/academic',
   '/adviser/adm-cases',
+  '/adviser/self-reflections',
   '/adviser/interventions',
   '/adviser/anecdotal',
   '/adviser/schedule',
@@ -233,6 +236,13 @@ List<RouteBase> _portalRoutes() => [
         pageBuilder: (context, state) => NoTransitionPage<void>(
           key: state.pageKey,
           child: StudentModulesPage(kind: state.uri.queryParameters['kind']),
+        ),
+      ),
+      GoRoute(
+        path: '/student/self-reflection',
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: const StudentSelfReflectionPage(),
         ),
       ),
       GoRoute(
@@ -567,6 +577,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, _) => const AdviserShell(
           selected: AdviserRoute.admCases,
           child: AdmCasesPage(),
+        ),
+      ),
+      GoRoute(
+        path: '/adviser/self-reflections',
+        builder: (context, _) => const AdviserShell(
+          selected: AdviserRoute.selfReflections,
+          child: SelfReflectionsPage(),
         ),
       ),
       GoRoute(

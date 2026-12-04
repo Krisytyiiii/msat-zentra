@@ -15,6 +15,7 @@ enum AdviserRoute {
   advisoryAttendance,
   academic,
   admCases,
+  selfReflections,
   anecdotal,
   schedule,
   bama,

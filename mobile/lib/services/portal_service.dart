@@ -244,6 +244,14 @@ final studentSessionsProvider = FutureProvider.autoDispose<List<PortalSession>>(
   },
 );
 
+/// The learner's own self-reflection entries for the selected term.
+final studentSelfReflectionsProvider =
+    FutureProvider.autoDispose<PortalSelfReflectionFeed>((ref) async {
+      return PortalSelfReflectionFeed.fromJson(
+        await _get(ref, '/api/student/self-reflection', query: _termQuery(ref)),
+      );
+    });
+
 final studentModulesProvider = FutureProvider.autoDispose
     .family<PortalModules, String?>((ref, kind) async {
       final page = ref.watch(portalModulePageProvider);

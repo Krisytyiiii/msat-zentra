@@ -136,6 +136,9 @@ String teacherNotificationTitle(ZNotification n) {
         ? 'Module submitted'
         : 'Module update';
   }
+  if (n.sourceTable == 'self_reflections') {
+    return 'Self reflection submitted';
+  }
   if (n.sourceTable == 'adm_devices') return 'Device update';
   if (n.sourceTable == 'adm_learner_profiles') {
     if (_has(
@@ -506,6 +509,9 @@ String? teacherNotificationTarget(ZNotification n, {required bool isAdviser}) {
   }
   // No mobile advisory modules desk yet.
   if (table == 'advisory_module_submissions') return null;
+  if (table == 'self_reflections') {
+    return isAdviser ? '/adviser/self-reflections' : null;
+  }
   if (table == 'student_roster') return isAdviser ? '/adviser/advisory' : null;
   if (table == 'anecdotal_record_followups') {
     return isAdviser ? '/adviser/anecdotal' : null;

@@ -20,7 +20,6 @@ import '../../shared/widgets.dart'
         ScopePillKind,
         ZBackButton,
         ZContentHeader,
-        ZEmpty,
         ZScopePill,
         ZStatusPill;
 import '../adviser/student_profile_components.dart';
@@ -166,10 +165,6 @@ class _MeetingFormState extends ConsumerState<CoordinatorMeetingForm> {
       : admPhilippineNow().add(const Duration(hours: 1));
   late String _venue = widget.meeting?.venue ?? 'school';
   late bool _attended = widget.meeting?.attended ?? true;
-  late final Set<String> _invitees = {
-    for (final invitee in widget.meeting?.invitees ?? <AdmJson>[])
-      admText(invitee['id']),
-  };
   late final List<({TextEditingController name, String role})> _attendees = [
     for (final attendee in widget.meeting?.attendees ?? <AdmJson>[])
       (
@@ -177,9 +172,6 @@ class _MeetingFormState extends ConsumerState<CoordinatorMeetingForm> {
         role: admText(attendee['role']),
       ),
   ];
-  late final Future<List<AdmJson>> _staff = widget.outcome
-      ? Future.value(<AdmJson>[])
-      : widget.repository.staff(widget.detail);
   bool _busy = false, _allowPop = false, _dirty = false;
   String? _error;
 
@@ -286,12 +278,10 @@ class _MeetingFormState extends ConsumerState<CoordinatorMeetingForm> {
         Navigator.pop(context, true);
         return;
       }
-      await _staff; // Failed staff lookup must not erase existing invitees.
       final body = {
         'meetingDatetime': when.toIso8601String(),
         'venue': _venue,
         'attendanceLogbookRef': _logbook.text.trim(),
-        'inviteeIds': _invitees.toList(),
       };
       final meetingId = widget.meeting?.id;
       final booking = meetingId == null;
@@ -406,7 +396,7 @@ class _MeetingFormState extends ConsumerState<CoordinatorMeetingForm> {
                         description: widget.outcome
                             ? 'Record attendance, minutes and the logbook reference for this parent meeting.'
                             : widget.meeting == null
-                            ? 'Set the parent meeting schedule, venue and staff invitees. Times use Philippine time.'
+                            ? 'Set the parent meeting schedule and venue. Times use Philippine time.'
                             : 'Move the booked parent meeting to a new date, time or venue.',
                       ),
                       const SizedBox(height: 12),
@@ -563,101 +553,6 @@ class _MeetingFormState extends ConsumerState<CoordinatorMeetingForm> {
                                 ),
                               ),
                             ],
-                          ),
-                        ),
-                        const StudentSectionHeader(
-                          icon: LucideIcons.users,
-                          title: 'Staff invitees',
-                        ),
-                        StudentSectionCard(
-                          padded: true,
-                          child: FutureBuilder<List<AdmJson>>(
-                            future: _staff,
-                            builder: (context, snapshot) {
-                              if (snapshot.hasError) {
-                                return Text(
-                                  'Staff could not be loaded. Reopen this screen to try again.',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: zMutedInk(context),
-                                  ),
-                                );
-                              }
-                              if (!snapshot.hasData) {
-                                return const ScreenSkeleton(
-                                  layout: SkeletonLayout.notifications,
-                                  label: 'Loading staff',
-                                  section: true,
-                                  count: 2,
-                                );
-                              }
-                              return Material(
-                                type: MaterialType.transparency,
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          'Invite up to 10 staff',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: zMutedInk(context),
-                                          ),
-                                        ),
-                                      ),
-                                      Text(
-                                        '${_invitees.length}/10',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: zMutedInk(context),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (snapshot.data!.isEmpty)
-                                    const ZEmpty(
-                                      compact: true,
-                                      icon: Icons.people_outline,
-                                      title: 'No available staff.',
-                                    ),
-                                  for (final person in snapshot.data!)
-                                    CheckboxListTile(
-                                      dense: true,
-                                      contentPadding: EdgeInsets.zero,
-                                      controlAffinity:
-                                          ListTileControlAffinity.leading,
-                                      title: Text(
-                                        admText(person['fullName']),
-                                        style: const TextStyle(fontSize: 13),
-                                      ),
-                                      subtitle: Text(
-                                        admLabel(admText(person['role'])),
-                                        style: const TextStyle(fontSize: 11),
-                                      ),
-                                      value: _invitees.contains(
-                                        admText(person['id']),
-                                      ),
-                                      onChanged: _busy
-                                          ? null
-                                          : (checked) => setState(() {
-                                              final id = admText(person['id']);
-                                              if (checked == true &&
-                                                  _invitees.length < 10) {
-                                                _invitees.add(id);
-                                              } else if (checked != true) {
-                                                _invitees.remove(id);
-                                              }
-                                              _dirty = true;
-                                            }),
-                                    ),
-                                ],
-                                ),
-                              );
-                            },
                           ),
                         ),
                         const StudentSectionHeader(

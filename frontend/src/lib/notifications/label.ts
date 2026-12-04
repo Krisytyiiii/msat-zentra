@@ -215,6 +215,7 @@ export function teacherNotificationTitle(n: {
   if (n.sourceTable === "advisory_module_submissions") {
     return /submitted/i.test(n.message ?? "") ? "Module submitted" : "Module update";
   }
+  if (n.sourceTable === "self_reflections") return "Self reflection submitted";
   if (n.sourceTable === "adm_devices") return "Device update";
   if (n.sourceTable === "adm_learner_profiles") {
     if (/returned .*revision|sent it back/i.test(n.message ?? "")) return "ADM case returned";
