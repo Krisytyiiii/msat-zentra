@@ -9,3 +9,32 @@ frontend/public/sounds/*.xlsx
 
 # Mobile build config (API host + Firebase client values); template is tracked
 mobile/.env
+
+# Local debug / inspection scratch files (never commit)
+.tmp-*
+**/.tmp-*
+**/tmp-sf10-*
+backend/scripts/tmp-sf10-*
+backend/tmp-*.mjs
+backend/tmp-*.cjs
+backend/tmp-*.ts
+backend/scripts/tmp-*.ts
+frontend/scripts/tmp-*
+frontend/.tmp-*
+*.tmp.xlsx
+*.tmp.pdf
+
+# Local screenshots from manual QA
+frontend/sf10-*.png
+frontend/tmp-*.png
+
+# Flutter app local env (device-specific backend URLs, never commit)
+mobileapp/.env
+
+# Scratch debug scripts (never commit)
+**/*.tmp.mjs
+
+# Local env dump (contains live credentials, never commit)
+frontend/public/sounds/env.md
+**/.env.*.local
+.env.local
