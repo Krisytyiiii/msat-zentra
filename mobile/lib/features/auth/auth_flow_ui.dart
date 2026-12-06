@@ -227,23 +227,33 @@ class AuthBrandHeader extends StatelessWidget {
     final theme = Theme.of(context);
     return Row(
       children: [
-        const ZLogo(size: 30, radius: 8),
-        const SizedBox(width: 9),
-        Flexible(
-          child: Text(
-            'Zentra',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-            ),
+        if (onBack != null)
+          ZBackButton(key: backKey, onPressed: onBack, tooltip: backTooltip)
+        else
+          const SizedBox.shrink(),
+        Expanded(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const ZLogo(size: 30, radius: 8),
+              const SizedBox(width: 9),
+              Flexible(
+                child: Text(
+                  'Zentra',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        const Spacer(),
-        if (onBack != null)
-          ZBackButton(key: backKey, onPressed: onBack, tooltip: backTooltip),
+        // Balances the Back control so the brand stays centered.
+        if (onBack != null) const SizedBox(width: 42) else const SizedBox.shrink(),
       ],
     );
   }
