@@ -1,3 +1,4 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/save_tasks.dart';
 import '../../core/session.dart';
+import '../../core/sync_outbox.dart';
 import '../../design/desk_theme.dart';
 import '../../design/overview_theme.dart';
 import '../../design/header_chrome.dart';
@@ -241,23 +243,12 @@ class _MeetingFormState extends ConsumerState<CoordinatorMeetingForm> {
       _error = null;
     });
     try {
-      // Re-read the workflow gates before submitting an action from a long-open
-      // form. Fresh, not cached: a case endorsed a minute ago must not still
-      // read as "under consultation review".
-      final latest = await repo.caseFile(widget.detail.id, fresh: true);
-      final blocked = _lockedReason(latest, booking: !widget.outcome);
-      if (blocked != null) throw ApiException('CASE_LOCKED', blocked);
-      if (!widget.outcome &&
-          widget.meeting == null &&
-          latest.hasPendingMeeting) {
-        // Only a *new* booking is blocked by an open meeting; rescheduling the
-        // meeting itself is the expected action.
-        throw ApiException(
-          'MEETING_ALREADY_BOOKED',
-          'This case already has a booked meeting — reschedule it instead of booking another one.',
-        );
-      }
+      // Recording an outcome stays synchronous and online-only: the server's
+      // attendance window is part of the write, so its fresh gate is required.
       if (widget.outcome) {
+        final latest = await repo.caseFile(widget.detail.id, fresh: true);
+        final blocked = _lockedReason(latest, booking: false);
+        if (blocked != null) throw ApiException('CASE_LOCKED', blocked);
         await repo.outcome(widget.meeting!.id, {
           'attended': _attended,
           'minutesOfMeeting': _minutes.text.trim(),
@@ -276,6 +267,35 @@ class _MeetingFormState extends ConsumerState<CoordinatorMeetingForm> {
         Navigator.pop(context, true);
         return;
       }
+
+      // Re-read the workflow gates before submitting a booking from a long-open
+      // form. Fresh, not cached: a case endorsed a minute ago must not still
+      // read as "under consultation review". Offline the read cannot run, so
+      // the server's own guards answer when the queued write lands.
+      AdmCaseDetail? latest;
+      final connectivity = await Connectivity().checkConnectivity();
+      if (!connectivity.contains(ConnectivityResult.none)) {
+        try {
+          latest = await repo.caseFile(widget.detail.id, fresh: true);
+        } on ApiException catch (error) {
+          // The connection dropped between the check and the read: queue the
+          // write instead of failing a form the coordinator already filled in.
+          if (!isOfflineError(error)) rethrow;
+        }
+      }
+      if (latest != null) {
+        final blocked = _lockedReason(latest, booking: true);
+        if (blocked != null) throw ApiException('CASE_LOCKED', blocked);
+        if (widget.meeting == null && latest.hasPendingMeeting) {
+          // Only a *new* booking is blocked by an open meeting; rescheduling the
+          // meeting itself is the expected action.
+          throw ApiException(
+            'MEETING_ALREADY_BOOKED',
+            'This case already has a booked meeting — reschedule it instead of booking another one.',
+          );
+        }
+      }
+      final detail = latest ?? widget.detail;
       final body = {
         'meetingDatetime': when.toIso8601String(),
         'venue': _venue,
@@ -283,34 +303,36 @@ class _MeetingFormState extends ConsumerState<CoordinatorMeetingForm> {
       };
       final meetingId = widget.meeting?.id;
       final booking = meetingId == null;
-      final student = latest.student.isEmpty ? 'ADM case' : latest.student;
+      final student = detail.student.isEmpty ? 'ADM case' : detail.student;
+      final tasks = ref.read(saveTasksProvider);
+      final outbox = ref.read(outboxProvider);
       // Hand the write to the app-wide save queue: the coordinator lands back
       // on the ADM cases board immediately and the save pill above the
-      // navigation reports the booking while it runs behind the desk.
-      ref
-          .read(saveTasksProvider)
-          .submit(
-            title: booking
-                ? 'Parent meeting · $student'
-                : 'Reschedule · $student',
-            subtitle:
-                '${admDate(when.toIso8601String())} · '
-                '${_venue == 'home' ? 'Home visitation' : 'In school'}',
-            route: '/coordinator/referrals',
-            recovery: {
-              'caseId': widget.detail.id,
-              'meetingId': meetingId ?? '',
-              'body': Map<String, dynamic>.from(body),
-            },
-            action: () => runCoordinatorMeetingSave(
-              repository: repo,
-              request: CoordinatorMeetingSaveRequest(
-                detail: latest,
-                meetingId: meetingId,
-                body: body,
-              ),
-            ),
-          );
+      // navigation reports the booking while it runs behind the desk. Offline
+      // it stays queued and drains through the outbox on reconnect.
+      late final SaveTask task;
+      task = tasks.submit(
+        title: booking ? 'Parent meeting · $student' : 'Reschedule · $student',
+        subtitle:
+            '${admDate(when.toIso8601String())} · '
+            '${_venue == 'home' ? 'Home visitation' : 'In school'}',
+        route: '/coordinator/referrals',
+        recovery: {
+          'caseId': widget.detail.id,
+          'meetingId': meetingId ?? '',
+          'body': Map<String, dynamic>.from(body),
+        },
+        action: () => runCoordinatorMeetingSave(
+          repository: repo,
+          request: CoordinatorMeetingSaveRequest(
+            detail: detail,
+            meetingId: meetingId,
+            body: body,
+          ),
+          outbox: outbox,
+          onQueued: (id, count) => tasks.trackQueued(task, id, count),
+        ),
+      );
       if (!mounted) return;
       setState(() => _allowPop = true);
       final navigator = Navigator.of(context);

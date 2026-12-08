@@ -308,6 +308,27 @@ class Outbox {
   Future<int> flush() =>
       _flight ??= _flush().whenComplete(() => _flight = null);
 
+  /// True when the server's answer is a desired end state the operation
+  /// declared acceptable (for example an idempotent replay into
+  /// `ALREADY_RETURNED`).
+  bool _acceptsCode(Map<String, dynamic> op, Object error) {
+    final meta = op['meta'];
+    if (meta is! Map) return false;
+    final accepted = meta['acceptCodes'];
+    if (accepted is! List || accepted.isEmpty) return false;
+    final code = _errorCode(error);
+    return code != null && accepted.map((value) => value.toString()).contains(code);
+  }
+
+  String? _errorCode(Object error) {
+    final data = error is DioException ? error.response?.data : null;
+    if (data is! Map) return null;
+    final envelope = data['error'];
+    final detail = envelope is Map ? envelope : data;
+    final code = detail['code']?.toString();
+    return code == null || code.isEmpty ? null : code;
+  }
+
   Future<int> _flush() async {
     final owner = saveHistoryOwner(await api.accessToken());
     // Legacy operations with no provable owner must never replay into a
@@ -417,6 +438,15 @@ class Outbox {
         await _box.delete(key);
         done++;
       } catch (error) {
+        // An idempotent replay can be answered by the first, acknowledged
+        // attempt (its response was lost). The operation lists those answer
+        // codes so they count as saved instead of poisoning the FIFO queue.
+        if (_acceptsCode(op, error)) {
+          await history.put(receiptKey, {'status': 'saved'});
+          await _box.delete(key);
+          done++;
+          continue;
+        }
         await history.put(receiptKey, {
           'status': 'failed',
           'error': userMessage(error),

@@ -118,6 +118,27 @@ export async function rescheduleMeeting(ctx: AdmContext, meetingId: string, inpu
     throw new AppError(409, "NOT_ADM_CASE", "This referral is not routed to ADM");
   }
   const nextAt = new Date(input.meetingDatetime);
+  // The mobile desk queues a reschedule offline and replays it through the
+  // outbox: a lost acknowledgement lands on the same slot, so answer with the
+  // current row instead of writing a second audit row and re-notifying. This
+  // check runs before the future-date gate because the queued slot may have
+  // passed by the time the connection returns.
+  const nextLogbook =
+    typeof input.attendanceLogbookRef === "string"
+      ? input.attendanceLogbookRef.trim()
+      : "";
+  if (
+    input.inviteeIds === undefined &&
+    !Number.isNaN(nextAt.getTime()) &&
+    meeting.meetingDatetime.getTime() === nextAt.getTime() &&
+    meeting.venue === input.venue &&
+    (nextLogbook.length === 0 ||
+      nextLogbook === (meeting.attendanceLogbookRef ?? ""))
+  ) {
+    return prisma.admParentMeeting.findUniqueOrThrow({
+      where: { id: meeting.id },
+    });
+  }
   if (Number.isNaN(nextAt.getTime()) || nextAt.getTime() <= Date.now()) {
     throw new AppError(400, "INVALID_DATE", "Pick a future date and time for the meeting");
   }

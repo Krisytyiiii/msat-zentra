@@ -16,24 +16,41 @@ export interface IssueDeviceInput {
 }
 
 export async function issueDevice(ctx: AdmContext, input: IssueDeviceInput) {
+  const profileId = String(input.admLearnerProfileId);
   const serial = String(input.deviceSerial ?? "").trim();
 
-  const clash = await prisma.admDevice.findFirst({
+  const active = await prisma.admDevice.findFirst({
     where: {
       deviceSerial: { equals: serial, mode: "insensitive" },
       returnedDate: null,
     },
-    select: { id: true },
   });
-  if (clash) throw new AppError(409, "DEVICE_SERIAL_IN_USE", `Serial ${serial} is already issued and not yet returned`);
+  // The mobile desk queues an issue offline and replays it through the outbox,
+  // so a lost acknowledgement must find the row the first attempt created
+  // instead of creating a second device. A serial held by another learner is
+  // still a real conflict.
+  if (active) {
+    if (active.admLearnerProfileId === profileId) return active;
+    throw new AppError(409, "DEVICE_SERIAL_IN_USE", `Serial ${serial} is already issued and not yet returned`);
+  }
+
   const profile = await prisma.admLearnerProfile.findUnique({
-    where: { id: String(input.admLearnerProfileId) },
+    where: { id: profileId },
     include: {
       student: { select: { user: { select: { fullName: true } } } },
       referral: { select: { id: true, referredBy: true } },
+      devices: { select: { id: true }, take: 1 },
     },
   });
   if (!profile) throw new AppError(404, "NOT_FOUND", "ADM learner profile not found");
+  // Mirror the picker's rule (`approvedBy` set, no device yet) on the server:
+  // a queued issue no longer passes through the client's approvals recheck.
+  if (!profile.approvedBy) {
+    throw new AppError(409, "DEVICE_NOT_ELIGIBLE", "This learner is not principal-approved for a device. Refresh the approved learner list.");
+  }
+  if (profile.devices.length > 0) {
+    throw new AppError(409, "DEVICE_NOT_ELIGIBLE", "This learner already holds a device. Refresh the approved learner list.");
+  }
   const device = await prisma.admDevice.create({
     data: {
       admLearnerProfileId: profile.id,

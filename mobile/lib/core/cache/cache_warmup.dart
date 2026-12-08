@@ -114,6 +114,12 @@ class CacheWarmup {
               query: {'all': '1', 'stage': stage},
             ),
           (path: '/api/adm/approvals', query: const {'all': '1'}),
+          // The Issue device picker reads the eligible subset; warming it lets
+          // the form open (and queue an offline issue) on a cold start.
+          (
+            path: '/api/adm/approvals',
+            query: const {'all': '1', 'eligible': 'devices'},
+          ),
         ]);
       } else if (role == 'adviser' || role == 'subject_teacher') {
         reads.addAll([

@@ -446,18 +446,20 @@ class CoordinatorRepository {
     });
   }
 
-  Future<void> book(AdmCaseDetail detail, AdmJson body) => _write(
-    'POST',
-    detail.profileId.isNotEmpty
-        ? '/api/adm/${Uri.encodeComponent(detail.profileId)}/meetings'
-        : '/api/adm/referral/${Uri.encodeComponent(detail.referralId)}/meetings',
-    body,
-  );
-  Future<void> reschedule(String meetingId, AdmJson body) => _write(
-    'PATCH',
-    '/api/adm/meetings/${Uri.encodeComponent(meetingId)}/reschedule',
-    body,
-  );
+  /// Shared by the online write and the offline outbox operation, so a queued
+  /// meeting write sends exactly the request the live one would.
+  static String meetingBookPath(AdmCaseDetail detail) =>
+      detail.profileId.isNotEmpty
+      ? '/api/adm/${Uri.encodeComponent(detail.profileId)}/meetings'
+      : '/api/adm/referral/${Uri.encodeComponent(detail.referralId)}/meetings';
+
+  static String meetingReschedulePath(String id) =>
+      '/api/adm/meetings/${Uri.encodeComponent(id)}/reschedule';
+
+  Future<void> book(AdmCaseDetail detail, AdmJson body) =>
+      _write('POST', meetingBookPath(detail), body);
+  Future<void> reschedule(String meetingId, AdmJson body) =>
+      _write('PATCH', meetingReschedulePath(meetingId), body);
   Future<void> outcome(String meetingId, AdmJson body) => _write(
     'PATCH',
     '/api/adm/meetings/${Uri.encodeComponent(meetingId)}',
@@ -503,6 +505,25 @@ class CoordinatorRepository {
         {},
       );
 
+  /// Shared by the online write and the offline outbox operation, so a queued
+  /// issue sends exactly the payload the live one would.
+  static const deviceIssuePath = '/api/adm/devices/issue';
+
+  static Map<String, dynamic> deviceIssueBody(
+    AdmCaseRow learner,
+    String type,
+    String serial,
+    String notes,
+  ) => {
+    'admLearnerProfileId': learner.id,
+    'deviceType': type.trim(),
+    'deviceSerial': serial.trim(),
+    'conditionNotes': notes.trim(),
+  };
+
+  static String deviceReturnPath(String id) =>
+      '/api/adm/devices/${Uri.encodeComponent(id)}/return';
+
   Future<void> issueDevice(
     AdmCaseRow learner,
     String type,
@@ -525,14 +546,13 @@ class CoordinatorRepository {
         'Refresh the approved learner list before issuing a device.',
       );
     }
-    await _write('POST', '/api/adm/devices/issue', {
-      'admLearnerProfileId': learner.id,
-      'deviceType': type.trim(),
-      'deviceSerial': serial.trim(),
-      'conditionNotes': notes.trim(),
-    });
+    await _write(
+      'POST',
+      deviceIssuePath,
+      deviceIssueBody(learner, type, serial, notes),
+    );
   }
 
   Future<void> returnDevice(String id) =>
-      _write('POST', '/api/adm/devices/${Uri.encodeComponent(id)}/return', {});
+      _write('POST', deviceReturnPath(id), {});
 }

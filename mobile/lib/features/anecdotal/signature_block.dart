@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:signature/signature.dart';
 
+import '../../design/card_chrome.dart';
 import '../../design/desk_theme.dart';
 import '../../shared/widgets.dart';
 import '../../design/status_palette.dart';
@@ -233,7 +234,9 @@ class _SignatureBlockState extends ConsumerState<SignatureBlock> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final sig = widget.signature;
-    return ZCard(
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: zBrandCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

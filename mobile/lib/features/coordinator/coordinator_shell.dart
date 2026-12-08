@@ -13,6 +13,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/save_tasks.dart';
 import '../../core/session.dart';
+import '../../core/sync_outbox.dart';
 import '../../design/adviser_navigation.dart';
 import '../../design/brand.dart';
 import '../../design/desk_back_guard.dart';
@@ -100,8 +101,10 @@ class _CoordinatorShellState extends ConsumerState<CoordinatorShell>
 
   /// Replays device-return tasks that were interrupted when the app closed.
   /// The action closure is not serializable, so it is rebuilt from the saved
-  /// `deviceId`; meetings and device issuance stay "Needs review" because a
-  /// blind retry could create a duplicate.
+  /// `deviceId`; meetings and device issuance stay "Needs review" because their
+  /// recovery data cannot prove a blind retry would not duplicate a write
+  /// (device issue is replay-safe server-side, but it has no closure to rebuild
+  /// from here — a queued offline issue is already durable in the outbox).
   void _resumeInterruptedReturns(List<SaveTask> tasks) {
     final auth = ref.read(authProvider);
     if (!auth.loggedIn || auth.role != 'adm_coordinator') return;
@@ -115,15 +118,17 @@ class _CoordinatorShellState extends ConsumerState<CoordinatorShell>
       }
       try {
         final repository = ref.read(coordinatorRepositoryProvider);
-        ref
-            .read(saveTasksProvider)
-            .rearm(
-              task,
-              () => runCoordinatorReturnDevice(
-                repository: repository,
-                deviceId: deviceId,
-              ),
-            );
+        final outbox = ref.read(outboxProvider);
+        final saveTasks = ref.read(saveTasksProvider);
+        saveTasks.rearm(
+          task,
+          () => runCoordinatorReturnDevice(
+            repository: repository,
+            deviceId: deviceId,
+            outbox: outbox,
+            onQueued: (id, count) => saveTasks.trackQueued(task, id, count),
+          ),
+        );
       } catch (_) {
         // The auth/repository was not ready yet; allow a later task update to
         // try again instead of silently dropping the saved return.
@@ -220,6 +225,16 @@ class _CoordinatorShellState extends ConsumerState<CoordinatorShell>
             before[task.id] == SaveTaskStatus.running,
       );
       if (settled) invalidateCoordinator(ref);
+    });
+    // A queued device issue/return drains through the outbox behind the desk:
+    // reload the boards when a flush actually acknowledged work (a queued task
+    // never transitions through "running", so the listener above cannot see it).
+    ref.listen(saveTasksProvider.select((tasks) => tasks.syncRevision), (
+      previous,
+      next,
+    ) {
+      if (previous == next || !mounted) return;
+      invalidateCoordinator(ref);
     });
     final showingPages =
         spec.mode == ScreenSearchMode.pages && query.isNotEmpty;

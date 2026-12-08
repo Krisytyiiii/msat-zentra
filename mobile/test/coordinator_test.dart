@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,8 +14,10 @@ import 'package:zentra_mobile/core/cache/document_cache.dart';
 import 'package:zentra_mobile/core/config.dart';
 import 'package:zentra_mobile/core/connectivity.dart';
 import 'package:zentra_mobile/core/notifications.dart';
+import 'package:zentra_mobile/core/save_history.dart';
 import 'package:zentra_mobile/core/save_tasks.dart';
 import 'package:zentra_mobile/core/session.dart';
+import 'package:zentra_mobile/core/sync_outbox.dart';
 import 'package:zentra_mobile/design/theme.dart';
 import 'package:zentra_mobile/features/app_router.dart';
 import 'package:zentra_mobile/features/adviser/adm_case_card.dart';
@@ -83,6 +85,12 @@ AdmJson listRow([String id = 'profile-1']) => {
   'modulesSubmitted': 1,
   'modulesTotal': 2,
 };
+
+String _jwt({String sub = 'user-1'}) {
+  String enc(Map<String, dynamic> value) =>
+      base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
+  return '${enc({'alg': 'none'})}.${enc({'sub': sub})}.signature';
+}
 
 class CoordinatorApi extends ApiClient {
   CoordinatorApi() {
@@ -241,6 +249,13 @@ class _AlreadyReturnedRepository extends CoordinatorRepository {
   }
 }
 
+/// Coordinator API with a real account id so the outbox can partition writes
+/// by owner during a flush.
+class _QueuedDeviceApi extends CoordinatorApi {
+  @override
+  Future<String?> accessToken() async => _jwt();
+}
+
 class CoordinatorAuth extends AuthNotifier {
   CoordinatorAuth(super.api) {
     state = const AuthState(
@@ -307,9 +322,24 @@ void main() {
     await Hive.openBox(AppConfig.portalBox);
     await Hive.openBox(AppConfig.termScopeBox);
     await Hive.openBox(AppConfig.saveHistoryBox);
+    await Hive.openBox(AppConfig.outboxBox);
     await Hive.openBox('zentra.test.coordinator.docs');
   });
+  setUp(() async {
+    await Hive.box(AppConfig.outboxBox).clear();
+    await Hive.box(AppConfig.saveHistoryBox).clear();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          (_) async => ['wifi'],
+        );
+  });
   tearDownAll(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          null,
+        );
     await Hive.close();
     await temp.delete(recursive: true);
   });
@@ -1400,6 +1430,7 @@ void main() {
     addTearDown(api.dio.close);
     final repo = CoordinatorRepository(api);
     addTearDown(repo.dispose);
+    final outbox = Outbox(api);
 
     final issued = await runCoordinatorIssueDevice(
       repository: repo,
@@ -1407,6 +1438,7 @@ void main() {
       type: 'Tablet',
       serial: 'SN-1',
       notes: 'Good',
+      outbox: outbox,
     );
     expect(issued.message, 'Device issued');
     expect(api.writes.last.path, '/api/adm/devices/issue');
@@ -1414,6 +1446,7 @@ void main() {
     final returned = await runCoordinatorReturnDevice(
       repository: repo,
       deviceId: 'device-1',
+      outbox: outbox,
     );
     expect(returned.message, 'Device return recorded');
     expect(api.writes.last.path, '/api/adm/devices/device-1/return');
@@ -1423,10 +1456,131 @@ void main() {
     final result = await runCoordinatorReturnDevice(
       repository: _AlreadyReturnedRepository(),
       deviceId: 'device-1',
+      outbox: Outbox(CoordinatorApi()),
     );
     expect(result.saved, 1);
     expect(result.failed, 0);
     expect(result.message, 'Device was already returned');
+  });
+
+  test('offline device issue queues through the outbox like a score save',
+      () async {
+    final api = _QueuedDeviceApi();
+    addTearDown(api.dio.close);
+    final repo = CoordinatorRepository(api);
+    addTearDown(repo.dispose);
+    final outbox = Outbox(api);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          (_) async => ['none'],
+        );
+
+    final result = await runCoordinatorIssueDevice(
+      repository: repo,
+      learner: AdmCaseRow.fromJson(listRow()),
+      type: 'Tablet',
+      serial: 'SN-1',
+      notes: 'Good',
+      outbox: outbox,
+    );
+
+    expect(result.queued, 1);
+    expect(result.saved, 0);
+    expect(result.message, 'Device issue queued — waiting to sync');
+    expect(api.requests, isEmpty, reason: 'offline must not touch the network');
+    final op = outbox.pending.single;
+    expect(op['path'], '/api/adm/devices/issue');
+    expect(op['body'], {
+      'admLearnerProfileId': 'profile-1',
+      'deviceType': 'Tablet',
+      'deviceSerial': 'SN-1',
+      'conditionNotes': 'Good',
+    });
+
+    // Back online, the app-wide sync drains the queued issue.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          (_) async => ['wifi'],
+        );
+    await outbox.flush();
+
+    expect(outbox.pendingCount, 0);
+    final write = api.writes.singleWhere(
+      (o) => o.path == '/api/adm/devices/issue',
+    );
+    expect(write.data, containsPair('admLearnerProfileId', 'profile-1'));
+    expect(write.data, containsPair('deviceSerial', 'SN-1'));
+    final receipt = Hive.box(AppConfig.saveHistoryBox).get(
+      saveReceiptKey('user-1', '${op['opId']}'),
+    );
+    expect((receipt as Map)['status'], 'saved');
+  });
+
+  test('offline device return queues and an already-returned replay is saved',
+      () async {
+    final api = _QueuedDeviceApi();
+    addTearDown(api.dio.close);
+    final repo = CoordinatorRepository(api);
+    addTearDown(repo.dispose);
+    final outbox = Outbox(api);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          (_) async => ['none'],
+        );
+
+    final queued = await runCoordinatorReturnDevice(
+      repository: repo,
+      deviceId: 'device-1',
+      outbox: outbox,
+    );
+    expect(queued.queued, 1);
+    final op = outbox.pending.single;
+    expect(op['path'], '/api/adm/devices/device-1/return');
+    expect(op['meta'], {
+      'acceptCodes': ['ALREADY_RETURNED'],
+    });
+    expect(api.requests, isEmpty);
+
+    // A lost acknowledgement replays into a 409 for an already-returned device:
+    // that is the desired end state, not a failed sync that blocks the FIFO.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+          (_) async => ['wifi'],
+        );
+    api.dio.interceptors.clear();
+    api.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          handler.reject(
+            DioException(
+              requestOptions: options,
+              type: DioExceptionType.badResponse,
+              response: Response(
+                requestOptions: options,
+                statusCode: 409,
+                data: {
+                  'error': {
+                    'code': 'ALREADY_RETURNED',
+                    'message': 'Device already returned',
+                  },
+                },
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    await outbox.flush();
+
+    expect(outbox.pendingCount, 0);
+    final receipt = Hive.box(AppConfig.saveHistoryBox).get(
+      saveReceiptKey('user-1', '${op['opId']}'),
+    );
+    expect((receipt as Map)['status'], 'saved');
   });
 
   test(
@@ -1440,6 +1594,7 @@ void main() {
 
       final booked = await runCoordinatorMeetingSave(
         repository: repo,
+        outbox: Outbox(api),
         request: CoordinatorMeetingSaveRequest(
           detail: detail,
           body: {
@@ -1454,6 +1609,7 @@ void main() {
 
       final moved = await runCoordinatorMeetingSave(
         repository: repo,
+        outbox: Outbox(api),
         request: CoordinatorMeetingSaveRequest(
           detail: detail,
           meetingId: 'meeting-1',

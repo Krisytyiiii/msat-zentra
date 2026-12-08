@@ -22,6 +22,8 @@ import '../../shared/widgets.dart';
 import '../../design/adviser_navigation.dart';
 import '../../design/overview_theme.dart';
 import '../../design/header_chrome.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/sheet_chrome.dart';
 import '../../shared/user_messages.dart';
 import 'anecdotal_data.dart';
 import 'signature_block.dart';
@@ -60,7 +62,7 @@ class _PreviewState extends ConsumerState<RecordPreviewPage> {
     super.didChangeDependencies();
     if (_params != null) return;
     _params ??= PdfViewerParams(
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+      backgroundColor: Colors.transparent,
       margin: 16,
       pageDropShadow: const BoxShadow(
         color: Color(0x47000000),
@@ -291,39 +293,24 @@ class _PreviewState extends ConsumerState<RecordPreviewPage> {
   Future<void> _openSignature() async {
     final detail = _detail;
     if (detail == null) return;
-    final height = MediaQuery.sizeOf(context).height * 0.5;
-    final sheetTheme = overviewScreenTheme(Theme.of(context));
-    final changed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      constraints: BoxConstraints(maxHeight: height),
-      builder: (sheetContext) => Theme(
-        // Same desk sheet shell as the interventions details screen.
-        data: sheetTheme,
-        child: SafeArea(
-          child: SizedBox(
-            height: height,
-            child: ColoredBox(
-              color: sheetTheme.colorScheme.surface,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                children: [
-                  SignatureBlock(
-                    recordId: widget.record.id,
-                    canSign: detail['canSign'] == true,
-                    signature: recordSignatureOf(detail),
-                    onChanged: () {
-                      if (sheetContext.mounted) {
-                        Navigator.pop(sheetContext, true);
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
+    final changed = await showZDetailSheet<bool>(
+      context,
+      heightFactor: 0.5,
+      theme: overviewScreenTheme(Theme.of(context)),
+      builder: (sheetContext) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: [
+          SignatureBlock(
+            recordId: widget.record.id,
+            canSign: detail['canSign'] == true,
+            signature: recordSignatureOf(detail),
+            onChanged: () {
+              if (sheetContext.mounted) {
+                Navigator.pop(sheetContext, true);
+              }
+            },
           ),
-        ),
+        ],
       ),
     );
     if (changed == true && mounted) await _load(fresh: true);
@@ -406,8 +393,7 @@ class _PreviewState extends ConsumerState<RecordPreviewPage> {
           : null,
       body: AdviserBamaAccess(
         busy: _exportingPdf,
-        child: ColoredBox(
-          color: Theme.of(context).colorScheme.surfaceContainerLow,
+        child: ZDeskBackdrop(
           child: _busy
               ? const Padding(
                   padding: EdgeInsets.all(16),

@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/save_tasks.dart';
 import '../../core/session.dart';
+import '../../core/sync_outbox.dart';
 import '../../design/overview_theme.dart';
 import '../../design/desk_backdrop.dart';
 import '../../design/header_chrome.dart';
@@ -179,6 +180,8 @@ class _DeviceDetailState extends ConsumerState<CoordinatorDeviceDetailPage> {
   Future<void> _returnDevice(AdmDevice device) async {
     if (_busy) return;
     final repo = ref.read(coordinatorRepositoryProvider);
+    final tasks = ref.read(saveTasksProvider);
+    final outbox = ref.read(outboxProvider);
     setState(() => _busy = true);
     try {
       if (!await admConfirm(
@@ -193,21 +196,23 @@ class _DeviceDetailState extends ConsumerState<CoordinatorDeviceDetailPage> {
         return;
       }
       // Hand the return to the app-wide save queue: the desk comes back at once
-      // and the pill reports the write, like booking a parent meeting.
-      ref
-          .read(saveTasksProvider)
-          .submit(
-            title:
-                'Device return · ${device.student.isEmpty ? 'ADM case' : device.student}',
-            subtitle:
-                '${device.serial.isEmpty ? 'No serial' : device.serial} · returned today',
-            route: '/coordinator/devices',
-            recovery: {'deviceId': device.id},
-            action: () => runCoordinatorReturnDevice(
-              repository: repo,
-              deviceId: device.id,
-            ),
-          );
+      // and the pill reports the write, like booking a parent meeting. A return
+      // made offline queues through the outbox and syncs on reconnect.
+      late final SaveTask task;
+      task = tasks.submit(
+        title:
+            'Device return · ${device.student.isEmpty ? 'ADM case' : device.student}',
+        subtitle:
+            '${device.serial.isEmpty ? 'No serial' : device.serial} · returned today',
+        route: '/coordinator/devices',
+        recovery: {'deviceId': device.id},
+        action: () => runCoordinatorReturnDevice(
+          repository: repo,
+          deviceId: device.id,
+          outbox: outbox,
+          onQueued: (id, count) => tasks.trackQueued(task, id, count),
+        ),
+      );
       _close();
     } catch (e) {
       if (mounted) admError(context, e);
@@ -873,34 +878,38 @@ class _IssueDeviceFormState extends ConsumerState<CoordinatorIssueDeviceForm> {
     final type = _type.text.trim();
     final serial = _serial.text.trim();
     final notes = _notes.text.trim();
+    final tasks = ref.read(saveTasksProvider);
+    final outbox = ref.read(outboxProvider);
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       // The approvals recheck and the write run behind the desk; the issued
-      // learner is reported on the save pill, never assumed here.
-      ref
-          .read(saveTasksProvider)
-          .submit(
-            title:
-                'Issue device · ${widget.row.student.isEmpty ? 'ADM case' : widget.row.student}',
-            subtitle: '$type · $serial',
-            route: '/coordinator/devices',
-            recovery: {
-              'caseId': widget.row.id,
-              'deviceType': type,
-              'deviceSerial': serial,
-              'conditionNotes': notes,
-            },
-            action: () => runCoordinatorIssueDevice(
-              repository: repo,
-              learner: widget.row,
-              type: type,
-              serial: serial,
-              notes: notes,
-            ),
-          );
+      // learner is reported on the save pill, never assumed here. Offline the
+      // issue queues through the outbox and syncs when the connection returns.
+      late final SaveTask task;
+      task = tasks.submit(
+        title:
+            'Issue device · ${widget.row.student.isEmpty ? 'ADM case' : widget.row.student}',
+        subtitle: '$type · $serial',
+        route: '/coordinator/devices',
+        recovery: {
+          'caseId': widget.row.id,
+          'deviceType': type,
+          'deviceSerial': serial,
+          'conditionNotes': notes,
+        },
+        action: () => runCoordinatorIssueDevice(
+          repository: repo,
+          learner: widget.row,
+          type: type,
+          serial: serial,
+          notes: notes,
+          outbox: outbox,
+          onQueued: (id, count) => tasks.trackQueued(task, id, count),
+        ),
+      );
       if (!mounted) return;
       setState(() => _allowPop = true);
       Navigator.pop(context, true);
@@ -1176,7 +1185,7 @@ class _IssueDeviceFormState extends ConsumerState<CoordinatorIssueDeviceForm> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Online only. The device is marked issued only after the server confirms it.',
+            'Offline? This is queued and sent when the connection returns. The device is marked issued only after the server confirms it.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 11,
