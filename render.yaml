@@ -7,8 +7,14 @@
 services:
   - type: web
     name: zentra-api
+    # Deploy from this branch, never main: this branch is 121 commits ahead of
+    # main and carries the backend endpoints the mobile app calls. Push it
+    # first (`git push -u origin mobileDevice`).
+    branch: mobileDevice
     runtime: docker
-    plan: free             # sleeps after 15 min idle -> keep it awake with a cron ping
+    plan: free             # 512 MB / 0.1 CPU. CRUD is fine; LibreOffice PDF and
+                           # Tesseract OCR need a bigger instance — see the note
+                           # under this service.
     region: singapore      # closest to PH; change if you prefer another
     rootDir: backend
     dockerfilePath: ./Dockerfile
@@ -57,3 +63,15 @@ services:
         sync: false
       - key: UPSTASH_REDIS_REST_TOKEN
         sync: false
+
+# Free-instance reality check (confirmed against Render's free-plan docs):
+#   CRUD desks, auth, attendance, grades and the inbox run fine. These do not:
+#   - SF10 template PDF and the GCForm-01/GCForm-03 LibreOffice conversions:
+#     0.1 CPU exceeds the API's 25s socket timeout (server.timeout in
+#     src/index.ts) and LibreOffice can OOM the 512 MB instance.
+#   - SF10 photo OCR (Tesseract) is CPU-bound the same way.
+#   - Teacher sign-up / password-reset email: Render free blocks outbound SMTP
+#     ports 25/465/587, and src/lib/mailer.ts uses smtp.gmail.com:465.
+# When those must work, run the same image on Cloud Run (1 vCPU / 1 GiB) or an
+# Oracle Always Free ARM VM. No code change is needed — only the host.
+

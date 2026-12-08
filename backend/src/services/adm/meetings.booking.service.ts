@@ -107,7 +107,8 @@ export async function bookProfileMeeting(ctx: AdmContext, profileId: string, inp
     throw new AppError(409, "MEETING_LOCKED", "Meetings can only be booked before certification");
   }
 
-  const pendingMeeting = await prisma.admParentMeeting.count({
+  const requestedAt = new Date(input.meetingDatetime);
+  const pendingMeeting = await prisma.admParentMeeting.findFirst({
     // A meeting the coordinator already marked "not attended" keeps its row as
     // a missed record (parentConfirmedAt is stamped) and no longer blocks a
     // fresh booking for the same case.
@@ -116,8 +117,20 @@ export async function bookProfileMeeting(ctx: AdmContext, profileId: string, inp
       attended: false,
       parentConfirmedAt: null,
     },
+    select: { id: true, meetingDatetime: true, venue: true },
   });
-  if (pendingMeeting > 0) {
+  if (pendingMeeting) {
+    // The mobile desk queues a booking offline and replays it through the
+    // outbox, so a lost acknowledgement must return the row the first attempt
+    // created instead of answering "already booked".
+    if (
+      pendingMeeting.meetingDatetime.getTime() === requestedAt.getTime() &&
+      pendingMeeting.venue === input.venue
+    ) {
+      return prisma.admParentMeeting.findUniqueOrThrow({
+        where: { id: pendingMeeting.id },
+      });
+    }
     throw new AppError(
       409,
       "MEETING_ALREADY_BOOKED",
@@ -130,7 +143,7 @@ export async function bookProfileMeeting(ctx: AdmContext, profileId: string, inp
     data: {
       admLearnerProfileId: profile.id,
       recordedBy: ctx.userId,
-      meetingDatetime: new Date(input.meetingDatetime),
+      meetingDatetime: requestedAt,
       venue: input.venue,
       attended: false,
       minutesOfMeeting: input.minutesOfMeeting,
@@ -265,7 +278,8 @@ export async function bookReferralMeeting(ctx: AdmContext, referralId: string, i
     throw new AppError(409, "MEETING_LOCKED", "Meetings can only be booked before certification");
   }
 
-  const pendingMeeting = await prisma.admParentMeeting.count({
+  const requestedAt = new Date(input.meetingDatetime);
+  const pendingMeeting = await prisma.admParentMeeting.findFirst({
     // Missed (outcome recorded) bookings stay as history and do not block a
     // new booking; only an open, unconfirmed booking does.
     where: profile
@@ -279,8 +293,19 @@ export async function bookReferralMeeting(ctx: AdmContext, referralId: string, i
           attended: false,
           parentConfirmedAt: null,
         },
+    select: { id: true, meetingDatetime: true, venue: true },
   });
-  if (pendingMeeting > 0) {
+  if (pendingMeeting) {
+    // A queued offline booking replayed after a lost acknowledgement must find
+    // the row the first attempt created, not a duplicate-booking error.
+    if (
+      pendingMeeting.meetingDatetime.getTime() === requestedAt.getTime() &&
+      pendingMeeting.venue === input.venue
+    ) {
+      return prisma.admParentMeeting.findUniqueOrThrow({
+        where: { id: pendingMeeting.id },
+      });
+    }
     throw new AppError(
       409,
       "MEETING_ALREADY_BOOKED",
@@ -294,7 +319,7 @@ export async function bookReferralMeeting(ctx: AdmContext, referralId: string, i
       admLearnerProfileId: profile ? profile.id : null,
       referralId: profile ? null : referral.id,
       recordedBy: ctx.userId,
-      meetingDatetime: new Date(input.meetingDatetime),
+      meetingDatetime: requestedAt,
       venue: input.venue,
       attended: false,
       minutesOfMeeting: input.minutesOfMeeting,
