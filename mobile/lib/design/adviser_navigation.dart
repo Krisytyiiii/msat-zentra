@@ -63,6 +63,44 @@ const _parentDestinations = [
 /// Lets a full-height editor sheet hide the floating staff bar while it is open.
 final staffNavBarHidden = ValueNotifier<bool>(false);
 
+/// Where Android system back lands inside the staff shell. Records return to
+/// their in-app Back destination; every other secondary desk returns to the
+/// overview. Null marks the workspace home, where [DeskBackGuard] warns.
+String? staffBackTarget(String location) {
+  final uri = Uri.parse(location);
+  if (uri.path == '/workspace/overview' || uri.path == '/workspace/overview/') {
+    return null;
+  }
+  final parts = uri.pathSegments;
+  if (parts.length == 3 && parts[0] == 'workspace' && parts[1] == 'classes') {
+    return '/workspace/classes';
+  }
+  if (parts.length == 4 &&
+      parts[0] == 'workspace' &&
+      parts[1] == 'classes' &&
+      parts[3] == 'list') {
+    return '/workspace/classes';
+  }
+  if (parts.length == 5 &&
+      parts[0] == 'workspace' &&
+      parts[1] == 'attendance' &&
+      parts[2] == 'records') {
+    return '/workspace/attendance';
+  }
+  return '/workspace/overview';
+}
+
+/// Where Android system back lands inside the ADM coordinator shell. The
+/// meeting record returns to ADM Cases; everything else returns to Overview.
+String? coordinatorBackTarget(String location) {
+  final path = Uri.parse(location).path;
+  if (path == '/coordinator/overview') return null;
+  if (path.startsWith('/coordinator/referrals/') && path.endsWith('/meeting')) {
+    return '/coordinator/referrals';
+  }
+  return '/coordinator/overview';
+}
+
 /// Record routes share persistent staff chrome; score/edit routes do not.
 String? staffRecordDestination(String location) {
   final parts = Uri.parse(location).pathSegments;

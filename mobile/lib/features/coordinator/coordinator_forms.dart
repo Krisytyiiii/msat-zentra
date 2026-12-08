@@ -6,6 +6,8 @@ import '../../shared/user_messages.dart';
 import 'coordinator_data.dart';
 import 'coordinator_widgets.dart';
 import '../../shared/back_button.dart';
+import '../../design/header_chrome.dart';
+import '../../design/desk_backdrop.dart';
 
 void invalidateCoordinator(WidgetRef ref) {
   ref.invalidate(coordinatorDashboardProvider);
@@ -133,66 +135,72 @@ class _AdmEditState extends ConsumerState<AdmEditPage> {
         if (!didPop) _close();
       },
       child: Scaffold(
-        appBar: AppBar(
+        appBar: zDetailAppBar(
+          context,
           title: Text(widget.title),
           leading: ZBackButton(
             tooltip: 'Back',
             onPressed: _busy ? null : _close,
             icon: const Icon(Icons.arrow_back),
+            branded: true,
           ),
         ),
-        body: AdmBody(
-          children: [
-            if (widget.description.isNotEmpty) Text(widget.description),
-            Form(
-              key: _form,
-              child: Column(
-                children: [
-                  for (var i = 0; i < widget.fields.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: TextFormField(
-                        controller: _controllers[i],
-                        enabled: !_busy,
-                        minLines: widget.fields[i].lines,
-                        maxLines: widget.fields[i].lines,
-                        maxLength: widget.fields[i].max,
-                        decoration: InputDecoration(
-                          labelText: widget.fields[i].label,
+        body: ZDeskBackdrop(
+          child: AdmBody(
+            children: [
+              if (widget.description.isNotEmpty) Text(widget.description),
+              Form(
+                key: _form,
+                child: Column(
+                  children: [
+                    for (var i = 0; i < widget.fields.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: TextFormField(
+                          controller: _controllers[i],
+                          enabled: !_busy,
+                          minLines: widget.fields[i].lines,
+                          maxLines: widget.fields[i].lines,
+                          maxLength: widget.fields[i].max,
+                          decoration: InputDecoration(
+                            labelText: widget.fields[i].label,
+                          ),
+                          onChanged: (_) => setState(() {}),
+                          validator: (text) {
+                            final value = text?.trim() ?? '';
+                            final field = widget.fields[i];
+                            if (field.required && value.isEmpty) {
+                              return 'This field is required.';
+                            }
+                            if (value.isNotEmpty && value.length < field.min) {
+                              return 'Enter at least ${field.min} characters.';
+                            }
+                            return null;
+                          },
                         ),
-                        onChanged: (_) => setState(() {}),
-                        validator: (text) {
-                          final value = text?.trim() ?? '';
-                          final field = widget.fields[i];
-                          if (field.required && value.isEmpty) {
-                            return 'This field is required.';
-                          }
-                          if (value.isNotEmpty && value.length < field.min) {
-                            return 'Enter at least ${field.min} characters.';
-                          }
-                          return null;
-                        },
                       ),
-                    ),
-                ],
-              ),
-            ),
-            if (_error != null)
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ],
                 ),
               ),
-            FilledButton(
-              onPressed: _busy ? null : _save,
-              child: Text(_busy ? 'Saving…' : widget.action),
-            ),
-            const Text(
-              'Online only. Success is shown only after the server confirms the action.',
-            ),
-          ],
+              if (_error != null)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              FilledButton(
+                onPressed: _busy ? null : _save,
+                child: Text(_busy ? 'Saving…' : widget.action),
+              ),
+              const Text(
+                'Online only. Success is shown only after the server confirms the action.',
+              ),
+            ],
+          ),
         ),
       ),
     );

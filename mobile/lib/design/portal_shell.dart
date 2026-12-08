@@ -22,6 +22,9 @@ import '../shared/offline_notice.dart';
 import '../shared/widgets.dart';
 import 'adviser_navigation.dart';
 import 'brand.dart';
+import 'desk_back_guard.dart';
+import 'desk_backdrop.dart';
+import 'drawer_chrome.dart';
 import 'overview_theme.dart';
 import 'staff_profile.dart';
 import 'screen_search.dart'
@@ -106,6 +109,16 @@ class _PortalShellState extends ConsumerState<PortalShell> {
     }
   }
 
+  /// System back while the shell search is active clears it instead of
+  /// leaving the portal desk.
+  bool _consumeSystemBack() {
+    if (_text.text.isEmpty && _search.query.isEmpty && !_focus.hasFocus) {
+      return false;
+    }
+    _resetSearch();
+    return true;
+  }
+
   @override
   void dispose() {
     _search.removeListener(_onSearchChanged);
@@ -134,73 +147,76 @@ class _PortalShellState extends ConsumerState<PortalShell> {
       ),
     );
 
+    final homePath = widget.portal == 'parent'
+        ? '/parent/overview'
+        : '/student/overview';
     return Theme(
       data: theme,
       child: ScreenSearchScope(
         controller: _search,
-        child: Scaffold(
-          extendBody: true,
-          backgroundColor: theme.scaffoldBackgroundColor,
-          appBar: PreferredSize(
-            preferredSize: const Size.fromHeight(73),
-            child: Theme(
-              data: headerTheme,
-              child: AppBar(
-                titleSpacing: 0,
-                leadingWidth: 64,
-                leading: Builder(
-                  builder: (ctx) => Center(
-                    child: IconButton(
-                      style: IconButton.styleFrom(
-                        side: BorderSide(
-                          color: dark
-                              ? theme.colorScheme.outline
-                              : const Color(0xFFE5E8F0),
-                        ),
-                        minimumSize: const Size(42, 42),
-                        shape: const CircleBorder(),
+        child: DeskBackGuard(
+          location: widget.selectedPath,
+          homePath: homePath,
+          onBackConsumed: _consumeSystemBack,
+          child: Scaffold(
+            extendBody: true,
+            backgroundColor: theme.scaffoldBackgroundColor,
+            appBar: PreferredSize(
+              preferredSize: const Size.fromHeight(73),
+              child: Theme(
+                data: headerTheme,
+                child: AppBar(
+                  titleSpacing: 0,
+                  leadingWidth: 64,
+                  flexibleSpace: ZHeaderBackdrop(dark: dark),
+                  leading: Builder(
+                    builder: (ctx) => Center(
+                      child: ZHeaderMenuButton(
+                        dark: dark,
+                        onPressed: () => Scaffold.of(ctx).openDrawer(),
                       ),
-                      icon: const Icon(Icons.menu, size: 20),
-                      tooltip: 'Menu',
-                      onPressed: () => Scaffold.of(ctx).openDrawer(),
+                    ),
+                  ),
+                  title: _searchField(context, theme, spec),
+                  actions: [_PortalAvatar(portal: widget.portal)],
+                  bottom: PreferredSize(
+                    preferredSize: const Size.fromHeight(1),
+                    child: ZHeaderRule(
+                      dark: dark,
+                      outline: theme.colorScheme.outline,
                     ),
                   ),
                 ),
-                title: _searchField(context, theme, spec),
-                actions: [
-                  _PortalAvatar(portal: widget.portal),
-                ],
-                bottom: PreferredSize(
-                  preferredSize: const Size.fromHeight(1),
-                  child: Divider(height: 1, color: theme.colorScheme.outline),
-                ),
               ),
             ),
-          ),
-          drawer: PortalDrawer(
-            selectedPath: widget.selectedPath,
-            portal: widget.portal,
-            modulesKind: uri?.queryParameters['kind'],
-          ),
-          bottomNavigationBar: ref.watch(portalNavigationHiddenProvider)
-              ? null
-              : widget.portal == 'parent'
-              ? ParentBottomNavigation(selectedPath: widget.selectedPath)
-              : StudentBottomNavigation(selectedPath: widget.selectedPath),
-          body: Stack(
-            children: [
-              Positioned.fill(child: widget.child),
-              // Same offline pill as the staff desks: display-only, the desks
-              // keep rendering their saved payload. Hidden with the bottom bar
-              // so a sheet over the desk never gets a pill floating on it.
-              if (!ref.watch(portalNavigationHiddenProvider))
-                const Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 8,
-                  child: IgnorePointer(child: Center(child: OfflineNotice())),
+            drawer: PortalDrawer(
+              selectedPath: widget.selectedPath,
+              portal: widget.portal,
+              modulesKind: uri?.queryParameters['kind'],
+            ),
+            bottomNavigationBar: ref.watch(portalNavigationHiddenProvider)
+                ? null
+                : widget.portal == 'parent'
+                ? ParentBottomNavigation(selectedPath: widget.selectedPath)
+                : StudentBottomNavigation(selectedPath: widget.selectedPath),
+            body: Stack(
+              children: [
+                const Positioned.fill(
+                  child: ZDeskBackdrop(child: SizedBox.expand()),
                 ),
-            ],
+                Positioned.fill(child: widget.child),
+                // Same offline pill as the staff desks: display-only, the desks
+                // keep rendering their saved payload. Hidden with the bottom bar
+                // so a sheet over the desk never gets a pill floating on it.
+                if (!ref.watch(portalNavigationHiddenProvider))
+                  const Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 8,
+                    child: IgnorePointer(child: Center(child: OfflineNotice())),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -216,7 +232,9 @@ class _PortalShellState extends ConsumerState<PortalShell> {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(999),
       borderSide: BorderSide(
-        color: dark ? theme.colorScheme.outline : const Color(0xFFDDE2EE),
+        color: dark
+            ? ZBrand.azure.withValues(alpha: 0.24)
+            : const Color(0xFFD7E6F7),
       ),
     );
     return Padding(
@@ -246,8 +264,8 @@ class _PortalShellState extends ConsumerState<PortalShell> {
             isDense: true,
             filled: true,
             fillColor: dark
-                ? theme.colorScheme.surfaceContainerLow
-                : const Color(0xFFF3F5FA),
+                ? theme.colorScheme.surface.withValues(alpha: 0.72)
+                : Colors.white.withValues(alpha: 0.88),
             constraints: const BoxConstraints(minHeight: 40),
             contentPadding: const EdgeInsets.symmetric(
               vertical: 8,
@@ -314,12 +332,10 @@ class _PortalAvatar extends ConsumerWidget {
             textColor: dark ? const Color(0xFF06101F) : Colors.white,
             isLabelVisible: unread > 0,
             label: Text(unread > 99 ? '99+' : '$unread'),
-            child: Container(
-              padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: theme.colorScheme.outline),
-              ),
+            child: ZAvatarRing(
+              background: theme.colorScheme.surface,
+              ring: 2,
+              gap: 4,
               child: CircleAvatar(
                 radius: 16,
                 backgroundColor: theme.colorScheme.surfaceContainerLow,
@@ -357,15 +373,16 @@ class PortalProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isStudent = portal == 'student';
-    final learner =
-        isStudent ? ref.watch(studentMeProvider).asData?.value : null;
-    final parent =
-        !isStudent ? ref.watch(parentMeProvider).asData?.value : null;
-    final children =
-        !isStudent
-            ? ref.watch(parentChildrenProvider).asData?.value ??
-                  const <PortalChild>[]
-            : const <PortalChild>[];
+    final learner = isStudent
+        ? ref.watch(studentMeProvider).asData?.value
+        : null;
+    final parent = !isStudent
+        ? ref.watch(parentMeProvider).asData?.value
+        : null;
+    final children = !isStudent
+        ? ref.watch(parentChildrenProvider).asData?.value ??
+              const <PortalChild>[]
+        : const <PortalChild>[];
 
     final name = isStudent
         ? (learner?.name ?? 'Learner')
@@ -379,6 +396,7 @@ class PortalProfileScreen extends ConsumerWidget {
           ].join(' · ');
 
     return StaffProfileScreen(
+      branded: true,
       data: StaffProfileData(
         name: name,
         photoUrl: learner?.photoUrl,
@@ -445,134 +463,112 @@ class PortalDrawer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final learner =
-        portal == 'student' ? ref.watch(studentMeProvider).asData?.value : null;
+    final learner = portal == 'student'
+        ? ref.watch(studentMeProvider).asData?.value
+        : null;
+    final surface = dark ? theme.colorScheme.surface : const Color(0xFFFAFAF9);
+    final subtitle = portal == 'parent'
+        ? 'Guardian workspace'
+        : 'Student workspace';
     return Drawer(
-      backgroundColor: dark
-          ? theme.colorScheme.surface
-          : const Color(0xFFFAFAF9),
+      backgroundColor: surface,
       surfaceTintColor: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.horizontal(right: Radius.circular(20)),
       ),
-      child: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                    child: Row(
-                      children: [
-                        ZLogo(size: 32, radius: 8),
-                        SizedBox(width: 10),
-                        Text(
-                          'Zentra',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 17,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const _PortalTermPicker(),
-                  if (portal == 'parent') ...[
-                    const SizedBox(height: 2),
-                    const _DrawerHeader('Link Student'),
-                    const _PortalChildPicker(),
-                  ],
-                  if (portal == 'student') ...[
-                    const SizedBox(height: 4),
-                    // Every learner sees the adviser's general posts; ADM
-                    // learners also get their tracked ADM module desk.
-                    const _DrawerHeader('Modules'),
-                    _item(
-                      context,
-                      LucideIcons.megaphone,
-                      'General Post',
-                      '/student/modules?kind=general',
-                    ),
-                    if (learner?.isAdm == true)
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: dark
+                ? const [Color(0x000B1411), Color(0xFF08131C)]
+                : const [Color(0x00FAFAF9), Color(0xFFF3F9FF)],
+            stops: const [0.4, 1],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  children: [
+                    ZDrawerBrand(subtitle: subtitle),
+                    const _PortalTermPicker(),
+                    if (portal == 'parent') ...[
+                      const SizedBox(height: 2),
+                      const ZDrawerSection('Link Student'),
+                      const _PortalChildPicker(),
+                    ],
+                    if (portal == 'student') ...[
+                      const SizedBox(height: 4),
+                      // Every learner sees the adviser's general posts; ADM
+                      // learners also get their tracked ADM module desk.
+                      const ZDrawerSection('Modules'),
                       _item(
                         context,
-                        LucideIcons.folderOpen,
-                        'ADM Modules',
-                        '/student/modules?kind=adm',
+                        LucideIcons.megaphone,
+                        'General Post',
+                        '/student/modules?kind=general',
                       ),
-                    const SizedBox(height: 4),
-                    const _DrawerHeader('Reflection'),
-                    _item(
-                      context,
-                      LucideIcons.bookOpen,
-                      'Self Reflection',
-                      '/student/self-reflection',
+                      if (learner?.isAdm == true)
+                        _item(
+                          context,
+                          LucideIcons.folderOpen,
+                          'ADM Modules',
+                          '/student/modules?kind=adm',
+                        ),
+                      const SizedBox(height: 4),
+                      const ZDrawerSection('Reflection'),
+                      _item(
+                        context,
+                        LucideIcons.bookOpen,
+                        'Self Reflection',
+                        '/student/self-reflection',
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Column(
+                  children: [
+                    Divider(color: theme.colorScheme.outline),
+                    _PortalIdentity(portal: portal),
+                    const SizedBox(height: 6),
+                    ZDrawerWorkspacePill(
+                      icon: LucideIcons.briefcaseBusiness,
+                      label: portal == 'parent'
+                          ? 'Parent workspace'
+                          : 'Learner workspace',
                     ),
                   ],
-                ],
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: Column(
-                children: [
-                  Divider(color: theme.colorScheme.outline),
-                  _PortalIdentity(portal: portal),
-                  const SizedBox(height: 6),
-                  _PortalWorkspacePill(portal: portal),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _item(BuildContext context, IconData icon, String label, String path) {
-    final theme = Theme.of(context);
-    final selected = _selected(path);
-    return ListTile(
-      minTileHeight: 48,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-      horizontalTitleGap: 12,
-      leading: Icon(icon, size: 20),
-      title: Text(
-        label,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-        ),
-      ),
-      selected: selected,
-      selectedColor: theme.colorScheme.primary,
-      selectedTileColor: theme.colorScheme.primary.withValues(alpha: 0.12),
-      shape: const StadiumBorder(),
-      onTap: () {
-        Navigator.pop(context);
-        context.go(path);
-      },
-    );
-  }
-}
-
-class _DrawerHeader extends StatelessWidget {
-  const _DrawerHeader(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
-      child: Text(
-        text.toUpperCase(),
-        style: Theme.of(context).textTheme.labelSmall
-            ?.copyWith(letterSpacing: 0.6),
-      ),
-    );
-  }
+  Widget _item(
+    BuildContext context,
+    IconData icon,
+    String label,
+    String path,
+  ) => ZDrawerNavTile(
+    icon: icon,
+    label: label,
+    selected: _selected(path),
+    onTap: () {
+      Navigator.pop(context);
+      context.go(path);
+    },
+  );
 }
 
 class _PortalIdentity extends ConsumerWidget {
@@ -606,9 +602,14 @@ class _PortalIdentity extends ConsumerWidget {
           ].join(' · ');
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      leading: TeacherAvatar(
-        photoUrl: portal == 'student' ? learner?.photoUrl : null,
-        radius: 21,
+      leading: ZAvatarRing(
+        background: theme.colorScheme.surface,
+        ring: 2,
+        gap: 0,
+        child: TeacherAvatar(
+          photoUrl: portal == 'student' ? learner?.photoUrl : null,
+          radius: 21,
+        ),
       ),
       title: Text(
         title,
@@ -635,47 +636,6 @@ class _PortalIdentity extends ConsumerWidget {
 
 /// The blue workspace label under the drawer identity, matching the adviser
 /// workspace drawer.
-class _PortalWorkspacePill extends StatelessWidget {
-  final String portal;
-  const _PortalWorkspacePill({required this.portal});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final blue = dark ? const Color(0xFF7EB2FF) : const Color(0xFF2563EB);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: BoxDecoration(
-        color: dark
-            ? blue.withValues(alpha: 0.16)
-            : const Color(0xFFD9E6FC),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            LucideIcons.briefcaseBusiness,
-            size: 18,
-            color: dark ? const Color(0xFFA9C9FF) : const Color(0xFF1855B5),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            portal == 'parent' ? 'Parent workspace' : 'Learner workspace',
-            style: TextStyle(
-              color: dark ? const Color(0xFFA9C9FF) : const Color(0xFF1855B5),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _PortalChildPicker extends ConsumerWidget {
   const _PortalChildPicker();
 
@@ -739,6 +699,8 @@ class _PortalChildPicker extends ConsumerWidget {
     required bool active,
   }) {
     final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final blue = dark ? const Color(0xFF7EB2FF) : const Color(0xFF0068C9);
     return ListTile(
       minTileHeight: 48,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12),
@@ -754,8 +716,10 @@ class _PortalChildPicker extends ConsumerWidget {
         ),
       ),
       selected: active,
-      selectedColor: theme.colorScheme.primary,
-      selectedTileColor: theme.colorScheme.primary.withValues(alpha: 0.12),
+      selectedColor: blue,
+      selectedTileColor: dark
+          ? blue.withValues(alpha: 0.18)
+          : const Color(0xFFE4F2FF),
       shape: const StadiumBorder(),
       onTap: () {
         if (!active) {
@@ -778,25 +742,35 @@ class _PortalTermPicker extends ConsumerWidget {
     final theme = Theme.of(context);
     final scope = ref.watch(portalScopeProvider).asData?.value;
     final terms = ref.watch(portalTermsResultProvider);
+    final dark = theme.brightness == Brightness.dark;
     final label = scope == null
         ? 'Select term'
         : '${scope.schoolYearName} · Term ${scope.termNumber}';
+    final accent = dark ? const Color(0xFF9CC8FF) : const Color(0xFF0068C9);
     return Card(
       margin: EdgeInsets.zero,
-      color: theme.colorScheme.surfaceContainerLow,
+      color: dark ? const Color(0xFF0E1A22) : Colors.white,
       elevation: 0,
-      shape: const StadiumBorder(),
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: dark ? const Color(0xFF263B46) : const Color(0xFFDCE7F5),
+        ),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(40),
         onTap: terms.hasValue ? () => _open(context, ref) : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.fromLTRB(10, 8, 14, 8),
           child: Row(
             children: [
-              Icon(
-                LucideIcons.calendarDays,
-                size: 20,
-                color: theme.colorScheme.onSurfaceVariant,
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: ZBrand.azure.withValues(alpha: dark ? 0.18 : 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(LucideIcons.calendarDays, size: 17, color: accent),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -804,15 +778,16 @@ class _PortalTermPicker extends ConsumerWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
               ),
               Icon(
                 LucideIcons.chevronRight,
-                size: 20,
+                size: 19,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ],

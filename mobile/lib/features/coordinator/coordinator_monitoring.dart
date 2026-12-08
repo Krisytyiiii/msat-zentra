@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/overview_theme.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 import '../../shared/user_messages.dart';
 import '../../shared/widgets.dart';
 import '../adviser/student_profile_components.dart';
@@ -73,56 +75,55 @@ class _MonitoringState extends ConsumerState<CoordinatorMonitoringPage>
     final theme = overviewScreenTheme(Theme.of(context));
     return Theme(
       data: theme,
-      child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        appBar: AppBar(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          shape: Border(bottom: BorderSide(color: zLine(context))),
-          centerTitle: true,
-          leadingWidth: 64,
-          leading: ZBackButton(
-            icon: const Icon(LucideIcons.chevronLeft),
-            tooltip: 'Back',
-            padding: EdgeInsets.zero,
-            onPressed: () => admClose(context, '/coordinator/enrolled'),
+      child: ZDeskBackdrop(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: zDetailAppBar(
+            context,
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            title: const Text('Student Profile'),
+            leading: ZBackButton(
+              icon: const Icon(LucideIcons.chevronLeft),
+              tooltip: 'Back',
+              padding: EdgeInsets.zero,
+              branded: true,
+              onPressed: () => admClose(context, '/coordinator/enrolled'),
+            ),
           ),
-          title: const Text('Student Profile'),
-        ),
-        body: Builder(
-          builder: (context) {
-            // A learner file already painted from the saved cache survives a
-            // failed refresh instead of falling back to the error card.
-            final saved = data.valueOrNull;
-            if (saved != null) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (data.hasError)
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: AdmSavedDataNote(),
+          body: Builder(
+            builder: (context) {
+              // A learner file already painted from the saved cache survives a
+              // failed refresh instead of falling back to the error card.
+              final saved = data.valueOrNull;
+              if (saved != null) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (data.hasError)
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: AdmSavedDataNote(),
+                        ),
                       ),
-                    ),
-                  Expanded(child: _loadedBody(saved)),
-                ],
+                    Expanded(child: _loadedBody(saved)),
+                  ],
+                );
+              }
+              return data.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: ZSkeletonList(count: 4),
+                ),
+                error: (e, _) => ErrorView(
+                  message: isOfflineError(e) ? offlineUnsavedMessage : e,
+                  onRetry: refresh,
+                ),
+                data: _loadedBody,
               );
-            }
-            return data.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.all(16),
-                child: ZSkeletonList(count: 4),
-              ),
-              error: (e, _) => ErrorView(
-                message: isOfflineError(e) ? offlineUnsavedMessage : e,
-                onRetry: refresh,
-              ),
-              data: _loadedBody,
-            );
-          },
+            },
+          ),
         ),
       ),
     );

@@ -34,9 +34,14 @@ import 'adviser/advisory_attendance_page.dart';
 import 'anecdotal/anecdotal_repo_page.dart';
 import 'adviser/adviser_schedule_page.dart';
 import 'adviser/student_detail_page.dart';
+import 'auth/auth_flow_ui.dart';
 import 'auth/first_time_gate.dart';
+import 'auth/forgot_password_page.dart';
+import 'auth/legal_docs.dart';
+import 'auth/legal_page.dart';
 import 'auth/login_page.dart';
 import 'auth/register_complete_page.dart';
+import 'auth/register_email_page.dart';
 import 'auth/register_page.dart';
 import 'auth/term_select_page.dart';
 import 'bama/bama_chat_page.dart';
@@ -70,6 +75,15 @@ import 'coordinator/coordinator_notifications.dart';
 /// redirected by the router like `/login`.
 bool _isRegisterRoute(String location) =>
     location == '/register' || location.startsWith('/register/');
+
+/// The sign-in entry and its forgot-password flow are both reachable while
+/// signed out (and both leave for the workspace once a session exists).
+bool _isLoginRoute(String location) =>
+    location == '/login' || location == '/login/reset';
+
+/// The legal documents stay reachable while signed out (they are opened from
+/// the sign-in consent footer).
+bool _isLegalRoute(String location) => location.startsWith('/legal/');
 
 String? coordinatorRedirect(String? role, String location, bool hasTerm) {
   if (role == 'adm_coordinator') {
@@ -319,7 +333,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     final token = await container.read(apiClientProvider).accessToken();
     final loc = state.matchedLocation;
     final registerRoute = _isRegisterRoute(loc);
-    if (token == null && loc != '/login' && !registerRoute) return '/login';
+    final legalRoute = _isLegalRoute(loc);
+    if (token == null && !_isLoginRoute(loc) && !registerRoute && !legalRoute) {
+      return '/login';
+    }
     if (token != null) {
       final role =
           container.read(authProvider).role ??
@@ -347,7 +364,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         return hasTerm ? '/gate' : '/term';
       }
     }
-    if (token != null && (loc == '/login' || registerRoute)) {
+    if (token != null && (_isLoginRoute(loc) || registerRoute)) {
       return hasTerm ? '/gate' : '/term';
     }
     if (token != null && !hasTerm && loc != '/term') return '/term';
@@ -459,348 +476,392 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       ...persistentStaffRoutes([
-      GoRoute(path: '/login', builder: (context, _) => const LoginPage()),
-      GoRoute(
-        path: '/register',
-        builder: (context, state) => RegisterPage(
-          reason: state.uri.queryParameters['reason'],
-        ),
-      ),
-      GoRoute(
-        path: '/register/complete',
-        builder: (context, _) => const RegisterCompletePage(),
-      ),
-      GoRoute(
-        path: '/coordinator',
-        redirect: (_, _) => '/coordinator/overview',
-      ),
-      ..._coordinatorDeskRoute(),
-      GoRoute(
-        path: '/coordinator/referrals/:id',
-        builder: (_, state) => _coordinatorView(
-          CoordinatorCasePage(
-            key: ValueKey(state.pathParameters['id']),
-            caseId: state.pathParameters['id']!,
-          ),
-        ),
-      ),
-      GoRoute(
-        path: '/coordinator/files/:id',
-        builder: (_, state) => _coordinatorView(
-          CoordinatorCasePage(
-            key: ValueKey(state.pathParameters['id']),
-            caseId: state.pathParameters['id']!,
-            title: 'Student Files',
-          ),
-        ),
-      ),
-      GoRoute(
-        path: '/coordinator/enrolled/:id',
-        builder: (_, state) => _coordinatorView(
-          CoordinatorMonitoringPage(
-            key: ValueKey(state.pathParameters['id']),
-            caseId: state.pathParameters['id']!,
-          ),
-        ),
-      ),
-      GoRoute(
-        path: '/coordinator/devices/issue',
-        builder: (_, _) => _coordinatorView(const CoordinatorIssueDevicePage()),
-      ),
-      GoRoute(
-        path: '/coordinator/devices/detail/:id',
-        builder: (_, state) {
-          final extra = state.extra;
-          return _coordinatorView(
-            CoordinatorDeviceDetailPage(
-              deviceId: Uri.decodeComponent(state.pathParameters['id'] ?? ''),
-              initial: extra is AdmDevice ? extra : null,
+        ShellRoute(
+          builder: (context, state, child) =>
+              AuthFlowShell(location: state.uri.path, child: child),
+          routes: [
+            GoRoute(
+              path: '/login',
+              pageBuilder: (context, state) => NoTransitionPage<void>(
+                key: state.pageKey,
+                child: const LoginPage(),
+              ),
             ),
-          );
-        },
-      ),
-      GoRoute(
-        path: '/coordinator/notifications',
-        builder: (_, _) =>
-            _coordinatorView(const CoordinatorNotificationsPage()),
-      ),
-      GoRoute(path: '/term', builder: (context, _) => const TermSelectPage()),
-      GoRoute(path: '/gate', builder: (context, _) => const FirstTimeGate()),
-      // Adviser section (drawer replace-targets)
-      GoRoute(
-        path: '/adviser/interventions',
-        builder: (context, _) => const AdviserShell(
-          selected: AdviserRoute.interventions,
-          child: InterventionsPage(),
-        ),
-      ),
-      GoRoute(
-        path: '/adviser/advisory',
-        builder: (context, _) => const AdviserShell(
-          selected: AdviserRoute.advisory,
-          child: AdvisoryListPage(),
-        ),
-      ),
-      GoRoute(
-        path: '/adviser/advisory/attendance',
-        builder: (context, _) => const AdviserShell(
-          selected: AdviserRoute.advisoryAttendance,
-          child: AdvisoryAttendancePage(),
-        ),
-      ),
-      GoRoute(
-        path: '/adviser/advisory/attendance/:studentId',
-        builder: (context, state) {
-          final extra = state.extra;
-          final selection = extra is AdvisoryAttendanceSelection ? extra : null;
-          // Pushed from the list with the loaded snapshot; a deep link falls
-          // back to `?section=` and reloads the matrix itself.
-          return AdvisoryAttendanceDetailPage(
-            studentId: Uri.decodeComponent(
-              state.pathParameters['studentId'] ?? '',
+            GoRoute(
+              path: '/login/reset',
+              pageBuilder: (context, state) => NoTransitionPage<void>(
+                key: state.pageKey,
+                child: const ForgotPasswordPage(),
+              ),
             ),
-            sectionId: state.uri.queryParameters['section'],
-            student: selection?.student,
-            subjects: selection?.subjects,
-          );
-        },
-      ),
-      GoRoute(
-        path: '/adviser/academic',
-        builder: (context, _) => const AdviserShell(
-          selected: AdviserRoute.academic,
-          child: AcademicOverviewPage(),
+            GoRoute(
+              path: '/register',
+              pageBuilder: (context, state) => NoTransitionPage<void>(
+                key: state.pageKey,
+                child: RegisterPage(
+                  reason: state.uri.queryParameters['reason'],
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/register/email',
+              pageBuilder: (context, state) => NoTransitionPage<void>(
+                key: state.pageKey,
+                child: RegisterEmailPage(
+                  role: state.uri.queryParameters['role'] == 'parent'
+                      ? 'parent'
+                      : 'student',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/register/complete',
+              pageBuilder: (context, state) => NoTransitionPage<void>(
+                key: state.pageKey,
+                child: const RegisterCompletePage(),
+              ),
+            ),
+          ],
         ),
-      ),
-      GoRoute(
-        path: '/adviser/adm-cases',
-        builder: (context, _) => const AdviserShell(
-          selected: AdviserRoute.admCases,
-          child: AdmCasesPage(),
+        GoRoute(
+          path: '/legal/:kind',
+          builder: (context, state) =>
+              LegalPage(doc: legalDocFor(state.pathParameters['kind'])),
         ),
-      ),
-      GoRoute(
-        path: '/adviser/self-reflections',
-        builder: (context, _) => const AdviserShell(
-          selected: AdviserRoute.selfReflections,
-          child: SelfReflectionsPage(),
+        GoRoute(
+          path: '/coordinator',
+          redirect: (_, _) => '/coordinator/overview',
         ),
-      ),
-      GoRoute(
-        path: '/adviser/anecdotal',
-        builder: (context, _) => const AdviserShell(
-          selected: AdviserRoute.anecdotal,
-          child: AnecdotalRepoPage(),
-        ),
-      ),
-      GoRoute(
-        path: '/adviser/schedule',
-        builder: (context, _) => const AdviserShell(
-          selected: AdviserRoute.schedule,
-          child: AdviserSchedulePage(),
-        ),
-      ),
-      GoRoute(
-        path: '/adviser/bama',
-        builder: (context, state) => AdviserShell(
-          selected: AdviserRoute.bama,
-          child: BamaChatPage(
-            freshEntry: state.uri.queryParameters['new'] == '1',
+        ..._coordinatorDeskRoute(),
+        GoRoute(
+          path: '/coordinator/referrals/:id',
+          builder: (_, state) => _coordinatorView(
+            CoordinatorCasePage(
+              key: ValueKey(state.pathParameters['id']),
+              caseId: state.pathParameters['id']!,
+            ),
           ),
         ),
-      ),
-      GoRoute(
-        path: '/adviser/referrals',
-        builder: (context, _) => const AdviserShell(
-          selected: AdviserRoute.referrals,
-          child: ReferralPage(),
-        ),
-      ),
-      GoRoute(
-        path: '/adviser/bama/conversation/:conversationId',
-        builder: (context, state) => BamaChatPage(
-          key: ValueKey(state.pathParameters['conversationId']),
-          conversationId: state.pathParameters['conversationId']!,
-          newConversation: state.uri.queryParameters['new'] == '1',
-        ),
-      ),
-      GoRoute(
-        path: '/adviser/bama/history',
-        builder: (context, state) {
-          // Legacy grade-flag deep links must not reopen unsupported chats.
-          const type = 'anecdotal';
-          final extra = state.extra;
-          List<BamaConversation> convos = const [];
-          Future<void> Function(String) onResume = (_) async {};
-          ValueChanged<BamaConversation> onDelete = (_) {};
-          if (extra is Map) {
-            if (extra['conversations'] is List) {
-              convos = (extra['conversations'] as List)
-                  .whereType<BamaConversation>()
-                  .toList();
-            }
-            if (extra['onResume'] is Future<void> Function(String)) {
-              onResume = extra['onResume'] as Future<void> Function(String);
-            }
-            if (extra['onDelete'] is ValueChanged<BamaConversation>) {
-              onDelete = extra['onDelete'] as ValueChanged<BamaConversation>;
-            }
-          }
-          return BamaHistoryPage(
-            type: type,
-            conversations: convos,
-            onResume: onResume,
-            onDelete: onDelete,
-          );
-        },
-      ),
-      GoRoute(
-        path: '/adviser/students/:id',
-        builder: (context, state) {
-          final extra = state.extra;
-          // Pushed from AdvisoryListPage with the full object; fallback to
-          // deep-link stub (detail fetches live data itself). Detail screens
-          // sit outside the shell: one header, the learner's name.
-          if (extra is AdvisoryStudent) {
-            return StudentDetailPage(student: extra);
-          }
-          final id = state.pathParameters['id'] ?? '';
-          return StudentDetailPage(
-            student: AdvisoryStudent(
-              studentId: Uri.decodeComponent(id),
-              name: 'Student',
-              lrn: '—',
-              hasAccount: true,
+        GoRoute(
+          path: '/coordinator/files/:id',
+          builder: (_, state) => _coordinatorView(
+            CoordinatorCasePage(
+              key: ValueKey(state.pathParameters['id']),
+              caseId: state.pathParameters['id']!,
+              title: 'Student Files',
             ),
-          );
-        },
-      ),
-      // Shared Workspace (both roles, same web data)
-      GoRoute(
-        path: '/workspace/overview',
-        builder: (context, _) => const WorkspaceShell(
-          selected: WorkspaceRoute.overview,
-          child: OverviewPage(),
+          ),
         ),
-      ),
-      GoRoute(
-        path: '/workspace/schedule',
-        builder: (context, _) => const WorkspaceShell(
-          selected: WorkspaceRoute.schedule,
-          child: AdviserSchedulePage(advisory: false),
+        GoRoute(
+          path: '/coordinator/enrolled/:id',
+          builder: (_, state) => _coordinatorView(
+            CoordinatorMonitoringPage(
+              key: ValueKey(state.pathParameters['id']),
+              caseId: state.pathParameters['id']!,
+            ),
+          ),
         ),
-      ),
-      GoRoute(
-        path: '/workspace/classes',
-        builder: (context, _) => const WorkspaceShell(
-          selected: WorkspaceRoute.classes,
-          child: ClassesPage(),
+        GoRoute(
+          path: '/coordinator/devices/issue',
+          builder: (_, _) =>
+              _coordinatorView(const CoordinatorIssueDevicePage()),
         ),
-      ),
-      GoRoute(
-        path: '/workspace/gradebook',
-        builder: (context, _) => const WorkspaceShell(
-          selected: WorkspaceRoute.gradebook,
-          child: GradebookDashboardPage(),
-        ),
-      ),
-      GoRoute(
-        path: '/workspace/classes/:id/assessments',
-        builder: (context, state) => AssessmentsPage(
-          classId: state.pathParameters['id']!,
-          audience: state.uri.queryParameters['audience'] == 'adm'
-              ? 'adm'
-              : 'regular',
-        ),
-      ),
-      GoRoute(
-        path: '/workspace/classes/:id/assessments/:assessmentId',
-        builder: (context, state) => AssessmentScorePage(
-          classId: state.pathParameters['id']!,
-          assessmentId: state.pathParameters['assessmentId']!,
-          reviewSaveId: state.uri.queryParameters['reviewSave'],
-        ),
-      ),
-      GoRoute(
-        path: '/workspace/classes/:id/list',
-        builder: (context, state) => ClassListPage(
-          key: ValueKey(state.pathParameters['id']),
-          classId: state.pathParameters['id']!,
-        ),
-      ),
-      GoRoute(
-        path: '/workspace/classes/:id',
-        builder: (context, state) {
-          final id = Uri.decodeComponent(state.pathParameters['id'] ?? '');
-          final title = state.uri.queryParameters['title'] ?? 'Gradebook';
-          // Record keeps its own header inside the persistent staff shell.
-          return GradebookPage(classId: id, title: title);
-        },
-      ),
-      GoRoute(
-        path: '/workspace/attendance',
-        builder: (context, _) => const WorkspaceShell(
-          selected: WorkspaceRoute.attendance,
-          child: WorkspaceAttendancePage(),
-        ),
-      ),
-      GoRoute(
-        path: '/workspace/attendance/records/:sectionId/:subjectId',
-        builder: (context, state) {
-          final sectionId = state.pathParameters['sectionId']!;
-          final subjectId = state.pathParameters['subjectId']!;
-          final pair = state.extra;
-          if (pair is AttendancePair &&
-              pair.sectionId == sectionId &&
-              pair.subjectId == subjectId) {
-            return AttendanceRecordPage(
-              key: ValueKey('$sectionId|$subjectId'),
-              pair: pair,
+        GoRoute(
+          path: '/coordinator/devices/detail/:id',
+          builder: (_, state) {
+            final extra = state.extra;
+            return _coordinatorView(
+              CoordinatorDeviceDetailPage(
+                deviceId: Uri.decodeComponent(state.pathParameters['id'] ?? ''),
+                initial: extra is AdmDevice ? extra : null,
+              ),
             );
-          }
-          return AttendanceRecordRoute(
-            sectionId: sectionId,
-            subjectId: subjectId,
-          );
-        },
-      ),
-      GoRoute(
-        path: '/teacher/more',
-        builder: (context, _) => const WorkspaceShell(
-          selected: WorkspaceRoute.more,
-          child: TeacherMorePage(),
+          },
         ),
-      ),
-      // Deprecated aliases (one release): old installs may hold these paths.
-      GoRoute(
-        path: '/workspace/gradebook/:id',
-        redirect: (context, state) {
-          final id = state.pathParameters['id'] ?? '';
-          final title = state.uri.queryParameters['title'];
-          return '/workspace/classes/$id${title == null ? '' : '?title=${Uri.encodeComponent(title)}'}';
-        },
-      ),
-      GoRoute(
-        path: '/adviser/attendance',
-        redirect: (context, _) => '/workspace/attendance',
-      ),
-      GoRoute(
-        path: '/teacher/classes',
-        redirect: (context, _) => '/workspace/classes',
-      ),
-      GoRoute(
-        path: '/teacher/attendance',
-        redirect: (context, _) => '/workspace/attendance',
-      ),
-      GoRoute(
-        path: '/teacher/gradebook/:id',
-        redirect: (context, state) {
-          final id = state.pathParameters['id'] ?? '';
-          final title = state.uri.queryParameters['title'];
-          return '/workspace/classes/$id${title == null ? '' : '?title=${Uri.encodeComponent(title)}'}';
-        },
-      ),
-    ]),
+        GoRoute(
+          path: '/coordinator/notifications',
+          builder: (_, _) =>
+              _coordinatorView(const CoordinatorNotificationsPage()),
+        ),
+        GoRoute(path: '/term', builder: (context, _) => const TermSelectPage()),
+        GoRoute(path: '/gate', builder: (context, _) => const FirstTimeGate()),
+        // Adviser section (drawer replace-targets)
+        GoRoute(
+          path: '/adviser/interventions',
+          builder: (context, _) => const AdviserShell(
+            selected: AdviserRoute.interventions,
+            child: InterventionsPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/adviser/advisory',
+          builder: (context, _) => const AdviserShell(
+            selected: AdviserRoute.advisory,
+            child: AdvisoryListPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/adviser/advisory/attendance',
+          builder: (context, _) => const AdviserShell(
+            selected: AdviserRoute.advisoryAttendance,
+            child: AdvisoryAttendancePage(),
+          ),
+        ),
+        GoRoute(
+          path: '/adviser/advisory/attendance/:studentId',
+          builder: (context, state) {
+            final extra = state.extra;
+            final selection = extra is AdvisoryAttendanceSelection
+                ? extra
+                : null;
+            // Pushed from the list with the loaded snapshot; a deep link falls
+            // back to `?section=` and reloads the matrix itself.
+            return AdvisoryAttendanceDetailPage(
+              studentId: Uri.decodeComponent(
+                state.pathParameters['studentId'] ?? '',
+              ),
+              sectionId: state.uri.queryParameters['section'],
+              student: selection?.student,
+              subjects: selection?.subjects,
+            );
+          },
+        ),
+        GoRoute(
+          path: '/adviser/academic',
+          builder: (context, _) => const AdviserShell(
+            selected: AdviserRoute.academic,
+            child: AcademicOverviewPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/adviser/adm-cases',
+          builder: (context, _) => const AdviserShell(
+            selected: AdviserRoute.admCases,
+            child: AdmCasesPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/adviser/self-reflections',
+          builder: (context, _) => const AdviserShell(
+            selected: AdviserRoute.selfReflections,
+            child: SelfReflectionsPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/adviser/anecdotal',
+          builder: (context, _) => const AdviserShell(
+            selected: AdviserRoute.anecdotal,
+            child: AnecdotalRepoPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/adviser/schedule',
+          builder: (context, _) => const AdviserShell(
+            selected: AdviserRoute.schedule,
+            child: AdviserSchedulePage(),
+          ),
+        ),
+        GoRoute(
+          path: '/adviser/bama',
+          builder: (context, state) => AdviserShell(
+            selected: AdviserRoute.bama,
+            child: BamaChatPage(
+              freshEntry: state.uri.queryParameters['new'] == '1',
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/adviser/referrals',
+          builder: (context, _) => const AdviserShell(
+            selected: AdviserRoute.referrals,
+            child: ReferralPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/adviser/bama/conversation/:conversationId',
+          builder: (context, state) => BamaChatPage(
+            key: ValueKey(state.pathParameters['conversationId']),
+            conversationId: state.pathParameters['conversationId']!,
+            newConversation: state.uri.queryParameters['new'] == '1',
+          ),
+        ),
+        GoRoute(
+          path: '/adviser/bama/history',
+          builder: (context, state) {
+            // Legacy grade-flag deep links must not reopen unsupported chats.
+            const type = 'anecdotal';
+            final extra = state.extra;
+            List<BamaConversation> convos = const [];
+            Future<void> Function(String) onResume = (_) async {};
+            ValueChanged<BamaConversation> onDelete = (_) {};
+            if (extra is Map) {
+              if (extra['conversations'] is List) {
+                convos = (extra['conversations'] as List)
+                    .whereType<BamaConversation>()
+                    .toList();
+              }
+              if (extra['onResume'] is Future<void> Function(String)) {
+                onResume = extra['onResume'] as Future<void> Function(String);
+              }
+              if (extra['onDelete'] is ValueChanged<BamaConversation>) {
+                onDelete = extra['onDelete'] as ValueChanged<BamaConversation>;
+              }
+            }
+            return BamaHistoryPage(
+              type: type,
+              conversations: convos,
+              onResume: onResume,
+              onDelete: onDelete,
+            );
+          },
+        ),
+        GoRoute(
+          path: '/adviser/students/:id',
+          builder: (context, state) {
+            final extra = state.extra;
+            // Pushed from AdvisoryListPage with the full object; fallback to
+            // deep-link stub (detail fetches live data itself). Detail screens
+            // sit outside the shell: one header, the learner's name.
+            if (extra is AdvisoryStudent) {
+              return StudentDetailPage(student: extra);
+            }
+            final id = state.pathParameters['id'] ?? '';
+            return StudentDetailPage(
+              student: AdvisoryStudent(
+                studentId: Uri.decodeComponent(id),
+                name: 'Student',
+                lrn: '—',
+                hasAccount: true,
+              ),
+            );
+          },
+        ),
+        // Shared Workspace (both roles, same web data)
+        GoRoute(
+          path: '/workspace/overview',
+          builder: (context, _) => const WorkspaceShell(
+            selected: WorkspaceRoute.overview,
+            child: OverviewPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/workspace/schedule',
+          builder: (context, _) => const WorkspaceShell(
+            selected: WorkspaceRoute.schedule,
+            child: AdviserSchedulePage(advisory: false),
+          ),
+        ),
+        GoRoute(
+          path: '/workspace/classes',
+          builder: (context, _) => const WorkspaceShell(
+            selected: WorkspaceRoute.classes,
+            child: ClassesPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/workspace/gradebook',
+          builder: (context, _) => const WorkspaceShell(
+            selected: WorkspaceRoute.gradebook,
+            child: GradebookDashboardPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/workspace/classes/:id/assessments',
+          builder: (context, state) => AssessmentsPage(
+            classId: state.pathParameters['id']!,
+            audience: state.uri.queryParameters['audience'] == 'adm'
+                ? 'adm'
+                : 'regular',
+          ),
+        ),
+        GoRoute(
+          path: '/workspace/classes/:id/assessments/:assessmentId',
+          builder: (context, state) => AssessmentScorePage(
+            classId: state.pathParameters['id']!,
+            assessmentId: state.pathParameters['assessmentId']!,
+            reviewSaveId: state.uri.queryParameters['reviewSave'],
+          ),
+        ),
+        GoRoute(
+          path: '/workspace/classes/:id/list',
+          builder: (context, state) => ClassListPage(
+            key: ValueKey(state.pathParameters['id']),
+            classId: state.pathParameters['id']!,
+          ),
+        ),
+        GoRoute(
+          path: '/workspace/classes/:id',
+          builder: (context, state) {
+            final id = Uri.decodeComponent(state.pathParameters['id'] ?? '');
+            final title = state.uri.queryParameters['title'] ?? 'Gradebook';
+            // Record keeps its own header inside the persistent staff shell.
+            return GradebookPage(classId: id, title: title);
+          },
+        ),
+        GoRoute(
+          path: '/workspace/attendance',
+          builder: (context, _) => const WorkspaceShell(
+            selected: WorkspaceRoute.attendance,
+            child: WorkspaceAttendancePage(),
+          ),
+        ),
+        GoRoute(
+          path: '/workspace/attendance/records/:sectionId/:subjectId',
+          builder: (context, state) {
+            final sectionId = state.pathParameters['sectionId']!;
+            final subjectId = state.pathParameters['subjectId']!;
+            final pair = state.extra;
+            if (pair is AttendancePair &&
+                pair.sectionId == sectionId &&
+                pair.subjectId == subjectId) {
+              return AttendanceRecordPage(
+                key: ValueKey('$sectionId|$subjectId'),
+                pair: pair,
+              );
+            }
+            return AttendanceRecordRoute(
+              sectionId: sectionId,
+              subjectId: subjectId,
+            );
+          },
+        ),
+        GoRoute(
+          path: '/teacher/more',
+          builder: (context, _) => const WorkspaceShell(
+            selected: WorkspaceRoute.more,
+            child: TeacherMorePage(),
+          ),
+        ),
+        // Deprecated aliases (one release): old installs may hold these paths.
+        GoRoute(
+          path: '/workspace/gradebook/:id',
+          redirect: (context, state) {
+            final id = state.pathParameters['id'] ?? '';
+            final title = state.uri.queryParameters['title'];
+            return '/workspace/classes/$id${title == null ? '' : '?title=${Uri.encodeComponent(title)}'}';
+          },
+        ),
+        GoRoute(
+          path: '/adviser/attendance',
+          redirect: (context, _) => '/workspace/attendance',
+        ),
+        GoRoute(
+          path: '/teacher/classes',
+          redirect: (context, _) => '/workspace/classes',
+        ),
+        GoRoute(
+          path: '/teacher/attendance',
+          redirect: (context, _) => '/workspace/attendance',
+        ),
+        GoRoute(
+          path: '/teacher/gradebook/:id',
+          redirect: (context, state) {
+            final id = state.pathParameters['id'] ?? '';
+            final title = state.uri.queryParameters['title'];
+            return '/workspace/classes/$id${title == null ? '' : '?title=${Uri.encodeComponent(title)}'}';
+          },
+        ),
+      ]),
       ..._portalRoutes(),
     ],
     errorBuilder: (context, _) =>

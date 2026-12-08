@@ -55,7 +55,7 @@ class _AdvisoryListState extends ConsumerState<AdvisoryListPage> {
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: LayoutBuilder(
           builder: (context, constraints) =>
               _content(context, compact: constraints.maxHeight < 650),

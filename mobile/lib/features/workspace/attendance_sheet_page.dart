@@ -24,6 +24,8 @@ import 'attendance_saves.dart';
 import 'attendance_scanner_page.dart';
 import 'attendance_mark_card.dart';
 import '../../design/desk_theme.dart';
+import '../../design/header_chrome.dart';
+import '../../design/desk_backdrop.dart';
 
 /// Full-screen meetup sheet. Roster identity is never inferred from marks.
 class AttendanceSheetPage extends ConsumerStatefulWidget {
@@ -744,38 +746,40 @@ class _SheetState extends ConsumerState<AttendanceSheetPage>
         if (!didPop) _leave();
       },
       child: Scaffold(
-        appBar: AppBar(
-          shape: Border(bottom: BorderSide(color: zLine(context))),
-          centerTitle: true,
+        appBar: zDetailAppBar(
+          context,
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          title: Text(preparingQr ? 'Scan Attendance' : 'Edit Record'),
           leading: ZBackButton(
             tooltip: 'Back',
             onPressed: _leave,
             icon: const Icon(Icons.chevron_left),
+            branded: true,
           ),
-          title: Text(preparingQr ? 'Scan Attendance' : 'Edit Record'),
         ),
-        body: AdviserBamaAccess(
-          busy: _saving,
-          child: _stale && sheet == null
-              ? const ZEmptyPage(
-                  icon: Icons.lock_outline,
-                  title: 'Selected term changed',
-                  subtitle: 'Return to Attendance to open the selected term.',
-                )
-              : _loading || (preparingQr && sheet != null)
-              ? const LoadingView(layout: SkeletonLayout.marking)
-              : sheet == null
-              ? ErrorView(
-                  message: _loadError ?? 'Attendance unavailable.',
-                  onRetry: _load,
-                )
-              : Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 760),
-                    child: _body(sheet, lock),
+        body: ZDeskBackdrop(
+          child: AdviserBamaAccess(
+            busy: _saving,
+            child: _stale && sheet == null
+                ? const ZEmptyPage(
+                    icon: Icons.lock_outline,
+                    title: 'Selected term changed',
+                    subtitle: 'Return to Attendance to open the selected term.',
+                  )
+                : _loading || (preparingQr && sheet != null)
+                ? const LoadingView(layout: SkeletonLayout.marking)
+                : sheet == null
+                ? ErrorView(
+                    message: _loadError ?? 'Attendance unavailable.',
+                    onRetry: _load,
+                  )
+                : Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 760),
+                      child: _body(sheet, lock),
+                    ),
                   ),
-                ),
+          ),
         ),
         bottomNavigationBar: sheet == null || preparingQr
             ? null
@@ -1231,9 +1235,15 @@ class _ReviewAttendanceDialog extends StatelessWidget {
     final line = zLine(context);
     final soft = zSoft(context);
     final blue = zLift(context, Color(0xFF2563EB));
-    final blueSoft = statusColors(StatusTone.blue, Theme.of(context)).background;
+    final blueSoft = statusColors(
+      StatusTone.blue,
+      Theme.of(context),
+    ).background;
     final blueLine = zLift(context, Color(0xFFBFDBFE));
-    final meta = [?gradeLevel, section].where((value) => value.isNotEmpty).toList();
+    final meta = [
+      ?gradeLevel,
+      section,
+    ].where((value) => value.isNotEmpty).toList();
 
     Widget metaPill(String text, {bool highlight = false}) => Container(
       padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -1353,9 +1363,7 @@ class _ReviewAttendanceDialog extends StatelessWidget {
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
-                        children: [
-                          for (final part in meta) metaPill(part),
-                        ],
+                        children: [for (final part in meta) metaPill(part)],
                       ),
                     ],
                   ],
@@ -1386,11 +1394,7 @@ class _ReviewAttendanceDialog extends StatelessWidget {
                               runSpacing: 6,
                               children: [
                                 for (final entry in counts.entries)
-                                  _statusPill(
-                                    context,
-                                    entry.key,
-                                    entry.value,
-                                  ),
+                                  _statusPill(context, entry.key, entry.value),
                               ],
                             ),
                     ),

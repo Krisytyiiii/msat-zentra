@@ -11,6 +11,7 @@ import '../core/config.dart';
 import '../core/session.dart';
 import '../shared/attendance_meetups.dart';
 import '../shared/models.dart';
+import '../shared/user_messages.dart';
 
 final portalTermIdProvider = StateProvider.autoDispose<String?>((ref) {
   final box = Hive.box(AppConfig.portalBox);
@@ -38,14 +39,18 @@ Map<String, dynamic> _termQuery(Ref ref) {
   return id == null ? const {} : {'termId': id};
 }
 
-/// Pull-to-refresh asks for the server's answer, not the saved copy that the
-/// cache interceptor would otherwise replay. The window is short so a
-/// multi-read desk refetch rides the same bypass; the fresh bodies still
-/// overwrite the store (the interceptor only skips the *read*).
+/// Pull-to-refresh and a live-desk poll ask for the server's answer, not the
+/// saved copy the cache interceptor would otherwise replay. The window is
+/// short so a multi-read desk refetch (the attendance fan-out) rides the same
+/// bypass; the fresh bodies still overwrite the store (the interceptor only
+/// skips the *read*).
+///
+/// Reads opt in with `fresh: true`; a secondary read in the same fan-out stays
+/// off the burst so a poll does not re-download every subject record.
 DateTime? _freshUntil;
 
 void markPortalFresh() {
-  _freshUntil = DateTime.now().add(const Duration(seconds: 10));
+  _freshUntil = DateTime.now().add(const Duration(seconds: 5));
 }
 
 bool get _freshBurst => _freshUntil?.isAfter(DateTime.now()) ?? false;
@@ -54,13 +59,14 @@ Future<Map<String, dynamic>> _get(
   Ref ref,
   String path, {
   Map<String, dynamic>? query,
+  bool fresh = false,
 }) async {
   final api = ref.watch(apiClientProvider);
   try {
     final res = await api.dio.get(
       path,
       queryParameters: query,
-      options: _freshBurst
+      options: fresh && _freshBurst
           ? Options(headers: const {'x-zentra-fresh': '1'})
           : null,
     );
@@ -70,12 +76,25 @@ Future<Map<String, dynamic>> _get(
   }
 }
 
+/// Copy for a portal read that failed while the device is offline. Screens use
+/// it so a desk that was never opened online says "connect once" instead of a
+/// generic network error (the detail screens already do this).
+Object portalReadError(Object? error) {
+  if (isOfflineError(error)) return offlineUnsavedMessage;
+  return error ?? defaultUserError;
+}
+
 // ---- Student -------------------------------------------------------------
 
 final studentMeProvider = FutureProvider.autoDispose<PortalLearner>((
   ref,
 ) async {
-  final data = await _get(ref, '/api/student/me', query: _termQuery(ref));
+  final data = await _get(
+    ref,
+    '/api/student/me',
+    query: _termQuery(ref),
+    fresh: true,
+  );
   final learner = data['learner'];
   if (learner is! Map) {
     // Active account with no class yet (or no learner profile at all). The
@@ -92,7 +111,7 @@ final studentMeProvider = FutureProvider.autoDispose<PortalLearner>((
 final studentTermsProvider = FutureProvider.autoDispose<List<PortalTerm>>((
   ref,
 ) async {
-  final data = await _get(ref, '/api/student/terms');
+  final data = await _get(ref, '/api/student/terms', fresh: true);
   return [
     for (final t in (data['terms'] as List? ?? []))
       PortalTerm.fromJson(Map<String, dynamic>.from(t as Map)),
@@ -101,7 +120,7 @@ final studentTermsProvider = FutureProvider.autoDispose<List<PortalTerm>>((
 
 final studentHomeProvider = FutureProvider.autoDispose<PortalHome>((ref) async {
   return PortalHome.fromJson(
-    await _get(ref, '/api/student/home', query: _termQuery(ref)),
+    await _get(ref, '/api/student/home', query: _termQuery(ref), fresh: true),
   );
 });
 
@@ -116,6 +135,7 @@ final studentRiskLevelProvider = FutureProvider.autoDispose
       final data = await _get(
         ref,
         '/api/risk/students/${Uri.encodeComponent(studentId)}',
+        fresh: true,
       );
       final level = (data['riskLevel'] ?? '').toString().trim();
       return level.isEmpty ? null : level;
@@ -125,7 +145,7 @@ final studentGradesProvider = FutureProvider.autoDispose<PortalGrades>((
   ref,
 ) async {
   return PortalGrades.fromJson(
-    await _get(ref, '/api/student/grades', query: _termQuery(ref)),
+    await _get(ref, '/api/student/grades', query: _termQuery(ref), fresh: true),
   );
 });
 
@@ -137,6 +157,7 @@ final studentSubjectRecordProvider = FutureProvider.autoDispose
           ref,
           '/api/student/subjects/${Uri.encodeComponent(subjectId)}/record',
           query: _termQuery(ref),
+          fresh: true,
         ),
       );
     });
@@ -145,7 +166,12 @@ final studentAttendanceProvider = FutureProvider.autoDispose<PortalAttendance>((
   ref,
 ) async {
   final base = PortalAttendance.fromJson(
-    await _get(ref, '/api/student/attendance', query: _termQuery(ref)),
+    await _get(
+      ref,
+      '/api/student/attendance',
+      query: _termQuery(ref),
+      fresh: true,
+    ),
   );
   // Rebuild each class on its elapsed meetups instead of only recorded rows.
   // The subject records and schedule are the same reads the detail desk uses,
@@ -204,6 +230,7 @@ final studentSubjectAttendanceProvider = FutureProvider.autoDispose
           ref,
           '/api/student/subjects/${Uri.encodeComponent(subjectId)}/attendance',
           query: _termQuery(ref),
+          fresh: true,
         ),
       );
     });
@@ -230,13 +257,18 @@ final studentScheduleProvider = FutureProvider.autoDispose<PortalSchedule>((
   ref,
 ) async {
   return PortalSchedule.fromJson(
-    await _get(ref, '/api/student/schedule', query: _termQuery(ref)),
+    await _get(
+      ref,
+      '/api/student/schedule',
+      query: _termQuery(ref),
+      fresh: true,
+    ),
   );
 });
 
 final studentSessionsProvider = FutureProvider.autoDispose<List<PortalSession>>(
   (ref) async {
-    final data = await _get(ref, '/api/student/sessions');
+    final data = await _get(ref, '/api/student/sessions', fresh: true);
     return [
       for (final s in (data['sessions'] as List? ?? []))
         PortalSession.fromJson(Map<String, dynamic>.from(s as Map)),
@@ -248,7 +280,12 @@ final studentSessionsProvider = FutureProvider.autoDispose<List<PortalSession>>(
 final studentSelfReflectionsProvider =
     FutureProvider.autoDispose<PortalSelfReflectionFeed>((ref) async {
       return PortalSelfReflectionFeed.fromJson(
-        await _get(ref, '/api/student/self-reflection', query: _termQuery(ref)),
+        await _get(
+          ref,
+          '/api/student/self-reflection',
+          query: _termQuery(ref),
+          fresh: true,
+        ),
       );
     });
 
@@ -265,6 +302,7 @@ final studentModulesProvider = FutureProvider.autoDispose
             'pageSize': 15,
             'kind': ?kind,
           },
+          fresh: true,
         ),
       );
     });
@@ -289,7 +327,7 @@ final portalTermsResultProvider = FutureProvider.autoDispose<PortalTermsResult>(
     final path = role == 'parent'
         ? '/api/parent/children/$childId/terms'
         : '/api/student/terms';
-    final data = await _get(ref, path);
+    final data = await _get(ref, path, fresh: true);
     return PortalTermsResult(
       terms: [
         for (final t in (data['terms'] as List? ?? []))
@@ -324,7 +362,7 @@ PortalTerm? portalScopeTerm(WidgetRef ref) =>
 final parentChildrenProvider = FutureProvider.autoDispose<List<PortalChild>>((
   ref,
 ) async {
-  final data = await _get(ref, '/api/parent/children');
+  final data = await _get(ref, '/api/parent/children', fresh: true);
   return [
     for (final c in (data['children'] as List? ?? []))
       PortalChild.fromJson(Map<String, dynamic>.from(c as Map)),
@@ -335,7 +373,7 @@ final parentChildrenProvider = FutureProvider.autoDispose<List<PortalChild>>((
 /// children). Polled by the parent overview while a request is waiting.
 final parentLinkRequestsProvider =
     FutureProvider.autoDispose<List<PortalLinkRequest>>((ref) async {
-      final data = await _get(ref, '/api/parent/link-requests');
+      final data = await _get(ref, '/api/parent/link-requests', fresh: true);
       return [
         for (final r in (data['requests'] as List? ?? []))
           PortalLinkRequest.fromJson(Map<String, dynamic>.from(r as Map)),
@@ -377,7 +415,7 @@ Future<void> cancelParentLink(WidgetRef ref, String id) async {
 
 /// The guardian's own identity for the account panel (name/email only).
 final parentMeProvider = FutureProvider.autoDispose<PortalParent?>((ref) async {
-  final data = await _get(ref, '/api/parent/me');
+  final data = await _get(ref, '/api/parent/me', fresh: true);
   final parent = data['parent'];
   return parent is Map
       ? PortalParent.fromJson(Map<String, dynamic>.from(parent))
@@ -423,6 +461,7 @@ final parentHomeProvider = FutureProvider.autoDispose
           ref,
           '/api/parent/children/$childId/home',
           query: _termQuery(ref),
+          fresh: true,
         ),
       );
     });
@@ -434,6 +473,7 @@ final parentGradesProvider = FutureProvider.autoDispose
           ref,
           '/api/parent/children/$childId/grades',
           query: _termQuery(ref),
+          fresh: true,
         ),
       );
     });
@@ -450,6 +490,7 @@ final parentSubjectRecordProvider = FutureProvider.autoDispose
           '/api/parent/children/${Uri.encodeComponent(key.childId)}/subjects/'
           '${Uri.encodeComponent(key.subjectId)}/record',
           query: _termQuery(ref),
+          fresh: true,
         ),
       );
     });
@@ -463,6 +504,7 @@ final parentSubjectAttendanceProvider = FutureProvider.autoDispose
           '/api/parent/children/${Uri.encodeComponent(key.childId)}/subjects/'
           '${Uri.encodeComponent(key.subjectId)}/attendance',
           query: _termQuery(ref),
+          fresh: true,
         ),
       );
     });
@@ -490,6 +532,7 @@ final parentAttendanceProvider = FutureProvider.autoDispose
           ref,
           '/api/parent/children/$childId/attendance',
           query: _termQuery(ref),
+          fresh: true,
         ),
       );
       List<PortalScheduleSlot> slots = const [];
@@ -549,13 +592,18 @@ final parentScheduleProvider = FutureProvider.autoDispose
           ref,
           '/api/parent/children/$childId/schedule',
           query: _termQuery(ref),
+          fresh: true,
         ),
       );
     });
 
 final parentSessionsProvider = FutureProvider.autoDispose
     .family<List<PortalSession>, String>((ref, childId) async {
-      final data = await _get(ref, '/api/parent/children/$childId/sessions');
+      final data = await _get(
+        ref,
+        '/api/parent/children/$childId/sessions',
+        fresh: true,
+      );
       return [
         for (final s in (data['sessions'] as List? ?? []))
           PortalSession.fromJson(Map<String, dynamic>.from(s as Map)),
@@ -570,13 +618,18 @@ final parentModulesProvider = FutureProvider.autoDispose
           ref,
           '/api/parent/children/$childId/modules',
           query: {..._termQuery(ref), 'page': page, 'pageSize': 15},
+          fresh: true,
         ),
       );
     });
 
 final parentTermsProvider = FutureProvider.autoDispose
     .family<List<PortalTerm>, String>((ref, childId) async {
-      final data = await _get(ref, '/api/parent/children/$childId/terms');
+      final data = await _get(
+        ref,
+        '/api/parent/children/$childId/terms',
+        fresh: true,
+      );
       return [
         for (final t in (data['terms'] as List? ?? []))
           PortalTerm.fromJson(Map<String, dynamic>.from(t as Map)),

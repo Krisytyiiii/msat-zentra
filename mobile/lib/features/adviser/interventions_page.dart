@@ -10,11 +10,13 @@ import '../../design/overview_theme.dart';
 import '../../design/shell.dart';
 import '../../design/screen_search.dart';
 import '../../design/status_palette.dart';
+import '../../design/sheet_chrome.dart';
 import '../../shared/widgets.dart';
 import '../../shared/identity_tile.dart';
 import '../home/overview_data.dart';
 import 'interventions_data.dart';
 import '../../design/desk_theme.dart';
+import '../../design/card_chrome.dart';
 
 String interventionLabel(Object? value) => (value?.toString() ?? '')
     .split('_')
@@ -156,7 +158,7 @@ class _InterventionsPageState extends ConsumerState<InterventionsPage>
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -486,19 +488,10 @@ class _InterventionsPageState extends ConsumerState<InterventionsPage>
                     );
                     navigation.state = true;
                     try {
-                      await showModalBottomSheet<void>(
-                        context: context,
-                        isScrollControlled: true,
-                        showDragHandle: true,
-                        constraints: BoxConstraints(
-                          maxHeight: MediaQuery.sizeOf(context).height * 0.5,
-                        ),
-                        builder: (_) => SafeArea(
-                          child: SizedBox(
-                            height: MediaQuery.sizeOf(context).height * 0.5,
-                            child: InterventionDetails(rowKey: row.key),
-                          ),
-                        ),
+                      await showZDetailSheet<void>(
+                        context,
+                        heightFactor: 0.5,
+                        builder: (_) => InterventionDetails(rowKey: row.key),
                       );
                     } finally {
                       navigation.state = false;
@@ -728,77 +721,79 @@ class InterventionDetails extends ConsumerWidget {
           ),
         );
         return ColoredBox(
-          color: zCard(context),
+          color: Colors.transparent,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: row.level == 'High'
-                          ? const Color(0xFFFF5577)
-                          : const Color(0xFFF59E0B),
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: Text(
-                      row.name.trim().isEmpty
-                          ? '?'
-                          : row.name
-                                .trim()
-                                .split(RegExp(r'\s+'))
-                                .take(2)
-                                .map((part) => part.characters.first)
-                                .join()
-                                .toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: zCard(context),
+              ZBrandIdentityPanel(
+                child: Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: row.level == 'High'
+                            ? const Color(0xFFFF5577)
+                            : const Color(0xFFF59E0B),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Text(
+                        row.name.trim().isEmpty
+                            ? '?'
+                            : row.name
+                                  .trim()
+                                  .split(RegExp(r'\s+'))
+                                  .take(2)
+                                  .map((part) => part.characters.first)
+                                  .join()
+                                  .toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: zCard(context),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          row.name,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: zInk(context),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            row.name,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: zInk(context),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        RiskBadge(level: row.level),
-                        const SizedBox(height: 4),
-                        Text(
-                          'LRN ${row.text('lrn')} · Sec. ${row.text('section')} · ${row.text('gradeLevel')}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: zMutedInk(context),
+                          const SizedBox(height: 4),
+                          RiskBadge(level: row.level),
+                          const SizedBox(height: 4),
+                          Text(
+                            'LRN ${row.text('lrn')} · Sec. ${row.text('section')} · ${row.text('gradeLevel')}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: zMutedInk(context),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Close',
-                    style: IconButton.styleFrom(
-                      foregroundColor: zMutedInk(context),
-                      side: BorderSide(color: zLine(context)),
-                      minimumSize: const Size(42, 42),
-                      shape: const CircleBorder(),
+                    IconButton(
+                      tooltip: 'Close',
+                      style: IconButton.styleFrom(
+                        foregroundColor: zMutedInk(context),
+                        side: BorderSide(color: zLine(context)),
+                        minimumSize: const Size(42, 42),
+                        shape: const CircleBorder(),
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close, size: 20),
                     ),
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, size: 20),
-                  ),
-                ],
+                  ],
+                ),
               ),
               Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),

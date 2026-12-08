@@ -5,7 +5,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../design/adviser_navigation.dart';
 import '../../design/desk_theme.dart';
+import '../../design/card_chrome.dart';
 import '../../design/status_palette.dart';
+import '../../design/sheet_chrome.dart';
 import '../../shared/identity_tile.dart';
 import '../../shared/models.dart';
 import '../../shared/widgets.dart';
@@ -926,19 +928,10 @@ class PortalModuleCard extends ConsumerWidget {
     final navigation = ref.read(portalNavigationHiddenProvider.notifier);
     navigation.state = true;
     try {
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.5,
-        ),
-        builder: (_) => SafeArea(
-          child: SizedBox(
-            height: MediaQuery.sizeOf(context).height * 0.5,
-            child: ModuleDetails(module: module, onSubmit: onSubmit),
-          ),
-        ),
+      await showZDetailSheet<void>(
+        context,
+        heightFactor: 0.5,
+        builder: (_) => ModuleDetails(module: module, onSubmit: onSubmit),
       );
     } finally {
       navigation.state = false;
@@ -990,68 +983,73 @@ class ModuleDetails extends StatelessWidget {
     final canSubmit =
         onSubmit != null && module.tracked && module.moduleUrl != null;
     return ColoredBox(
-      color: zCard(context),
+      color: Colors.transparent,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: zLift(context, const Color(0xFF2563EB)),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Text(
-                  zInitials(module.moduleName),
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: zCard(context),
+          ZBrandIdentityPanel(
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: zLift(context, const Color(0xFF2563EB)),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Text(
+                    zInitials(module.moduleName),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: zCard(context),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      module.moduleName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: zInk(context),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        module.moduleName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: zInk(context),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    ZStatusPill(text: statusLabel, tone: statusTone),
-                    const SizedBox(height: 4),
-                    Text(
-                      module.dueDate == null
-                          ? 'No due date'
-                          : 'Due ${formatPortalDate(module.dueDate)}',
-                      style: TextStyle(fontSize: 12, color: zMutedInk(context)),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      ZStatusPill(text: statusLabel, tone: statusTone),
+                      const SizedBox(height: 4),
+                      Text(
+                        module.dueDate == null
+                            ? 'No due date'
+                            : 'Due ${formatPortalDate(module.dueDate)}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: zMutedInk(context),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Close',
-                style: IconButton.styleFrom(
-                  foregroundColor: zMutedInk(context),
-                  side: BorderSide(color: zLine(context)),
-                  minimumSize: const Size(42, 42),
-                  shape: const CircleBorder(),
+                IconButton(
+                  tooltip: 'Close',
+                  style: IconButton.styleFrom(
+                    foregroundColor: zMutedInk(context),
+                    side: BorderSide(color: zLine(context)),
+                    minimumSize: const Size(42, 42),
+                    shape: const CircleBorder(),
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close, size: 20),
                 ),
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close, size: 20),
-              ),
-            ],
+              ],
+            ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),

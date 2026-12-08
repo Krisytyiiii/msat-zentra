@@ -8,8 +8,10 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/desk_theme.dart';
+import '../../design/card_chrome.dart';
 import '../../design/overview_theme.dart';
 import '../../design/status_palette.dart';
+import '../../design/sheet_chrome.dart';
 import '../../shared/widgets.dart';
 import '../../shared/identity_tile.dart';
 import 'coordinator_models.dart';
@@ -21,26 +23,11 @@ Future<void> showCoordinatorCaseSheet(
   BuildContext context,
   AdmCaseRow row, {
   required VoidCallback onBook,
-}) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  showDragHandle: true,
-  backgroundColor: zCard(context),
-  constraints: BoxConstraints(
-    maxHeight: MediaQuery.sizeOf(context).height * 0.5,
-  ),
-  builder: (_) => SafeArea(
-    child: SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.5,
-      child: Theme(
-        data: overviewScreenTheme(Theme.of(context)),
-        child: CoordinatorCaseSheet(
-          row: row,
-          onBook: onBook,
-        ),
-      ),
-    ),
-  ),
+}) => showZDetailSheet<void>(
+  context,
+  heightFactor: 0.5,
+  theme: overviewScreenTheme(Theme.of(context)),
+  builder: (_) => CoordinatorCaseSheet(row: row, onBook: onBook),
 );
 
 class CoordinatorCaseSheet extends StatefulWidget {
@@ -61,11 +48,11 @@ class _CoordinatorCaseSheetState extends State<CoordinatorCaseSheet> {
   Widget build(BuildContext context) {
     final row = widget.row;
     return ColoredBox(
-      color: zCard(context),
+      color: Colors.transparent,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         children: [
-          _identity(row),
+          ZBrandIdentityPanel(child: _identity(row)),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Divider(height: 1, color: zSoft(context)),
@@ -120,14 +107,17 @@ class _CoordinatorCaseSheetState extends State<CoordinatorCaseSheet> {
               row.bookBlockedReason!,
               key: const ValueKey('coordinator-case-book-blocked'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, height: 1.45, color: zMutedInk(context)),
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.45,
+                color: zMutedInk(context),
+              ),
             ),
           ],
         ],
       ),
     );
   }
-
 
   Widget _identity(AdmCaseRow row) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -185,25 +175,24 @@ class _CoordinatorCaseSheetState extends State<CoordinatorCaseSheet> {
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       ZScopePill(
-        text: [row.grade.isEmpty ? '—' : row.grade, row.section]
-            .where((v) => v.isNotEmpty)
-            .join(' · '),
+        text: [
+          row.grade.isEmpty ? '—' : row.grade,
+          row.section,
+        ].where((v) => v.isNotEmpty).join(' · '),
         kind: ScopePillKind.grade,
         compact: true,
         label: row.section.isEmpty ? 'Grade level' : 'Grade level · Section',
       ),
-      _chip(
-        row.eligibilityLabel,
-        switch (row.eligibility) {
-          'eligible' => StatusTone.green,
-          'ineligible' => StatusTone.red,
-          _ => StatusTone.neutral,
-        },
-      ),
+      _chip(row.eligibilityLabel, switch (row.eligibility) {
+        'eligible' => StatusTone.green,
+        'ineligible' => StatusTone.red,
+        _ => StatusTone.neutral,
+      }),
     ],
   );
 
-  Widget _chip(String text, StatusTone tone) => ZStatusPill(text: text, tone: tone);
+  Widget _chip(String text, StatusTone tone) =>
+      ZStatusPill(text: text, tone: tone);
 
   Widget _facts(AdmCaseRow row) {
     final rows = <List<(String, String, String?)>>[
@@ -213,10 +202,18 @@ class _CoordinatorCaseSheetState extends State<CoordinatorCaseSheet> {
           row.preparedBy.isEmpty ? '—' : row.preparedBy,
           row.datePrepared.isEmpty ? null : admDate(row.datePrepared),
         ),
-        ('Consult reviewer', row.consultReviewer.isEmpty ? 'Not assigned' : row.consultReviewer, null),
+        (
+          'Consult reviewer',
+          row.consultReviewer.isEmpty ? 'Not assigned' : row.consultReviewer,
+          null,
+        ),
       ],
       [
-        ('Endorsed', row.endorsedAt.isEmpty ? 'Not yet endorsed' : admDate(row.endorsedAt), null),
+        (
+          'Endorsed',
+          row.endorsedAt.isEmpty ? 'Not yet endorsed' : admDate(row.endorsedAt),
+          null,
+        ),
         (
           'Principal approval',
           row.approvedBy.isEmpty ? 'Pending' : row.approvedBy,
@@ -316,7 +313,9 @@ class _CoordinatorCaseSheetState extends State<CoordinatorCaseSheet> {
               borderRadius: BorderRadius.circular(9),
             ),
             child: Icon(
-              meeting == null ? LucideIcons.calendarPlus : LucideIcons.calendarClock,
+              meeting == null
+                  ? LucideIcons.calendarPlus
+                  : LucideIcons.calendarClock,
               size: 15,
               color: zMutedInk(context),
             ),

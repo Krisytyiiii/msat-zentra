@@ -5,6 +5,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'attendance_data.dart';
 import '../../shared/widgets.dart';
 import '../../design/desk_theme.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 
 /// One learner as presented on the scanner. Marks stay server/draft owned.
 class AttendanceScanEntry {
@@ -126,15 +128,15 @@ class _AttendanceScanViewState extends State<AttendanceScanView> {
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        shape: Border(bottom: BorderSide(color: zLine(context))),
-        centerTitle: true,
+      appBar: zDetailAppBar(
+        context,
+        title: const Text('Scan Attendance'),
         leading: ZBackButton(
           tooltip: 'Back',
           icon: const Icon(Icons.chevron_left),
+          branded: true,
           onPressed: widget.busy ? null : widget.onDone,
         ),
-        title: const Text('Scan Attendance'),
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
@@ -163,75 +165,77 @@ class _AttendanceScanViewState extends State<AttendanceScanView> {
           ),
         ),
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
-            children: [
-              ZContentHeader(
-                title: widget.title,
-                icon: LucideIcons.graduationCap,
-                titleTrailing: snapshot?.date?.isNotEmpty == true
-                    ? Tooltip(
-                        message: 'Date',
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: zSoft(context),
-                            border: Border.all(color: zLine(context)),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                LucideIcons.calendarDays,
-                                size: 14,
-                                color: zMutedInk(context),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                snapshot!.date!,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+      body: ZDeskBackdrop(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
+              children: [
+                ZContentHeader(
+                  title: widget.title,
+                  icon: LucideIcons.graduationCap,
+                  titleTrailing: snapshot?.date?.isNotEmpty == true
+                      ? Tooltip(
+                          message: 'Date',
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: zSoft(context),
+                              border: Border.all(color: zLine(context)),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  LucideIcons.calendarDays,
+                                  size: 14,
                                   color: zMutedInk(context),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 4),
+                                Text(
+                                  snapshot!.date!,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: zMutedInk(context),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      )
-                    : null,
-                description: widget.historyEdit
-                    ? 'Correct a learner’s mark for the selected meeting.'
-                    : 'Scan each learner’s Zentra QR code to draft attendance.',
-              ),
-              const SizedBox(height: 12),
-              _scopePills(snapshot),
-              const SizedBox(height: 4),
-              _rulesSummary(snapshot),
-              if (_rulesOpen) ...[const SizedBox(height: 8), _rulesCard()],
-              const SizedBox(height: 14),
-              _scanCard(),
-              const SizedBox(height: 10),
-              _messageBanner(),
-              const SizedBox(height: 14),
-              _summary(),
-              const SizedBox(height: 12),
-              _searchRow(),
-              const SizedBox(height: 2),
-              _listHeader(filtered.length),
-              const SizedBox(height: 4),
-              if (filtered.isEmpty)
-                _empty()
-              else
-                for (final learner in filtered) _learnerRow(learner),
-            ],
+                        )
+                      : null,
+                  description: widget.historyEdit
+                      ? 'Correct a learner’s mark for the selected meeting.'
+                      : 'Scan each learner’s Zentra QR code to draft attendance.',
+                ),
+                const SizedBox(height: 12),
+                _scopePills(snapshot),
+                const SizedBox(height: 4),
+                _rulesSummary(snapshot),
+                if (_rulesOpen) ...[const SizedBox(height: 8), _rulesCard()],
+                const SizedBox(height: 14),
+                _scanCard(),
+                const SizedBox(height: 10),
+                _messageBanner(),
+                const SizedBox(height: 14),
+                _summary(),
+                const SizedBox(height: 12),
+                _searchRow(),
+                const SizedBox(height: 2),
+                _listHeader(filtered.length),
+                const SizedBox(height: 4),
+                if (filtered.isEmpty)
+                  _empty()
+                else
+                  for (final learner in filtered) _learnerRow(learner),
+              ],
+            ),
           ),
         ),
       ),

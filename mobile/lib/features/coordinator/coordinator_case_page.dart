@@ -8,6 +8,8 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../design/overview_theme.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 import '../../shared/models.dart';
 import '../../shared/pdf_download.dart';
 import '../../shared/widgets.dart';
@@ -20,11 +22,7 @@ import 'coordinator_widgets.dart';
 import '../../design/desk_theme.dart';
 
 class CoordinatorCasePage extends ConsumerStatefulWidget {
-  const CoordinatorCasePage({
-    super.key,
-    required this.caseId,
-    this.title,
-  });
+  const CoordinatorCasePage({super.key, required this.caseId, this.title});
   final String caseId;
 
   /// Optional screen name; Files opens this as "Student Files".
@@ -210,19 +208,30 @@ class _CaseState extends ConsumerState<CoordinatorCasePage>
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(coordinatorCaseProvider(widget.caseId));
+    // A push notification can open this record with no desk beneath it, so a
+    // normal back press would close the app. Keep the route poppable when the
+    // shell is underneath; otherwise the guard sends the user to its board.
+    // Standalone previews/tests have no GoRouter and keep the old no-pop
+    // behaviour instead of throwing during build.
+    final router = GoRouter.maybeOf(context);
+    final canPop = router?.canPop() ?? false;
     return Theme(
       data: overviewScreenTheme(Theme.of(context)),
       child: PopScope(
-        canPop: !_busy,
+        canPop: canPop && !_busy,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop || _busy || router == null) return;
+          router.go(
+            widget.title == 'Student Files'
+                ? '/coordinator/files'
+                : '/coordinator/referrals',
+          );
+        },
         child: Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          appBar: AppBar(
+          appBar: zDetailAppBar(
+            context,
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-            surfaceTintColor: Colors.transparent,
-            scrolledUnderElevation: 0,
-            shape: Border(bottom: BorderSide(color: zLine(context))),
-            centerTitle: true,
-            leadingWidth: 64,
             title: Text(
               widget.title ?? data.asData?.value.student ?? 'ADM case',
             ),
@@ -230,6 +239,7 @@ class _CaseState extends ConsumerState<CoordinatorCasePage>
               tooltip: 'Back',
               icon: const Icon(LucideIcons.chevronLeft),
               padding: EdgeInsets.zero,
+              branded: true,
               onPressed: _busy
                   ? null
                   : () => admClose(
@@ -240,16 +250,18 @@ class _CaseState extends ConsumerState<CoordinatorCasePage>
                     ),
             ),
           ),
-          body: AdmBody(
-            onRefresh: refresh,
-            children: [
-              if (_busy) const LinearProgressIndicator(),
-              AdmAsync(
-                value: data,
-                retry: refresh,
-                builder: (d) => _content(d),
-              ),
-            ],
+          body: ZDeskBackdrop(
+            child: AdmBody(
+              onRefresh: refresh,
+              children: [
+                if (_busy) const LinearProgressIndicator(),
+                AdmAsync(
+                  value: data,
+                  retry: refresh,
+                  builder: (d) => _content(d),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -319,7 +331,9 @@ class _CaseState extends ConsumerState<CoordinatorCasePage>
       color: active ? zWash(context, const Color(0xFFEFF6FF)) : zCard(context),
       shape: StadiumBorder(
         side: BorderSide(
-          color: active ? zWash(context, const Color(0xFFBFDBFE)) : zLine(context),
+          color: active
+              ? zWash(context, const Color(0xFFBFDBFE))
+              : zLine(context),
         ),
       ),
       child: InkWell(
@@ -1539,16 +1553,26 @@ class _AnecdotalDocumentState
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           surfaceTintColor: Colors.transparent,
           scrolledUnderElevation: 0,
-          shape: Border(bottom: BorderSide(color: zLine(context))),
+          flexibleSpace: ZHeaderBackdrop(
+            dark: Theme.of(context).brightness == Brightness.dark,
+          ),
           centerTitle: true,
           leadingWidth: 64,
           leading: ZBackButton(
             icon: const Icon(LucideIcons.chevronLeft),
             tooltip: 'Back',
             padding: EdgeInsets.zero,
+            branded: true,
             onPressed: () => admClose(context, '/coordinator/files'),
           ),
           title: Text(widget.title),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: ZHeaderRule(
+              dark: Theme.of(context).brightness == Brightness.dark,
+              outline: zLine(context),
+            ),
+          ),
           actions: [
             PopupMenuButton<String>(
               tooltip: 'Document actions',

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widget_previews.dart';
 
 import '../../design/brand.dart';
+import '../../design/desk_backdrop.dart';
 import '../../design/overview_theme.dart';
 import '../../shared/back_button.dart';
 import '../../shared/spinner.dart';
@@ -61,9 +62,7 @@ ThemeData authFlowTheme(ThemeData base) {
         disabledForegroundColor: buttonForeground.withValues(alpha: 0.6),
         minimumSize: const Size.fromHeight(46),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -73,18 +72,14 @@ ThemeData authFlowTheme(ThemeData base) {
         side: BorderSide(color: colors.outline),
         minimumSize: const Size.fromHeight(46),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: colors.primary,
         minimumSize: const Size(48, 46),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
@@ -110,6 +105,9 @@ class AuthFlowScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Auth pages mounted inside [AuthFlowShell] share its one static backdrop;
+    // only the page card changes between login, register and reset.
+    if (_AuthFlowEmbedded.of(context)) return child;
     final base = Theme.of(context);
     final theme = authFlowTheme(base);
     final dark = theme.brightness == Brightness.dark;
@@ -119,16 +117,7 @@ class AuthFlowScaffold extends StatelessWidget {
         data: theme,
         child: Scaffold(
           backgroundColor: theme.scaffoldBackgroundColor,
-          body: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: dark
-                    ? const [Color(0xFF050807), Color(0xFF0B1411)]
-                    : const [Color(0xFFF6F8FB), Color(0xFFFDFEFF)],
-              ),
-            ),
+          body: ZDeskBackdrop(
             child: SafeArea(
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -141,9 +130,7 @@ class AuthFlowScaffold extends StatelessWidget {
                               vertical: 24,
                             ),
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                maxWidth: 880,
-                              ),
+                              constraints: const BoxConstraints(maxWidth: 880),
                               child: child,
                             ),
                           ),
@@ -168,6 +155,50 @@ class AuthFlowScaffold extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One persistent auth surface for `/login`, `/register` and the reset flow.
+///
+/// The backdrop, theme and scroll shell are mounted once; navigating between
+/// those routes only cross-fades the content card (and the backdrop never
+/// slides). Reduced-motion users get an immediate swap.
+class AuthFlowShell extends StatelessWidget {
+  const AuthFlowShell({super.key, required this.location, required this.child});
+
+  final String location;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return AuthFlowScaffold(
+      centerContent: true,
+      child: _AuthFlowEmbedded(
+        child: AnimatedSwitcher(
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          layoutBuilder: (currentChild, previousChildren) => Stack(
+            alignment: Alignment.center,
+            children: [...previousChildren, ?currentChild],
+          ),
+          child: KeyedSubtree(key: ValueKey(location), child: child),
+        ),
+      ),
+    );
+  }
+}
+
+class _AuthFlowEmbedded extends InheritedWidget {
+  const _AuthFlowEmbedded({required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_AuthFlowEmbedded>() != null;
+
+  @override
+  bool updateShouldNotify(_AuthFlowEmbedded oldWidget) => false;
 }
 
 // Fixed-width rotating arc, like the web's Loader2, instead of Material's
@@ -253,7 +284,10 @@ class AuthBrandHeader extends StatelessWidget {
           ),
         ),
         // Balances the Back control so the brand stays centered.
-        if (onBack != null) const SizedBox(width: 42) else const SizedBox.shrink(),
+        if (onBack != null)
+          const SizedBox(width: 42)
+        else
+          const SizedBox.shrink(),
       ],
     );
   }
@@ -475,10 +509,7 @@ class AuthPendingPanel extends StatelessWidget {
           Text(
             'Nothing else is needed from you right now.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: colors.onSurfaceVariant,
-              fontSize: 11.5,
-            ),
+            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11.5),
           ),
         ],
       ),
@@ -566,21 +597,6 @@ class _PendingStepRow extends StatelessWidget {
       ),
     );
   }
-}
-
-/// School line shared by the auth screens.
-class AuthSchoolFooter extends StatelessWidget {
-  const AuthSchoolFooter({super.key});
-
-  @override
-  Widget build(BuildContext context) => Text(
-    'Mati School of Arts and Trades',
-    textAlign: TextAlign.center,
-    style: TextStyle(
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-      fontSize: 11,
-    ),
-  );
 }
 
 @Preview(

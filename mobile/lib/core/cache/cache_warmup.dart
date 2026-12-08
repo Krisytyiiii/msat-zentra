@@ -47,6 +47,7 @@ class CacheWarmup {
       if (connectivity.contains(ConnectivityResult.none)) return;
 
       final reads = <({String path, Map<String, dynamic>? query})>[];
+      var effectiveChild = childId;
       if (portal == 'student') {
         final term = _termQuery(termId);
         reads.addAll([
@@ -58,7 +59,11 @@ class CacheWarmup {
           (path: '/api/student/schedule', query: term),
           (
             path: '/api/student/modules',
-            query: {...?term, 'page': 1, 'pageSize': 15},
+            query: {...?term, 'page': 1, 'pageSize': 15, 'kind': 'general'},
+          ),
+          (
+            path: '/api/student/modules',
+            query: {...?term, 'page': 1, 'pageSize': 15, 'kind': 'adm'},
           ),
           (path: '/api/student/self-reflection', query: term),
           (path: '/api/student/sessions', query: null),
@@ -71,8 +76,12 @@ class CacheWarmup {
           (path: '/api/parent/children', query: null),
           (path: '/api/notifications/', query: null),
         ]);
-        if (childId != null && childId.isNotEmpty) {
-          final base = '/api/parent/children/$childId';
+        // A guardian who never opened the drawer has no stored child; warm the
+        // first linked learner the overview will auto-select.
+        final effectiveChildId = await _effectiveParentChild(api, childId);
+        if (effectiveChildId != null && effectiveChildId.isNotEmpty) {
+          effectiveChild = effectiveChildId;
+          final base = '/api/parent/children/$effectiveChildId';
           reads.addAll([
             (path: '$base/home', query: term),
             (path: '$base/grades', query: term),
@@ -145,6 +154,7 @@ class CacheWarmup {
       // Grade Record / Attendance Record: the learner's own detail screens are
       // the ones that must open with no signal after an app kill.
       if (portal == 'student') {
+        await _warmStudentRisk(api);
         await _warmLearnerRecords(
           api,
           gradesPath: '/api/student/grades',
@@ -152,12 +162,12 @@ class CacheWarmup {
           term: _termQuery(termId),
         );
       } else if (portal == 'parent' &&
-          childId != null &&
-          childId.isNotEmpty) {
+          effectiveChild != null &&
+          effectiveChild.isNotEmpty) {
         await _warmLearnerRecords(
           api,
-          gradesPath: '/api/parent/children/$childId/grades',
-          detailBase: '/api/parent/children/$childId/subjects',
+          gradesPath: '/api/parent/children/$effectiveChild/grades',
+          detailBase: '/api/parent/children/$effectiveChild/subjects',
           term: _termQuery(termId),
         );
       }
@@ -290,6 +300,53 @@ class CacheWarmup {
       }
     } catch (_) {
       // Best effort: a record that cannot be warmed still loads online.
+    }
+  }
+
+  /// Resolves the learner the parent overview will auto-select: the stored
+  /// child when the guardian has one, otherwise the first approved link.
+  static Future<String?> _effectiveParentChild(
+    ApiClient api,
+    String? childId,
+  ) async {
+    if (childId != null && childId.isNotEmpty) return childId;
+    try {
+      final response = await api.dio.get<dynamic>('/api/parent/children');
+      final data = response.data;
+      if (data is! Map) return null;
+      final children = data['children'];
+      if (children is! List) return null;
+      for (final child in children) {
+        if (child is Map) {
+          final id = child['studentId'];
+          if (id is String && id.isNotEmpty) return id;
+        }
+      }
+    } catch (_) {
+      // Best effort: the desk still resolves the child on its own read.
+    }
+    return null;
+  }
+
+  /// Saves the learner's own risk level (the overview badge), which lives on a
+  /// shared endpoint rather than `/api/student/*`.
+  static Future<void> _warmStudentRisk(ApiClient api) async {
+    try {
+      final response = await api.dio.get<dynamic>('/api/student/me');
+      final data = response.data;
+      if (data is! Map) return;
+      final learner = data['learner'];
+      if (learner is! Map) return;
+      final id = learner['studentId'];
+      if (id is String && id.isNotEmpty) {
+        await _fetch(
+          api,
+          '/api/risk/students/${Uri.encodeComponent(id)}',
+          null,
+        );
+      }
+    } catch (_) {
+      // Best effort: a badge that cannot be warmed still loads online.
     }
   }
 

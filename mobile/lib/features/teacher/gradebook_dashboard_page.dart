@@ -43,7 +43,7 @@ class _GradebookDashboardState extends ConsumerState<GradebookDashboardPage> {
     return Theme(
       data: desk,
       child: ColoredBox(
-        color: desk.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: Builder(
           builder: (context) => link?.linked == false
               ? TeacherLinkPlaceholder(
@@ -358,10 +358,7 @@ class _GradebookCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ZIdentityTile(
-                    name: slot.subject,
-                    seed: slot.id,
-                  ),
+                  ZIdentityTile(name: slot.subject, seed: slot.id),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

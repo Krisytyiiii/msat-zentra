@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -12,6 +10,7 @@ import '../../shared/floating_add.dart';
 import '../../shared/models.dart';
 import '../../shared/widgets.dart';
 import '../../services/portal_service.dart';
+import '../portal/portal_live.dart';
 import '../portal/self_reflection_widgets.dart';
 
 /// Learner desk for self-reflection entries. Every student (regular or ADM)
@@ -27,38 +26,16 @@ class StudentSelfReflectionPage extends ConsumerStatefulWidget {
 
 class _StudentSelfReflectionPageState
     extends ConsumerState<StudentSelfReflectionPage>
-    with WidgetsBindingObserver {
+    with PortalLiveDesk<StudentSelfReflectionPage> {
   String _lastQuery = '';
-  bool _refreshing = false;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_refresh());
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  Future<void> _refresh() async {
-    if (_refreshing) return;
-    _refreshing = true;
-    markPortalFresh();
+  Future<void> refreshPortalDesks() async {
+    ref.invalidate(studentSelfReflectionsProvider);
     try {
-      ref.invalidate(studentSelfReflectionsProvider);
       await ref.read(studentSelfReflectionsProvider.future);
     } catch (_) {
       // The provider exposes a retryable, user-safe error state.
-    } finally {
-      _refreshing = false;
     }
   }
 
@@ -96,7 +73,7 @@ class _StudentSelfReflectionPageState
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: LayoutBuilder(
           builder: (context, constraints) =>
               _content(context, compact: constraints.maxHeight < 650),
@@ -117,7 +94,7 @@ class _StudentSelfReflectionPageState
       children: [
         Positioned.fill(
           child: RefreshIndicator(
-            onRefresh: _refresh,
+            onRefresh: refreshPortalNow,
             child: feed.when(
               loading: () => ListView(
                 physics: const AlwaysScrollableScrollPhysics(),

@@ -91,7 +91,7 @@ class _ClassesPageState extends ConsumerState<ClassesPage>
     return Theme(
       data: desk,
       child: ColoredBox(
-        color: desk.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: Builder(
           builder: (context) {
             if (link?.linked == false) {

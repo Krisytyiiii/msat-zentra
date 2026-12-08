@@ -10,10 +10,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/session.dart';
 import '../../design/brand.dart';
+import '../../design/card_chrome.dart';
 import '../../shared/user_messages.dart';
 import 'auth_flow_ui.dart';
 import 'google_auth.dart';
 import 'google_auth_button.dart';
+import 'legal_page.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -139,8 +141,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         setState(() {
           _busy = false;
           _googleBusy = false;
-          _notice =
-              'Your account is waiting for school approval. Sign in with Google once the school office has approved it.';
+          _notice = 'Your account is waiting for school approval. Sign in with Google once the school office has approved it.';
         });
       case GoogleAuthStatus.noAccount:
         setState(() {
@@ -157,8 +158,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           context.push('/register/complete');
         } else {
           setState(() {
-            _notice =
-                'Finish your teacher sign-up on the web app, then sign in here with Google.';
+            _notice = 'Finish your teacher sign-up on the web app, then sign in here with Google.';
           });
         }
       case GoogleAuthStatus.cancelled:
@@ -195,7 +195,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 380),
-                child: _formCard(context, showLogo: true, showSchool: true),
+                child: _formCard(context, showLogo: true),
               ),
             );
           }
@@ -214,11 +214,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 flex: 4,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 360),
-                  child: _formCard(
-                    context,
-                    showLogo: false,
-                    showSchool: false,
-                  ),
+                  child: _formCard(context, showLogo: false),
                 ),
               ),
             ],
@@ -228,11 +224,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     );
   }
 
-  Widget _formCard(
-    BuildContext context, {
-    required bool showLogo,
-    required bool showSchool,
-  }) {
+  Widget _formCard(BuildContext context, {required bool showLogo}) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final buttonForeground =
@@ -240,258 +232,258 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           const <WidgetState>{},
         ) ??
         colors.onPrimary;
-    return AutofillGroup(
-      child: Form(
-        key: _form,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (showLogo) ...[
-              Row(
-                children: [
-                  const ZLogo(size: 30, radius: 8),
-                  const SizedBox(width: 9),
-                  Text(
-                    'Zentra',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 26),
-            ],
-            Text(
-              'Welcome back',
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.6,
-                color: colors.onSurface,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Use your school email and password.',
-              style: TextStyle(
-                color: colors.onSurfaceVariant,
-                fontSize: 13,
-                height: 1.45,
-              ),
-            ),
-            const SizedBox(height: 22),
-            const _FieldLabel(text: 'School email'),
-            const SizedBox(height: 6),
-            TextFormField(
-              key: const Key('login-email'),
-              controller: _email,
-              enabled: !_working,
-              decoration: const InputDecoration(hintText: 'name@msat.edu'),
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.username],
-              autocorrect: false,
-              onFieldSubmitted: (_) => _passwordFocus.requestFocus(),
-              validator: (value) {
-                final email = value?.trim() ?? '';
-                if (email.isEmpty) {
-                  return 'Enter your school email.';
-                }
-                if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
-                  return 'Enter a valid email address.';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 14),
-            const _FieldLabel(text: 'Password'),
-            const SizedBox(height: 6),
-            TextFormField(
-              key: const Key('login-password'),
-              controller: _pass,
-              focusNode: _passwordFocus,
-              enabled: !_working,
-              decoration: InputDecoration(
-                hintText: 'Enter your password',
-                suffixIcon: IconButton(
-                  tooltip: _showPassword ? 'Hide password' : 'Show password',
-                  onPressed: () =>
-                      setState(() => _showPassword = !_showPassword),
-                  icon: Icon(
-                    _showPassword
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                    size: 18,
-                  ),
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              obscureText: !_showPassword,
-              autocorrect: false,
-              enableSuggestions: false,
-              autofillHints: const [AutofillHints.password],
-              textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => _submit(),
-              validator: (value) => value == null || value.isEmpty
-                  ? 'Enter your password.'
-                  : null,
-            ),
-            if (_notice != null) ...[
-              const SizedBox(height: 12),
-              Semantics(
-                liveRegion: true,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: 0.09),
-                    border: Border.all(
-                      color: colors.primary.withValues(alpha: 0.3),
-                    ),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        size: 15,
-                        color: colors.primary,
-                      ),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: Text(
-                          _notice!,
-                          style: TextStyle(color: colors.primary, fontSize: 12),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Semantics(
-                liveRegion: true,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.error.withValues(alpha: 0.09),
-                    border: Border.all(
-                      color: colors.error.withValues(alpha: 0.3),
-                    ),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.error_outline,
-                        size: 15,
-                        color: colors.error,
-                      ),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: Text(
-                          _error!,
-                          style: TextStyle(color: colors.error, fontSize: 12),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: _working ? null : _submit,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (_busy) ...[
-                    AuthSpinner(size: 15, color: buttonForeground),
+    return ZBrandIdentityPanel(
+      padding: const EdgeInsets.all(18),
+      child: AutofillGroup(
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showLogo) ...[
+                Row(
+                  children: [
+                    const ZLogo(size: 30, radius: 8),
                     const SizedBox(width: 9),
+                    Text(
+                      'Zentra',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
                   ],
-                  Text(_busy ? 'Signing in…' : 'Sign in'),
-                ],
+                ),
+                const SizedBox(height: 18),
+              ],
+              Text(
+                'Welcome back',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.6,
+                  color: colors.onSurface,
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(child: Divider(color: colors.outline)),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Text(
-                    'OR',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: colors.onSurfaceVariant,
-                      letterSpacing: 0.8,
+              const SizedBox(height: 16),
+              const _FieldLabel(text: 'School email'),
+              const SizedBox(height: 6),
+              TextFormField(
+                key: const Key('login-email'),
+                controller: _email,
+                enabled: !_working,
+                decoration: const InputDecoration(hintText: 'name@msat.edu'),
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.username],
+                autocorrect: false,
+                onFieldSubmitted: (_) => _passwordFocus.requestFocus(),
+                validator: (value) {
+                  final email = value?.trim() ?? '';
+                  if (email.isEmpty) {
+                    return 'Enter your school email.';
+                  }
+                  if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+                    return 'Enter a valid email address.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const _FieldLabel(text: 'Password'),
+                  const Spacer(),
+                  TextButton(
+                    key: const Key('login-forgot-password'),
+                    onPressed: _working
+                        ? null
+                        : () => context.push('/login/reset'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                    child: const Text(
+                      'Forgot password?',
+                      style: TextStyle(fontSize: 12),
                     ),
                   ),
-                ),
-                Expanded(child: Divider(color: colors.outline)),
-              ],
-            ),
-            const SizedBox(height: 16),
-            GoogleAuthButton(
-              label: 'Sign in with Google',
-              busy: _googleBusy,
-              onPressed: _working ? null : _googleSignIn,
-            ),
-            if (_googleBusy)
-              Center(
-                child: TextButton(
-                  onPressed: _cancelGoogle,
-                  child: const Text('Cancel Google sign-in'),
-                ),
+                ],
               ),
-            const SizedBox(height: 10),
-            Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  'No account yet?',
-                  style: TextStyle(
-                    fontSize: 12,
+              const SizedBox(height: 6),
+              TextFormField(
+                key: const Key('login-password'),
+                controller: _pass,
+                focusNode: _passwordFocus,
+                enabled: !_working,
+                decoration: InputDecoration(
+                  hintText: 'Enter your password',
+                  suffixIcon: IconButton(
+                    tooltip: _showPassword ? 'Hide password' : 'Show password',
+                    onPressed: () =>
+                        setState(() => _showPassword = !_showPassword),
+                    icon: Icon(
+                      _showPassword
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      size: 18,
+                    ),
                     color: colors.onSurfaceVariant,
                   ),
                 ),
-                TextButton(
-                  onPressed: _working
-                      ? null
-                      : () => context.push('/register'),
+                obscureText: !_showPassword,
+                autocorrect: false,
+                enableSuggestions: false,
+                autofillHints: const [AutofillHints.password],
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _submit(),
+                validator: (value) => value == null || value.isEmpty
+                    ? 'Enter your password.'
+                    : null,
+              ),
+              if (_notice != null) ...[
+                const SizedBox(height: 12),
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.primary.withValues(alpha: 0.09),
+                      border: Border.all(
+                        color: colors.primary.withValues(alpha: 0.3),
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          size: 15,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            _notice!,
+                            style: TextStyle(
+                              color: colors.primary,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.error.withValues(alpha: 0.09),
+                      border: Border.all(
+                        color: colors.error.withValues(alpha: 0.3),
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.error_outline,
+                          size: 15,
+                          color: colors.error,
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            _error!,
+                            style: TextStyle(color: colors.error, fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: _working ? null : _submit,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (_busy) ...[
+                      AuthSpinner(size: 15, color: buttonForeground),
+                      const SizedBox(width: 9),
+                    ],
+                    Text(_busy ? 'Signing in…' : 'Sign in'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: Divider(color: colors.outline)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Text(
+                      'OR',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: colors.onSurfaceVariant,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ),
+                  Expanded(child: Divider(color: colors.outline)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              GoogleAuthButton(
+                label: 'Sign in with Google',
+                busy: _googleBusy,
+                onPressed: _working ? null : _googleSignIn,
+              ),
+              if (_googleBusy)
+                Center(
+                  child: TextButton(
+                    onPressed: _cancelGoogle,
+                    child: const Text('Cancel Google sign-in'),
+                  ),
+                ),
+              const SizedBox(height: 4),
+              Center(
+                child: TextButton(
+                  onPressed: _working ? null : () => context.push('/register'),
                   style: TextButton.styleFrom(
                     minimumSize: const Size(0, 32),
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                   ),
-                  child: const Text('Create one'),
-                ),
-              ],
-            ),
-            if (showSchool) ...[
-              const SizedBox(height: 22),
-              Text(
-                'Mati School of Arts and Trades',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: colors.onSurfaceVariant,
-                  fontSize: 11,
+                  child: const Text('Create an account'),
                 ),
               ),
+              const SizedBox(height: 12),
+              Divider(height: 1, color: colors.outline),
+              const SizedBox(height: 10),
+              LegalConsentLine(
+                onTerms: () => context.push('/legal/terms'),
+                onPrivacy: () => context.push('/legal/privacy'),
+              ),
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -550,9 +542,7 @@ class _FieldLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-      fontSize: 12,
-      fontWeight: FontWeight.w600,
-    ),
+    style: Theme.of(context).textTheme.labelLarge
+        ?.copyWith(fontSize: 12, fontWeight: FontWeight.w600),
   );
 }

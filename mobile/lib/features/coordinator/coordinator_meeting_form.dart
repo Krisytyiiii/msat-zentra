@@ -9,6 +9,8 @@ import '../../core/save_tasks.dart';
 import '../../core/session.dart';
 import '../../design/desk_theme.dart';
 import '../../design/overview_theme.dart';
+import '../../design/header_chrome.dart';
+import '../../design/desk_backdrop.dart';
 import '../../design/status_palette.dart';
 import '../../shared/user_messages.dart';
 import '../../shared/models.dart';
@@ -44,7 +46,9 @@ class CoordinatorMeetingPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detail = ref.watch(coordinatorCaseProvider(caseId));
-    final title = meetingId == null ? 'Book parent meeting' : 'Reschedule meeting';
+    final title = meetingId == null
+        ? 'Book parent meeting'
+        : 'Reschedule meeting';
     return Theme(
       data: overviewScreenTheme(Theme.of(context)),
       child: detail.when(
@@ -64,17 +68,14 @@ class CoordinatorMeetingPage extends ConsumerWidget {
         data: (data) {
           final meeting = meetingId == null
               ? null
-              : data.meetings
-                    .where((item) => item.id == meetingId)
-                    .firstOrNull;
+              : data.meetings.where((item) => item.id == meetingId).firstOrNull;
           if (meetingId != null && meeting == null) {
             return _shell(
               context,
               title,
               ErrorView(
                 message: 'That meeting is no longer available.',
-                onRetry: () =>
-                    ref.invalidate(coordinatorCaseProvider(caseId)),
+                onRetry: () => ref.invalidate(coordinatorCaseProvider(caseId)),
               ),
             );
           }
@@ -101,20 +102,17 @@ PreferredSizeWidget _meetingAppBar(
   BuildContext context,
   String title, {
   VoidCallback? onBack,
-}) => AppBar(
+}) => zDetailAppBar(
+  context,
   backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-  surfaceTintColor: Colors.transparent,
-  scrolledUnderElevation: 0,
-  shape: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outline)),
-  centerTitle: true,
-  leadingWidth: 64,
+  title: Text(title),
   leading: ZBackButton(
     icon: const Icon(Icons.chevron_left),
     tooltip: 'Back',
     padding: EdgeInsets.zero,
+    branded: true,
     onPressed: onBack ?? () => Navigator.maybePop(context),
   ),
-  title: Text(title),
 );
 
 /// The source of the client-side meeting lock, in desk language. Mirrors the
@@ -342,9 +340,8 @@ class _MeetingFormState extends ConsumerState<CoordinatorMeetingForm> {
     if (widget.detail.lrn.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: widget.detail.lrn));
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('LRN copied.')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('LRN copied.')));
   }
 
   @override
@@ -375,324 +372,349 @@ class _MeetingFormState extends ConsumerState<CoordinatorMeetingForm> {
               title,
               onBack: _busy ? null : _close,
             ),
-            body: Column(
-              children: [
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 760),
-                child: Form(
-                  key: _form,
-                  onChanged: () => setState(() => _dirty = true),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(12, 16, 12, 32),
-                    children: [
-                      ZContentHeader(
-                        title: widget.outcome
-                            ? 'Meeting outcome'
-                            : 'Meeting details',
-                        icon: LucideIcons.calendarClock,
-                        description: widget.outcome
-                            ? 'Record attendance, minutes and the logbook reference for this parent meeting.'
-                            : widget.meeting == null
-                            ? 'Set the parent meeting schedule and venue. Times use Philippine time.'
-                            : 'Move the booked parent meeting to a new date, time or venue.',
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          if (scope != null && scope.schoolYearName.isNotEmpty)
-                            ZScopePill(
-                              text: scope.schoolYearName,
-                              kind: ScopePillKind.schoolYear,
-                              compact: true,
-                            ),
-                          if (scope?.termNumber != null)
-                            ZScopePill(
-                              text: 'Term ${scope!.termNumber}',
-                              kind: ScopePillKind.term,
-                              compact: true,
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      StudentIdentityCard(
-                        name: detail.student.isEmpty
-                            ? 'ADM case'
-                            : detail.student,
-                        lrn: detail.lrn,
-                        subtitle: 'Parent meeting · ${admLabel(detail.stage)}',
-                        onCopyLrn: _copyLrn,
-                        meta: [
-                          if (detail.grade.isNotEmpty)
-                            ZScopePill(
-                              text: detail.grade,
-                              kind: ScopePillKind.grade,
-                              compact: true,
-                            ),
-                          ZStatusPill(
-                            text: detail.status.label,
-                            tone: admCaseStatusTone(detail.status.key),
-                          ),
-                        ],
-                      ),
-                      if (widget.meeting != null) ...[
-                        const SizedBox(height: 12),
-                        _currentMeetingCard(context),
-                      ],
-                      if (!widget.outcome) ...[
-                        const StudentSectionHeader(
-                          icon: LucideIcons.calendarDays,
-                          title: 'Schedule',
-                        ),
-                        StudentSectionCard(
-                          padded: true,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+            body: ZDeskBackdrop(
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: Form(
+                          key: _form,
+                          onChanged: () => setState(() => _dirty = true),
+                          child: ListView(
+                            padding: const EdgeInsets.fromLTRB(12, 16, 12, 32),
                             children: [
-                              InkWell(
-                                onTap: _busy ? null : _pickTime,
-                                borderRadius: BorderRadius.circular(12),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 11,
+                              ZContentHeader(
+                                title: widget.outcome
+                                    ? 'Meeting outcome'
+                                    : 'Meeting details',
+                                icon: LucideIcons.calendarClock,
+                                description: widget.outcome
+                                    ? 'Record attendance, minutes and the logbook reference for this parent meeting.'
+                                    : widget.meeting == null
+                                    ? 'Set the parent meeting schedule and venue. Times use Philippine time.'
+                                    : 'Move the booked parent meeting to a new date, time or venue.',
+                              ),
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  if (scope != null &&
+                                      scope.schoolYearName.isNotEmpty)
+                                    ZScopePill(
+                                      text: scope.schoolYearName,
+                                      kind: ScopePillKind.schoolYear,
+                                      compact: true,
+                                    ),
+                                  if (scope?.termNumber != null)
+                                    ZScopePill(
+                                      text: 'Term ${scope!.termNumber}',
+                                      kind: ScopePillKind.term,
+                                      compact: true,
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                              StudentIdentityCard(
+                                name: detail.student.isEmpty
+                                    ? 'ADM case'
+                                    : detail.student,
+                                lrn: detail.lrn,
+                                subtitle:
+                                    'Parent meeting · ${admLabel(detail.stage)}',
+                                onCopyLrn: _copyLrn,
+                                meta: [
+                                  if (detail.grade.isNotEmpty)
+                                    ZScopePill(
+                                      text: detail.grade,
+                                      kind: ScopePillKind.grade,
+                                      compact: true,
+                                    ),
+                                  ZStatusPill(
+                                    text: detail.status.label,
+                                    tone: admCaseStatusTone(detail.status.key),
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: zSoft(context),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: zLine(context)),
-                                  ),
-                                  child: Row(
+                                ],
+                              ),
+                              if (widget.meeting != null) ...[
+                                const SizedBox(height: 12),
+                                _currentMeetingCard(context),
+                              ],
+                              if (!widget.outcome) ...[
+                                const StudentSectionHeader(
+                                  icon: LucideIcons.calendarDays,
+                                  title: 'Schedule',
+                                ),
+                                StudentSectionCard(
+                                  padded: true,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
                                     children: [
-                                      Icon(
-                                        LucideIcons.calendarDays,
-                                        size: 18,
-                                        color: zMutedInk(context),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          '${DateFormat('MMM d, y · h:mm a').format(_date)} PHT',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: zInk(context),
+                                      InkWell(
+                                        onTap: _busy ? null : _pickTime,
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 11,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: zSoft(context),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                            border: Border.all(
+                                              color: zLine(context),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                LucideIcons.calendarDays,
+                                                size: 18,
+                                                color: zMutedInk(context),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Text(
+                                                  '${DateFormat('MMM d, y · h:mm a').format(_date)} PHT',
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: zInk(context),
+                                                  ),
+                                                ),
+                                              ),
+                                              Icon(
+                                                Icons.chevron_right,
+                                                size: 18,
+                                                color: zMutedInk(context),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ),
-                                      Icon(
-                                        Icons.chevron_right,
-                                        size: 18,
-                                        color: zMutedInk(context),
+                                      const SizedBox(height: 12),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: zSoft(context),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                          border: Border.all(
+                                            color: zLine(context),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              LucideIcons.mapPin,
+                                              size: 18,
+                                              color: zMutedInk(context),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: DropdownButtonHideUnderline(
+                                                child: DropdownButton<String>(
+                                                  value: _venue,
+                                                  isExpanded: true,
+                                                  isDense: true,
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                  dropdownColor: zCard(context),
+                                                  icon: Icon(
+                                                    LucideIcons.chevronDown,
+                                                    size: 16,
+                                                    color: zMutedInk(context),
+                                                  ),
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: zInk(context),
+                                                  ),
+                                                  items: const [
+                                                    DropdownMenuItem(
+                                                      value: 'school',
+                                                      child: Text('In school'),
+                                                    ),
+                                                    DropdownMenuItem(
+                                                      value: 'home',
+                                                      child: Text(
+                                                        'Home visitation',
+                                                      ),
+                                                    ),
+                                                  ],
+                                                  onChanged: _busy
+                                                      ? null
+                                                      : (v) => setState(() {
+                                                          _venue = v!;
+                                                          _dirty = true;
+                                                        }),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 12),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
+                                const StudentSectionHeader(
+                                  icon: LucideIcons.notebookPen,
+                                  title: 'Logbook',
                                 ),
-                                decoration: BoxDecoration(
-                                  color: zSoft(context),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: zLine(context)),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      LucideIcons.mapPin,
-                                      size: 18,
-                                      color: zMutedInk(context),
+                                StudentSectionCard(
+                                  padded: true,
+                                  child: TextFormField(
+                                    controller: _logbook,
+                                    enabled: !_busy,
+                                    maxLength: 200,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Attendance logbook reference',
+                                      border: OutlineInputBorder(),
                                     ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: DropdownButtonHideUnderline(
-                                        child: DropdownButton<String>(
-                                          value: _venue,
-                                          isExpanded: true,
-                                          isDense: true,
-                                          borderRadius: BorderRadius.circular(12),
-                                          dropdownColor: zCard(context),
-                                          icon: Icon(
-                                            LucideIcons.chevronDown,
-                                            size: 16,
-                                            color: zMutedInk(context),
+                                    validator: (v) =>
+                                        widget.outcome &&
+                                            _attended &&
+                                            (v?.trim().isEmpty ?? true)
+                                        ? 'Enter the attendance logbook reference.'
+                                        : null,
+                                  ),
+                                ),
+                              ] else ...[
+                                const StudentSectionHeader(
+                                  icon: LucideIcons.clipboardCheck,
+                                  title: 'Attendance',
+                                ),
+                                StudentSectionCard(
+                                  padded: true,
+                                  child: Material(
+                                    type: MaterialType.transparency,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        SwitchListTile(
+                                          contentPadding: EdgeInsets.zero,
+                                          title: const Text(
+                                            'Parent / guardian attended',
+                                            style: TextStyle(fontSize: 13),
                                           ),
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: zInk(context),
-                                          ),
-                                          items: const [
-                                            DropdownMenuItem(
-                                              value: 'school',
-                                              child: Text('In school'),
-                                            ),
-                                            DropdownMenuItem(
-                                              value: 'home',
-                                              child: Text('Home visitation'),
-                                            ),
-                                          ],
+                                          value: _attended,
                                           onChanged: _busy
                                               ? null
                                               : (v) => setState(() {
-                                                  _venue = v!;
+                                                  _attended = v;
                                                   _dirty = true;
                                                 }),
                                         ),
-                                      ),
+                                        if (!_attended)
+                                          Container(
+                                            margin: const EdgeInsets.only(
+                                              bottom: 12,
+                                            ),
+                                            padding: const EdgeInsets.all(10),
+                                            decoration: BoxDecoration(
+                                              color: zWash(
+                                                context,
+                                                const Color(0xFFFFFAEF),
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            child: Text(
+                                              'After recording the no-show, reschedule this meeting with Home visitation as the venue.',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                height: 1.4,
+                                                color: zMutedInk(context),
+                                              ),
+                                            ),
+                                          ),
+                                        TextFormField(
+                                          controller: _minutes,
+                                          enabled: !_busy,
+                                          minLines: 4,
+                                          maxLines: 8,
+                                          maxLength: 5000,
+                                          decoration: const InputDecoration(
+                                            labelText:
+                                                'Minutes / outcome notes',
+                                            border: OutlineInputBorder(),
+                                          ),
+                                          validator: (v) =>
+                                              _attended &&
+                                                  (v?.trim().isEmpty ?? true)
+                                              ? 'Record the meeting minutes.'
+                                              : null,
+                                        ),
+                                        for (
+                                          var i = 0;
+                                          i < _attendees.length;
+                                          i++
+                                        )
+                                          _attendeeRow(i),
+                                        if (_attendees.length < 20)
+                                          Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: TextButton.icon(
+                                              onPressed: _busy
+                                                  ? null
+                                                  : () => setState(() {
+                                                      _attendees.add((
+                                                        name:
+                                                            TextEditingController(),
+                                                        role: 'parent_guardian',
+                                                      ));
+                                                      _dirty = true;
+                                                    }),
+                                              icon: const Icon(
+                                                Icons.person_add_alt,
+                                                size: 18,
+                                              ),
+                                              label: const Text('Add attendee'),
+                                            ),
+                                          ),
+                                      ],
                                     ),
-                                  ],
+                                  ),
                                 ),
-                              ),
+                                const StudentSectionHeader(
+                                  icon: LucideIcons.notebookPen,
+                                  title: 'Logbook',
+                                ),
+                                StudentSectionCard(
+                                  padded: true,
+                                  child: TextFormField(
+                                    controller: _logbook,
+                                    enabled: !_busy,
+                                    maxLength: 200,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Attendance logbook reference',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    validator: (v) =>
+                                        widget.outcome &&
+                                            _attended &&
+                                            (v?.trim().isEmpty ?? true)
+                                        ? 'Enter the attendance logbook reference.'
+                                        : null,
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
-                        const StudentSectionHeader(
-                          icon: LucideIcons.notebookPen,
-                          title: 'Logbook',
-                        ),
-                        StudentSectionCard(
-                          padded: true,
-                          child: TextFormField(
-                            controller: _logbook,
-                            enabled: !_busy,
-                            maxLength: 200,
-                            decoration: const InputDecoration(
-                              labelText: 'Attendance logbook reference',
-                              border: OutlineInputBorder(),
-                            ),
-                            validator: (v) =>
-                                widget.outcome &&
-                                    _attended &&
-                                    (v?.trim().isEmpty ?? true)
-                                ? 'Enter the attendance logbook reference.'
-                                : null,
-                          ),
-                        ),
-                      ] else ...[
-                        const StudentSectionHeader(
-                          icon: LucideIcons.clipboardCheck,
-                          title: 'Attendance',
-                        ),
-                        StudentSectionCard(
-                          padded: true,
-                          child: Material(
-                            type: MaterialType.transparency,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                SwitchListTile(
-                                contentPadding: EdgeInsets.zero,
-                                title: const Text(
-                                  'Parent / guardian attended',
-                                  style: TextStyle(fontSize: 13),
-                                ),
-                                value: _attended,
-                                onChanged: _busy
-                                    ? null
-                                    : (v) => setState(() {
-                                        _attended = v;
-                                        _dirty = true;
-                                      }),
-                              ),
-                              if (!_attended)
-                                Container(
-                                  margin: const EdgeInsets.only(bottom: 12),
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: zWash(
-                                      context,
-                                      const Color(0xFFFFFAEF),
-                                    ),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Text(
-                                    'After recording the no-show, reschedule this meeting with Home visitation as the venue.',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      height: 1.4,
-                                      color: zMutedInk(context),
-                                    ),
-                                  ),
-                                ),
-                              TextFormField(
-                                controller: _minutes,
-                                enabled: !_busy,
-                                minLines: 4,
-                                maxLines: 8,
-                                maxLength: 5000,
-                                decoration: const InputDecoration(
-                                  labelText: 'Minutes / outcome notes',
-                                  border: OutlineInputBorder(),
-                                ),
-                                validator: (v) =>
-                                    _attended &&
-                                        (v?.trim().isEmpty ?? true)
-                                    ? 'Record the meeting minutes.'
-                                    : null,
-                              ),
-                              for (var i = 0; i < _attendees.length; i++)
-                                _attendeeRow(i),
-                              if (_attendees.length < 20)
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: TextButton.icon(
-                                    onPressed: _busy
-                                        ? null
-                                        : () => setState(() {
-                                            _attendees.add((
-                                              name: TextEditingController(),
-                                              role: 'parent_guardian',
-                                            ));
-                                            _dirty = true;
-                                          }),
-                                    icon: const Icon(
-                                      Icons.person_add_alt,
-                                      size: 18,
-                                    ),
-                                    label: const Text('Add attendee'),
-                                  ),
-                                ),
-                            ],
-                            ),
-                          ),
-                        ),
-                        const StudentSectionHeader(
-                          icon: LucideIcons.notebookPen,
-                          title: 'Logbook',
-                        ),
-                        StudentSectionCard(
-                          padded: true,
-                          child: TextFormField(
-                            controller: _logbook,
-                            enabled: !_busy,
-                            maxLength: 200,
-                            decoration: const InputDecoration(
-                              labelText: 'Attendance logbook reference',
-                              border: OutlineInputBorder(),
-                            ),
-                            validator: (v) =>
-                                widget.outcome &&
-                                    _attended &&
-                                    (v?.trim().isEmpty ?? true)
-                                ? 'Enter the attendance logbook reference.'
-                                : null,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
+                      ),
+                    ),
                   ),
                   _footer(context),
                 ],
@@ -700,6 +722,7 @@ class _MeetingFormState extends ConsumerState<CoordinatorMeetingForm> {
             ),
           ),
         ),
+      ),
     );
   }
 
@@ -821,57 +844,57 @@ class _MeetingFormState extends ConsumerState<CoordinatorMeetingForm> {
         border: Border.all(color: zLine(context)),
       ),
       child: Column(
-          children: [
-            TextFormField(
-              controller: attendee.name,
-              enabled: !_busy,
-              maxLength: 100,
-              decoration: const InputDecoration(
-                labelText: 'Attendee name',
-                border: OutlineInputBorder(),
-              ),
-              validator: (v) => (v?.trim().isEmpty ?? true)
-                  ? 'Enter a name or remove this attendee.'
-                  : null,
+        children: [
+          TextFormField(
+            controller: attendee.name,
+            enabled: !_busy,
+            maxLength: 100,
+            decoration: const InputDecoration(
+              labelText: 'Attendee name',
+              border: OutlineInputBorder(),
             ),
-            DropdownButtonFormField<String>(
-              initialValue: roles.contains(attendee.role)
-                  ? attendee.role
-                  : 'other',
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Role',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                for (final role in roles)
-                  DropdownMenuItem(value: role, child: Text(admLabel(role))),
-              ],
-              onChanged: _busy
+            validator: (v) => (v?.trim().isEmpty ?? true)
+                ? 'Enter a name or remove this attendee.'
+                : null,
+          ),
+          DropdownButtonFormField<String>(
+            initialValue: roles.contains(attendee.role)
+                ? attendee.role
+                : 'other',
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Role',
+              border: OutlineInputBorder(),
+            ),
+            items: [
+              for (final role in roles)
+                DropdownMenuItem(value: role, child: Text(admLabel(role))),
+            ],
+            onChanged: _busy
+                ? null
+                : (v) => setState(() {
+                    _attendees[index] = (name: attendee.name, role: v!);
+                    _dirty = true;
+                  }),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: _busy
                   ? null
-                  : (v) => setState(() {
-                      _attendees[index] = (name: attendee.name, role: v!);
+                  : () => setState(() {
+                      // Dispose after the old text field has left the tree.
+                      final removed = _attendees.removeAt(index);
+                      WidgetsBinding.instance.addPostFrameCallback(
+                        (_) => removed.name.dispose(),
+                      );
                       _dirty = true;
                     }),
+              child: const Text('Remove attendee'),
             ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: _busy
-                    ? null
-                    : () => setState(() {
-                        // Dispose after the old text field has left the tree.
-                        final removed = _attendees.removeAt(index);
-                        WidgetsBinding.instance.addPostFrameCallback(
-                          (_) => removed.name.dispose(),
-                        );
-                        _dirty = true;
-                      }),
-                child: const Text('Remove attendee'),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
+      ),
     );
   }
 }

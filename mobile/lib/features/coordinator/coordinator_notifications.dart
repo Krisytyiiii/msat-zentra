@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../design/overview_theme.dart';
+import '../../design/desk_backdrop.dart';
 import '../../shared/widgets.dart';
 
 import '../../core/notifications.dart' show ZNotification, formatBellDate;
@@ -203,152 +204,176 @@ class _InboxState extends ConsumerState<CoordinatorNotificationsPage>
         final inbox = ref.watch(coordinatorInboxProvider);
         Future<void> reload() =>
             ref.refresh(coordinatorInboxProvider.future).then<void>((_) {});
-        return Scaffold(
-          backgroundColor: theme.scaffoldBackgroundColor,
-          appBar: AppBar(
+        // Standalone previews/tests have no GoRouter; keep the old no-pop
+        // behaviour instead of throwing during build.
+        final router = GoRouter.maybeOf(context);
+        return PopScope(
+          // A notification tap can open the inbox with no shell beneath it;
+          // send system back to the coordinator overview instead of exiting.
+          canPop: (router?.canPop() ?? false) && !_busy,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop || _busy || router == null) return;
+            router.go('/coordinator/overview');
+          },
+          child: Scaffold(
             backgroundColor: theme.scaffoldBackgroundColor,
-            surfaceTintColor: Colors.transparent,
-            scrolledUnderElevation: 0,
-            shape: Border(bottom: BorderSide(color: border)),
-            leadingWidth: 64,
-            leading: ZBackButton(
-              tooltip: 'Back',
-              icon: const Icon(Icons.chevron_left),
-              padding: EdgeInsets.zero,
-              onPressed: () => admClose(context, '/coordinator/overview'),
-            ),
-            title: const Text('Notifications'),
-            centerTitle: true,
-            actionsPadding: const EdgeInsets.only(right: 12),
-            actions: [
-              PopupMenuButton<String>(
-                tooltip: 'Actions',
-                style: IconButton.styleFrom(
-                  side: BorderSide(color: border),
-                  minimumSize: const Size(42, 42),
-                  shape: const CircleBorder(),
-                ),
-                icon: const Icon(Icons.more_vert, size: 22),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
-                    value: 'mark-all-read',
-                    child: Text('Mark all read'),
+            appBar: AppBar(
+              backgroundColor: theme.scaffoldBackgroundColor,
+              surfaceTintColor: Colors.transparent,
+              scrolledUnderElevation: 0,
+              flexibleSpace: ZHeaderBackdrop(dark: dark),
+              leadingWidth: 64,
+              leading: ZBackButton(
+                tooltip: 'Back',
+                icon: const Icon(Icons.chevron_left),
+                padding: EdgeInsets.zero,
+                branded: true,
+                onPressed: () => admClose(context, '/coordinator/overview'),
+              ),
+              title: const Text('Notifications'),
+              centerTitle: true,
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: ZHeaderRule(dark: dark, outline: border),
+              ),
+              actionsPadding: const EdgeInsets.only(right: 12),
+              actions: [
+                PopupMenuButton<String>(
+                  tooltip: 'Actions',
+                  style: IconButton.styleFrom(
+                    side: BorderSide(color: border),
+                    minimumSize: const Size(42, 42),
+                    shape: const CircleBorder(),
                   ),
-                ],
-                onSelected: (_) => _read(null),
-              ),
-            ],
-          ),
-          body: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
-            child: inbox.when(
-              loading: () => const ZSkeletonList(),
-              error: (e, _) => ErrorView(
-                message: e,
-                onRetry: () => ref.invalidate(coordinatorInboxProvider),
-              ),
-              data: (rows) {
-                if (rows.isEmpty) {
-                  return ZEmptyPage(
-                    icon: Icons.notifications_outlined,
-                    title: 'No notifications yet',
-                    subtitle:
-                        'ADM referrals, device updates, and meeting reminders appear here.',
-                    onRefresh: reload,
-                  );
-                }
-                return RefreshIndicator(
-                  onRefresh: reload,
-                  child: ListView.separated(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    itemCount: rows.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (_, i) {
-                      final n = rows[i];
-                      return Material(
-                        color: n.isRead
-                            ? surface
-                            : (dark
-                                  ? accent.withValues(alpha: 0.10)
-                                  : const Color(0xFFF3F9FF)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(
-                            color: n.isRead
-                                ? border
-                                : (dark
-                                      ? accent.withValues(alpha: 0.45)
-                                      : const Color(0xFFBFDBFE)),
-                          ),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => _read(n),
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (!n.isRead)
-                                  Container(
-                                    width: 8,
-                                    height: 8,
-                                    margin: const EdgeInsets.only(
-                                      right: 8,
-                                      top: 5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: dark
-                                          ? const Color(0xFF7EB2FF)
-                                          : const Color(0xFF2563EB),
-                                    ),
-                                  ),
-                                Expanded(
-                                  child: Column(
+                  icon: const Icon(Icons.more_vert, size: 22),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'mark-all-read',
+                      child: Text('Mark all read'),
+                    ),
+                  ],
+                  onSelected: (_) => _read(null),
+                ),
+              ],
+            ),
+            body: Stack(
+              children: [
+                const Positioned.fill(
+                  child: ZDeskBackdrop(child: SizedBox.expand()),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
+                  child: inbox.when(
+                    loading: () => const ZSkeletonList(),
+                    error: (e, _) => ErrorView(
+                      message: e,
+                      onRetry: () => ref.invalidate(coordinatorInboxProvider),
+                    ),
+                    data: (rows) {
+                      if (rows.isEmpty) {
+                        return ZEmptyPage(
+                          icon: Icons.notifications_outlined,
+                          title: 'No notifications yet',
+                          subtitle: 'ADM referrals, device updates, and meeting reminders appear here.',
+                          onRefresh: reload,
+                        );
+                      }
+                      return RefreshIndicator(
+                        onRefresh: reload,
+                        child: ListView.separated(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          itemCount: rows.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 8),
+                          itemBuilder: (_, i) {
+                            final n = rows[i];
+                            return Material(
+                              color: n.isRead
+                                  ? surface
+                                  : (dark
+                                        ? accent.withValues(alpha: 0.10)
+                                        : const Color(0xFFF3F9FF)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                side: BorderSide(
+                                  color: n.isRead
+                                      ? border
+                                      : (dark
+                                            ? accent.withValues(alpha: 0.45)
+                                            : const Color(0xFFBFDBFE)),
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () => _read(n),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Row(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        coordinatorNotificationTitle(n),
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: ink,
+                                      if (!n.isRead)
+                                        Container(
+                                          width: 8,
+                                          height: 8,
+                                          margin: const EdgeInsets.only(
+                                            right: 8,
+                                            top: 5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: dark
+                                                ? const Color(0xFF7EB2FF)
+                                                : const Color(0xFF2563EB),
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        n.message,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          height: 1.45,
-                                          color: muted,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        formatBellDate(n.createdAt),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: muted,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              coordinatorNotificationTitle(n),
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: ink,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              n.message,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                height: 1.45,
+                                                color: muted,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              formatBellDate(n.createdAt),
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: muted,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ),
+                                            ),
                                           ],
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
+                              ),
+                            );
+                          },
                         ),
                       );
                     },
                   ),
-                );
-              },
+                ),
+              ],
             ),
           ),
         );

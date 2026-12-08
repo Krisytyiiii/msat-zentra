@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/notifications.dart';
 import '../../core/session.dart';
 import '../../design/overview_theme.dart';
+import '../../design/desk_backdrop.dart';
 import '../../services/portal_service.dart';
 import '../../shared/user_messages.dart';
 import '../../shared/widgets.dart';
@@ -56,11 +57,15 @@ class PortalNotificationsPage extends ConsumerWidget {
               backgroundColor: theme.scaffoldBackgroundColor,
               surfaceTintColor: Colors.transparent,
               scrolledUnderElevation: 0,
-              shape: Border(bottom: BorderSide(color: border)),
+              flexibleSpace: ZHeaderBackdrop(dark: dark),
               leadingWidth: 64,
-              leading: ZBackButton(onPressed: back),
+              leading: ZBackButton(branded: true, onPressed: back),
               title: const Text('Notifications'),
               centerTitle: true,
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: ZHeaderRule(dark: dark, outline: border),
+              ),
               actionsPadding: const EdgeInsets.only(right: 12),
               actions: [
                 PopupMenuButton<String>(
@@ -83,146 +88,153 @@ class PortalNotificationsPage extends ConsumerWidget {
                       await markAllNotificationsRead(ref);
                     } catch (e) {
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(userMessage(e))),
-                        );
+                        ScaffoldMessenger.of(
+                          context,
+                        ).showSnackBar(SnackBar(content: Text(userMessage(e))));
                       }
                     }
                   },
                 ),
               ],
             ),
-            body: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
-              child: inbox.when(
-                loading: () => const ZSkeletonList(),
-                error: (e, _) => ErrorView(
-                  message: e,
-                  onRetry: () => ref.invalidate(notificationsProvider),
+            body: Stack(
+              children: [
+                const Positioned.fill(
+                  child: ZDeskBackdrop(child: SizedBox.expand()),
                 ),
-                data: (items) {
-                  if (items.isEmpty) {
-                    return ZEmptyPage(
-                      icon: Icons.notifications_outlined,
-                      title: 'No notifications yet',
-                      subtitle: resolved == 'parent'
-                          ? 'Updates about your linked learners appear here.'
-                          : 'Grade locks, ADM updates, and guidance sessions appear here.',
-                      onRefresh: reload,
-                    );
-                  }
-                  return RefreshIndicator(
-                    onRefresh: reload,
-                    child: ListView.separated(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      itemCount: items.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) {
-                        final n = items[i];
-                        return Material(
-                          color: n.isRead
-                              ? surface
-                              : (dark
-                                    ? accent.withValues(alpha: 0.10)
-                                    : const Color(0xFFF3F9FF)),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: BorderSide(
-                              color: n.isRead
-                                  ? border
-                                  : (dark
-                                        ? accent.withValues(alpha: 0.45)
-                                        : const Color(0xFFBFDBFE)),
-                            ),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            key: ValueKey('portal-notification-${n.id}'),
-                            onTap: () async {
-                              if (!n.isRead) {
-                                try {
-                                  await markNotificationRead(ref, n.id);
-                                } catch (_) {}
-                              }
-                              if (!context.mounted) return;
-                              final router = GoRouter.of(context);
-                              if (resolved == 'parent') {
-                                final learnerId = learnerNotificationId(n);
-                                if (learnerId != null) {
-                                  selectPortalChild(ref, learnerId);
-                                }
-                              }
-                              final target = portalNotificationTarget(
-                                n,
-                                resolved,
-                              );
-                              if (context.canPop()) Navigator.pop(context);
-                              router.go(target);
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Row(
-                                children: [
-                                  if (!n.isRead)
-                                    Container(
-                                      width: 8,
-                                      height: 8,
-                                      margin: const EdgeInsets.only(
-                                        right: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: dark
-                                            ? const Color(0xFF7EB2FF)
-                                            : const Color(0xFF2563EB),
-                                      ),
-                                    ),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          portalNotificationTitle(n),
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: ink,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          n.message,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            height: 1.45,
-                                            color: muted,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          formatBellDate(n.createdAt),
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: muted,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
+                  child: inbox.when(
+                    loading: () => const ZSkeletonList(),
+                    error: (e, _) => ErrorView(
+                      message: e,
+                      onRetry: () => ref.invalidate(notificationsProvider),
                     ),
-                  );
-                },
-              ),
+                    data: (items) {
+                      if (items.isEmpty) {
+                        return ZEmptyPage(
+                          icon: Icons.notifications_outlined,
+                          title: 'No notifications yet',
+                          subtitle: resolved == 'parent'
+                              ? 'Updates about your linked learners appear here.'
+                              : 'Grade locks, ADM updates, and guidance sessions appear here.',
+                          onRefresh: reload,
+                        );
+                      }
+                      return RefreshIndicator(
+                        onRefresh: reload,
+                        child: ListView.separated(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          itemCount: items.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 8),
+                          itemBuilder: (_, i) {
+                            final n = items[i];
+                            return Material(
+                              color: n.isRead
+                                  ? surface
+                                  : (dark
+                                        ? accent.withValues(alpha: 0.10)
+                                        : const Color(0xFFF3F9FF)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                side: BorderSide(
+                                  color: n.isRead
+                                      ? border
+                                      : (dark
+                                            ? accent.withValues(alpha: 0.45)
+                                            : const Color(0xFFBFDBFE)),
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                key: ValueKey('portal-notification-${n.id}'),
+                                onTap: () async {
+                                  if (!n.isRead) {
+                                    try {
+                                      await markNotificationRead(ref, n.id);
+                                    } catch (_) {}
+                                  }
+                                  if (!context.mounted) return;
+                                  final router = GoRouter.of(context);
+                                  if (resolved == 'parent') {
+                                    final learnerId = learnerNotificationId(n);
+                                    if (learnerId != null) {
+                                      selectPortalChild(ref, learnerId);
+                                    }
+                                  }
+                                  final target = portalNotificationTarget(
+                                    n,
+                                    resolved,
+                                  );
+                                  if (context.canPop()) Navigator.pop(context);
+                                  router.go(target);
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Row(
+                                    children: [
+                                      if (!n.isRead)
+                                        Container(
+                                          width: 8,
+                                          height: 8,
+                                          margin: const EdgeInsets.only(
+                                            right: 8,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: dark
+                                                ? const Color(0xFF7EB2FF)
+                                                : const Color(0xFF2563EB),
+                                          ),
+                                        ),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              portalNotificationTitle(n),
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: ink,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              n.message,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                height: 1.45,
+                                                color: muted,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              formatBellDate(n.createdAt),
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: muted,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
           );
         },

@@ -7,6 +7,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/save_tasks.dart';
 import '../../core/session.dart';
 import '../../design/overview_theme.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 import '../../design/status_palette.dart';
 import '../../shared/user_messages.dart';
 import '../../shared/widgets.dart';
@@ -80,10 +82,7 @@ class _DeviceState extends ConsumerState<CoordinatorDeviceCard> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ZIdentityTile(
-                    name: name,
-                    seed: d.lrn.isEmpty ? d.id : d.lrn,
-                  ),
+                  ZIdentityTile(name: name, seed: d.lrn.isEmpty ? d.id : d.lrn),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -138,10 +137,7 @@ class _DeviceState extends ConsumerState<CoordinatorDeviceCard> {
                       d.returned
                           ? 'Returned ${admDate(d.returnedDate)}'
                           : admDate(d.issuedDate),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: zMutedInk(context),
-                      ),
+                      style: TextStyle(fontSize: 12, color: zMutedInk(context)),
                     ),
                   ),
                 ],
@@ -251,28 +247,27 @@ class _DeviceDetailState extends ConsumerState<CoordinatorDeviceDetailPage> {
     }
     return Theme(
       data: theme,
-      child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        appBar: AppBar(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          shape: Border(bottom: BorderSide(color: zLine(context))),
-          centerTitle: true,
-          leadingWidth: 64,
-          leading: ZBackButton(
-            icon: const Icon(Icons.chevron_left),
-            tooltip: 'Back',
-            padding: EdgeInsets.zero,
-            onPressed: _close,
+      child: ZDeskBackdrop(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: zDetailAppBar(
+            context,
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            title: const Text('Device Details'),
+            leading: ZBackButton(
+              icon: const Icon(Icons.chevron_left),
+              tooltip: 'Back',
+              padding: EdgeInsets.zero,
+              branded: true,
+              onPressed: _close,
+            ),
           ),
-          title: const Text('Device Details'),
-        ),
-        body: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: body,
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: body,
+            ),
           ),
         ),
       ),
@@ -305,7 +300,9 @@ class _DeviceDetailState extends ConsumerState<CoordinatorDeviceDetailPage> {
                 decoration: BoxDecoration(
                   color: zWash(context, const Color(0xFFEAF2FF)),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: zWash(context, const Color(0xFFD4E4FF))),
+                  border: Border.all(
+                    color: zWash(context, const Color(0xFFD4E4FF)),
+                  ),
                 ),
                 child: Icon(
                   LucideIcons.tablet,
@@ -502,8 +499,7 @@ class _DeviceDetailState extends ConsumerState<CoordinatorDeviceDetailPage> {
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: zLift(context, const Color(0xFF2563EB)),
-              foregroundColor:
-                  Theme.of(context).brightness == Brightness.dark
+              foregroundColor: Theme.of(context).brightness == Brightness.dark
                   ? const Color(0xFF06101F)
                   : Colors.white,
               minimumSize: const Size.fromHeight(48),
@@ -557,10 +553,7 @@ class _DeviceStatTile extends StatelessWidget {
           child: Icon(icon, size: 15, color: foreground),
         ),
         const SizedBox(height: 8),
-        Text(
-          label,
-          style: TextStyle(fontSize: 11, color: zMutedInk(context)),
-        ),
+        Text(label, style: TextStyle(fontSize: 11, color: zMutedInk(context))),
         const SizedBox(height: 2),
         Text(
           value,
@@ -587,10 +580,7 @@ class _DeviceInfoRow extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(
-        label,
-        style: TextStyle(fontSize: 12, color: zMutedInk(context)),
-      ),
+      Text(label, style: TextStyle(fontSize: 12, color: zMutedInk(context))),
       const SizedBox(width: 12),
       Expanded(
         child: Text(
@@ -672,151 +662,149 @@ class _IssueState extends ConsumerState<CoordinatorIssueDevicePage> {
     final query = (desk: 'deviceCandidates', page: 1, q: _q, filter: '');
     return Theme(
       data: theme,
-      child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        appBar: AppBar(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          shape: Border(bottom: BorderSide(color: zLine(context))),
-          centerTitle: true,
-          leadingWidth: 64,
-          leading: ZBackButton(
-            icon: const Icon(Icons.chevron_left),
-            tooltip: 'Back',
-            padding: EdgeInsets.zero,
-            onPressed: _close,
+      child: ZDeskBackdrop(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: zDetailAppBar(
+            context,
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            title: const Text('Issue Device'),
+            leading: ZBackButton(
+              icon: const Icon(Icons.chevron_left),
+              tooltip: 'Back',
+              padding: EdgeInsets.zero,
+              branded: true,
+              onPressed: _close,
+            ),
           ),
-          title: const Text('Issue Device'),
-        ),
-        body: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 16, 12, 32),
-              children: [
-                const ZContentHeader(
-                  title: 'Choose approved learner',
-                  icon: LucideIcons.tablet,
-                  description: 'Only principal-approved learners without an issued device can be selected.',
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    if (scope != null && scope.schoolYearName.isNotEmpty)
-                      ZScopePill(
-                        text: scope.schoolYearName,
-                        kind: ScopePillKind.schoolYear,
-                        compact: true,
-                      ),
-                    if (scope?.termNumber != null)
-                      ZScopePill(
-                        text: 'Term ${scope!.termNumber}',
-                        kind: ScopePillKind.term,
-                        compact: true,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 40,
-                  child: TextField(
-                    controller: _search,
-                    textAlignVertical: TextAlignVertical.center,
-                    textInputAction: TextInputAction.search,
-                    style: const TextStyle(fontSize: 12),
-                    decoration: InputDecoration(
-                      hintText: 'Search learner or LRN',
-                      prefixIcon: const Icon(Icons.search, size: 20),
-                      suffixIcon: _search.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Clear search',
-                              icon: const Icon(Icons.close, size: 16),
-                              onPressed: () => setState(() {
-                                _search.clear();
-                                _q = '';
-                              }),
-                            ),
-                      suffixIconConstraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
-                      ),
-                      isDense: true,
-                      filled: true,
-                      fillColor: theme.colorScheme.surfaceContainerLow,
-                      contentPadding: const EdgeInsets.symmetric(
-                        vertical: 8,
-                        horizontal: 16,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(999),
-                        borderSide: BorderSide(
-                          color: theme.colorScheme.outlineVariant,
-                        ),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(999),
-                        borderSide: BorderSide(
-                          color: theme.colorScheme.outlineVariant,
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(999),
-                        borderSide: BorderSide(
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                    onChanged: (text) => setState(() {
-                      _q = text.trim();
-                    }),
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(12, 16, 12, 32),
+                children: [
+                  const ZContentHeader(
+                    title: 'Choose approved learner',
+                    icon: LucideIcons.tablet,
+                    description: 'Only principal-approved learners without an issued device can be selected.',
                   ),
-                ),
-                const SizedBox(height: 12),
-                AdmAsync(
-                  value: ref.watch(coordinatorListProvider(query)),
-                  retry: () => ref.invalidate(coordinatorListProvider(query)),
-                  builder: (data) {
-                    final candidates = data.rows
-                        .where(
-                          (row) =>
-                              row.devicesIssued == 0 &&
-                              row.approvedBy.isNotEmpty,
-                        )
-                        .toList(growable: false);
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          'Showing ${candidates.length} ${candidates.length == 1 ? 'learner' : 'learners'}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: zMutedInk(context),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      if (scope != null && scope.schoolYearName.isNotEmpty)
+                        ZScopePill(
+                          text: scope.schoolYearName,
+                          kind: ScopePillKind.schoolYear,
+                          compact: true,
+                        ),
+                      if (scope?.termNumber != null)
+                        ZScopePill(
+                          text: 'Term ${scope!.termNumber}',
+                          kind: ScopePillKind.term,
+                          compact: true,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 40,
+                    child: TextField(
+                      controller: _search,
+                      textAlignVertical: TextAlignVertical.center,
+                      textInputAction: TextInputAction.search,
+                      style: const TextStyle(fontSize: 12),
+                      decoration: InputDecoration(
+                        hintText: 'Search learner or LRN',
+                        prefixIcon: const Icon(Icons.search, size: 20),
+                        suffixIcon: _search.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Clear search',
+                                icon: const Icon(Icons.close, size: 16),
+                                onPressed: () => setState(() {
+                                  _search.clear();
+                                  _q = '';
+                                }),
+                              ),
+                        suffixIconConstraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
+                        isDense: true,
+                        filled: true,
+                        fillColor: theme.colorScheme.surfaceContainerLow,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 8,
+                          horizontal: 16,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.outlineVariant,
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        if (candidates.isEmpty)
-                          const ZEmpty(
-                            icon: LucideIcons.users,
-                            title: 'No approved learners found',
-                            subtitle:
-                                'Approved learners without an issued device appear here.',
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.outlineVariant,
                           ),
-                        for (final row in candidates)
-                          _LearnerCandidateCard(
-                            key: ValueKey('device-candidate-${row.id}'),
-                            row: row,
-                            onTap: () => _pick(row),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.primary,
                           ),
-                      ],
-                    );
-                  },
-                ),
-              ],
+                        ),
+                      ),
+                      onChanged: (text) => setState(() {
+                        _q = text.trim();
+                      }),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  AdmAsync(
+                    value: ref.watch(coordinatorListProvider(query)),
+                    retry: () => ref.invalidate(coordinatorListProvider(query)),
+                    builder: (data) {
+                      final candidates = data.rows
+                          .where(
+                            (row) =>
+                                row.devicesIssued == 0 &&
+                                row.approvedBy.isNotEmpty,
+                          )
+                          .toList(growable: false);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Showing ${candidates.length} ${candidates.length == 1 ? 'learner' : 'learners'}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: zMutedInk(context),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          if (candidates.isEmpty)
+                            const ZEmpty(
+                              icon: LucideIcons.users,
+                              title: 'No approved learners found',
+                              subtitle: 'Approved learners without an issued device appear here.',
+                            ),
+                          for (final row in candidates)
+                            _LearnerCandidateCard(
+                              key: ValueKey('device-candidate-${row.id}'),
+                              row: row,
+                              onTap: () => _pick(row),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -871,9 +859,8 @@ class _IssueDeviceFormState extends ConsumerState<CoordinatorIssueDeviceForm> {
     if (lrn.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: lrn));
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('LRN copied.')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('LRN copied.')));
   }
 
   Future<void> _save() async {
@@ -955,190 +942,189 @@ class _IssueDeviceFormState extends ConsumerState<CoordinatorIssueDeviceForm> {
           },
           child: Scaffold(
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-            appBar: AppBar(
+            appBar: zDetailAppBar(
+              context,
               backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-              surfaceTintColor: Colors.transparent,
-              scrolledUnderElevation: 0,
-              shape: Border(bottom: BorderSide(color: zLine(context))),
-              centerTitle: true,
-              leadingWidth: 64,
+              title: const Text('Issue device'),
               leading: ZBackButton(
                 icon: const Icon(Icons.chevron_left),
                 tooltip: 'Back',
                 padding: EdgeInsets.zero,
+                branded: true,
                 onPressed: _busy ? null : _close,
               ),
-              title: const Text('Issue device'),
             ),
-            body: Column(
-              children: [
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 760),
-                      child: Form(
-                        key: _form,
-                        onChanged: () => setState(() => _dirty = true),
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(12, 16, 12, 32),
-                          children: [
-                            const ZContentHeader(
-                              title: 'Issue device',
-                              icon: LucideIcons.tablet,
-                              description:
-                                  'Record the device type, serial number and condition before handing it to the learner.',
-                            ),
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                if (scope != null &&
-                                    scope.schoolYearName.isNotEmpty)
-                                  ZScopePill(
-                                    text: scope.schoolYearName,
-                                    kind: ScopePillKind.schoolYear,
-                                    compact: true,
-                                  ),
-                                if (scope?.termNumber != null)
-                                  ZScopePill(
-                                    text: 'Term ${scope!.termNumber}',
-                                    kind: ScopePillKind.term,
-                                    compact: true,
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            StudentIdentityCard(
-                              name: row.student.isEmpty
-                                  ? 'ADM case'
-                                  : row.student,
-                              lrn: row.lrn,
-                              subtitle:
-                                  'ADM device issuance · ${admLabel(row.stage)}',
-                              onCopyLrn: _copyLrn,
-                              meta: [
-                                if (row.grade.isNotEmpty)
-                                  ZScopePill(
-                                    text: row.grade,
-                                    kind: ScopePillKind.grade,
-                                    compact: true,
-                                  ),
-                                ZStatusPill(
-                                  text: row.status.label,
-                                  tone: admCaseStatusTone(row.status.key),
-                                ),
-                              ],
-                            ),
-                            const StudentSectionHeader(
-                              icon: LucideIcons.tablet,
-                              title: 'Device details',
-                            ),
-                            StudentSectionCard(
-                              padded: true,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
+            body: ZDeskBackdrop(
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: Form(
+                          key: _form,
+                          onChanged: () => setState(() => _dirty = true),
+                          child: ListView(
+                            padding: const EdgeInsets.fromLTRB(12, 16, 12, 32),
+                            children: [
+                              const ZContentHeader(
+                                title: 'Issue device',
+                                icon: LucideIcons.tablet,
+                                description: 'Record the device type, serial number and condition before handing it to the learner.',
+                              ),
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
                                 children: [
-                                  TextFormField(
-                                    key: const ValueKey('issue-device-type'),
-                                    controller: _type,
-                                    enabled: !_busy,
-                                    maxLength: 120,
-                                    textInputAction: TextInputAction.next,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Device type',
-                                      hintText:
-                                          'Learning tablet · 10.1" Android 14, 64GB',
-                                      border: OutlineInputBorder(),
+                                  if (scope != null &&
+                                      scope.schoolYearName.isNotEmpty)
+                                    ZScopePill(
+                                      text: scope.schoolYearName,
+                                      kind: ScopePillKind.schoolYear,
+                                      compact: true,
                                     ),
-                                    validator: (value) =>
-                                        _required(value, 'device type'),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  TextFormField(
-                                    key: const ValueKey('issue-device-serial'),
-                                    controller: _serial,
-                                    enabled: !_busy,
-                                    maxLength: 120,
-                                    textCapitalization:
-                                        TextCapitalization.characters,
-                                    textInputAction: TextInputAction.next,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Serial number',
-                                      hintText: 'Printed on the device label',
-                                      border: OutlineInputBorder(),
+                                  if (scope?.termNumber != null)
+                                    ZScopePill(
+                                      text: 'Term ${scope!.termNumber}',
+                                      kind: ScopePillKind.term,
+                                      compact: true,
                                     ),
-                                    validator: (value) =>
-                                        _required(value, 'serial number'),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  TextFormField(
-                                    key: const ValueKey('issue-device-notes'),
-                                    controller: _notes,
-                                    enabled: !_busy,
-                                    minLines: 3,
-                                    maxLines: 5,
-                                    maxLength: 1000,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Condition notes (optional)',
-                                      hintText:
-                                          'Scratches, missing accessories, screen condition…',
-                                      border: OutlineInputBorder(),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                              StudentIdentityCard(
+                                name: row.student.isEmpty
+                                    ? 'ADM case'
+                                    : row.student,
+                                lrn: row.lrn,
+                                subtitle:
+                                    'ADM device issuance · ${admLabel(row.stage)}',
+                                onCopyLrn: _copyLrn,
+                                meta: [
+                                  if (row.grade.isNotEmpty)
+                                    ZScopePill(
+                                      text: row.grade,
+                                      kind: ScopePillKind.grade,
+                                      compact: true,
                                     ),
+                                  ZStatusPill(
+                                    text: row.status.label,
+                                    tone: admCaseStatusTone(row.status.key),
                                   ),
                                 ],
                               ),
-                            ),
-                            const SizedBox(height: 12),
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: zWash(
-                                  context,
-                                  const Color(0xFFEAF2FF),
-                                ),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: zWash(
-                                    context,
-                                    const Color(0xFFD4E4FF),
-                                  ),
-                                ),
+                              const StudentSectionHeader(
+                                icon: LucideIcons.tablet,
+                                title: 'Device details',
                               ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(
-                                    LucideIcons.info,
-                                    size: 16,
-                                    color: zLift(
-                                      context,
-                                      const Color(0xFF2563EB),
+                              StudentSectionCard(
+                                padded: true,
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    TextFormField(
+                                      key: const ValueKey('issue-device-type'),
+                                      controller: _type,
+                                      enabled: !_busy,
+                                      maxLength: 120,
+                                      textInputAction: TextInputAction.next,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Device type',
+                                        hintText: 'Learning tablet · 10.1" Android 14, 64GB',
+                                        border: OutlineInputBorder(),
+                                      ),
+                                      validator: (value) =>
+                                          _required(value, 'device type'),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'The issue date is recorded automatically. A learner can hold one device at a time.',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        height: 1.4,
-                                        color: zMutedInk(context),
+                                    const SizedBox(height: 4),
+                                    TextFormField(
+                                      key: const ValueKey(
+                                        'issue-device-serial',
+                                      ),
+                                      controller: _serial,
+                                      enabled: !_busy,
+                                      maxLength: 120,
+                                      textCapitalization:
+                                          TextCapitalization.characters,
+                                      textInputAction: TextInputAction.next,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Serial number',
+                                        hintText: 'Printed on the device label',
+                                        border: OutlineInputBorder(),
+                                      ),
+                                      validator: (value) =>
+                                          _required(value, 'serial number'),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    TextFormField(
+                                      key: const ValueKey('issue-device-notes'),
+                                      controller: _notes,
+                                      enabled: !_busy,
+                                      minLines: 3,
+                                      maxLines: 5,
+                                      maxLength: 1000,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Condition notes (optional)',
+                                        hintText: 'Scratches, missing accessories, screen condition…',
+                                        border: OutlineInputBorder(),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: zWash(
+                                    context,
+                                    const Color(0xFFEAF2FF),
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: zWash(
+                                      context,
+                                      const Color(0xFFD4E4FF),
+                                    ),
+                                  ),
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(
+                                      LucideIcons.info,
+                                      size: 16,
+                                      color: zLift(
+                                        context,
+                                        const Color(0xFF2563EB),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'The issue date is recorded automatically. A learner can hold one device at a time.',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          height: 1.4,
+                                          color: zMutedInk(context),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                _footer(context),
-              ],
+                  _footer(context),
+                ],
+              ),
             ),
           ),
         ),
@@ -1297,10 +1283,7 @@ class _LearnerCandidateCard extends StatelessWidget {
                       available
                           ? 'Ready to issue a device'
                           : 'A device is already recorded',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: zMutedInk(context),
-                      ),
+                      style: TextStyle(fontSize: 12, color: zMutedInk(context)),
                     ),
                   ),
                   if (available)

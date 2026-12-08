@@ -10,6 +10,7 @@ import '../../shared/widgets.dart';
 import '../../shared/identity_tile.dart';
 import '../../design/status_palette.dart';
 import '../../design/desk_theme.dart';
+import '../../design/card_chrome.dart';
 
 const admStageOrder = {
   'anecdotal': 1,
@@ -420,58 +421,60 @@ class AdmCaseDetails extends StatelessWidget {
       ),
     );
     return ColoredBox(
-      color: zCard(context),
+      color: Colors.transparent,
       child: DefaultTextStyle(
         style: TextStyle(fontSize: 12, height: 1.45, color: zMutedInk(context)),
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ZIdentityTile(
-                  name: name,
-                  seed: (caseData['lrn']?.toString().isNotEmpty ?? false)
-                      ? caseData['lrn'].toString()
-                      : name,
-                  size: 46,
-                  fontSize: 15,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name.isEmpty ? 'ADM case' : name,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: zInk(context),
+            ZBrandIdentityPanel(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ZIdentityTile(
+                    name: name,
+                    seed: (caseData['lrn']?.toString().isNotEmpty ?? false)
+                        ? caseData['lrn'].toString()
+                        : name,
+                    size: 46,
+                    fontSize: 15,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name.isEmpty ? 'ADM case' : name,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: zInk(context),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      ZStatusPill(
-                        text: approved ? 'Approved' : 'Pending',
-                        tone: approved ? StatusTone.green : StatusTone.amber,
-                      ),
-                      const SizedBox(height: 4),
-                      Text('LRN ${caseData['lrn'] ?? '—'}'),
-                    ],
+                        const SizedBox(height: 4),
+                        ZStatusPill(
+                          text: approved ? 'Approved' : 'Pending',
+                          tone: approved ? StatusTone.green : StatusTone.amber,
+                        ),
+                        const SizedBox(height: 4),
+                        Text('LRN ${caseData['lrn'] ?? '—'}'),
+                      ],
+                    ),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Close ADM details',
-                  style: IconButton.styleFrom(
-                    foregroundColor: zMutedInk(context),
-                    side: BorderSide(color: zLine(context)),
-                    minimumSize: const Size(42, 42),
-                    shape: const CircleBorder(),
+                  IconButton(
+                    tooltip: 'Close ADM details',
+                    style: IconButton.styleFrom(
+                      foregroundColor: zMutedInk(context),
+                      side: BorderSide(color: zLine(context)),
+                      minimumSize: const Size(42, 42),
+                      shape: const CircleBorder(),
+                    ),
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, size: 20),
                   ),
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close, size: 20),
-                ),
-              ],
+                ],
+              ),
             ),
             Padding(
               padding: EdgeInsets.symmetric(vertical: 12),

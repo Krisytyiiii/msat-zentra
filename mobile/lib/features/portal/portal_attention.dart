@@ -11,7 +11,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/adviser_navigation.dart';
 import '../../design/desk_theme.dart';
+import '../../design/card_chrome.dart';
 import '../../design/status_palette.dart';
+import '../../design/sheet_chrome.dart';
 import '../../shared/models.dart';
 import '../../shared/widgets.dart';
 
@@ -197,19 +199,10 @@ Future<void> showPortalReferralAttention(
   final navigation = ref.read(portalNavigationHiddenProvider.notifier);
   navigation.state = true;
   try {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.55,
-      ),
-      builder: (_) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.55,
-          child: PortalReferralAttentionDetails(referral: referral),
-        ),
-      ),
+    await showZDetailSheet<void>(
+      context,
+      heightFactor: 0.55,
+      builder: (_) => PortalReferralAttentionDetails(referral: referral),
     );
   } finally {
     navigation.state = false;
@@ -228,62 +221,64 @@ class PortalReferralAttentionDetails extends StatelessWidget {
     final session = referral.bookedSession;
     final venue = session?.venue?.trim();
     return ColoredBox(
-      color: zCard(context),
+      color: Colors.transparent,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: zLift(context, const Color(0xFF2563EB)),
-                    borderRadius: BorderRadius.circular(13),
+            ZBrandIdentityPanel(
+              child: Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: zLift(context, const Color(0xFF2563EB)),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(
+                      portalReferralIcon(referral.type),
+                      size: 22,
+                      color: zCard(context),
+                    ),
                   ),
-                  child: Icon(
-                    portalReferralIcon(referral.type),
-                    size: 22,
-                    color: zCard(context),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        referral.typeLabel.trim().isEmpty
-                            ? 'Referral'
-                            : referral.typeLabel,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: zInk(context),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          referral.typeLabel.trim().isEmpty
+                              ? 'Referral'
+                              : referral.typeLabel,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: zInk(context),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 5),
-                      ZStatusPill(
-                        text: portalAttentionStatusLabel(referral.status),
-                        tone: statusTone(referral.status),
-                      ),
-                    ],
+                        const SizedBox(height: 5),
+                        ZStatusPill(
+                          text: portalAttentionStatusLabel(referral.status),
+                          tone: statusTone(referral.status),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Close',
-                  style: IconButton.styleFrom(
-                    foregroundColor: zMutedInk(context),
-                    side: BorderSide(color: zLine(context)),
-                    minimumSize: const Size(42, 42),
-                    shape: const CircleBorder(),
+                  IconButton(
+                    tooltip: 'Close',
+                    style: IconButton.styleFrom(
+                      foregroundColor: zMutedInk(context),
+                      side: BorderSide(color: zLine(context)),
+                      minimumSize: const Size(42, 42),
+                      shape: const CircleBorder(),
+                    ),
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, size: 20),
                   ),
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close, size: 20),
-                ),
-              ],
+                ],
+              ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),

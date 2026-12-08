@@ -25,6 +25,8 @@ import '../../shared/user_messages.dart';
 import '../adviser/schedule_timing.dart';
 import '../home/role_home.dart' show StaffShellScope;
 import '../../design/desk_theme.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 
 /// A reopened/deep-linked record resolves its real class through the current
 /// account's teaching load instead of trusting labels from a previous screen.
@@ -88,13 +90,13 @@ void _closeRecord(BuildContext context) {
   }
 }
 
-AppBar _recordHeader(BuildContext context) => AppBar(
-  shape: Border(bottom: BorderSide(color: zLine(context))),
-  centerTitle: true,
+AppBar _recordHeader(BuildContext context) => zDetailAppBar(
+  context,
   title: const Text('Attendance Record'),
   leading: ZBackButton(
     tooltip: 'Back',
     icon: const Icon(Icons.chevron_left),
+    branded: true,
     onPressed: () => _closeRecord(context),
   ),
 );
@@ -292,9 +294,7 @@ class _AttendanceRecordPageState extends ConsumerState<AttendanceRecordPage>
           attendanceMeetupCalendar(
             start: start,
             end: end,
-            today: attendanceDay(
-              ref.read(attendanceClockProvider)().toUtc(),
-            ),
+            today: attendanceDay(ref.read(attendanceClockProvider)().toUtc()),
             slots: widget.pair.slots,
             config: widget.pair.config,
             noClassDays: noClassDaysFrom(days['noClassDays']),
@@ -407,293 +407,305 @@ class _AttendanceRecordPageState extends ConsumerState<AttendanceRecordPage>
             onPopInvokedWithResult: (didPop, _) {
               if (!didPop && _expanded) setState(() => _expanded = false);
             },
-            child: Scaffold(
-              extendBody: ownNavigation,
-              bottomNavigationBar: ownNavigation
-                  ? AdviserBottomNavigation(
-                      selectedPath: '/workspace/attendance',
-                      rerouteOnSelect: true,
-                      isAdviser: isAdviser,
-                    )
-                  : null,
-              appBar: AppBar(
-                shape: Border(bottom: BorderSide(color: zLine(context))),
-                centerTitle: true,
-                backgroundColor: zCard(context),
-                leadingWidth: 64,
-                leading: ZBackButton(
-                  icon: const Icon(Icons.chevron_left),
-                  tooltip: 'Back',
-                  padding: EdgeInsets.zero,
-                  onPressed: () {
-                    if (_expanded) {
-                      setState(() => _expanded = false);
-                    } else {
-                      _closeRecord(context);
-                    }
-                  },
+            child: ZDeskBackdrop(
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                extendBody: ownNavigation,
+                bottomNavigationBar: ownNavigation
+                    ? AdviserBottomNavigation(
+                        selectedPath: '/workspace/attendance',
+                        rerouteOnSelect: true,
+                        isAdviser: isAdviser,
+                      )
+                    : null,
+                appBar: zDetailAppBar(
+                  context,
+                  backgroundColor: zCard(context),
+                  title: const Text('Attendance Record'),
+                  leading: ZBackButton(
+                    icon: const Icon(Icons.chevron_left),
+                    tooltip: 'Back',
+                    padding: EdgeInsets.zero,
+                    branded: true,
+                    onPressed: () {
+                      if (_expanded) {
+                        setState(() => _expanded = false);
+                      } else {
+                        _closeRecord(context);
+                      }
+                    },
+                  ),
                 ),
-                title: const Text('Attendance Record'),
-              ),
-              body: Stack(
-                children: [
-                  _loading
-                      ? const LoadingView(layout: SkeletonLayout.attendance)
-                      : _error != null
-                      ? ErrorView(message: _error, onRetry: _load)
-                      : RefreshIndicator(
-                          onRefresh: () => _load(fresh: true),
-                          child: ListView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(12, 16, 12, 168),
-                            children: [
-                              ZContentHeader(
-                                title: widget.pair.subjectName,
-                                icon: LucideIcons.calendarCheck,
-                                description: 'View the learners in this class.',
+                body: Stack(
+                  children: [
+                    _loading
+                        ? const LoadingView(layout: SkeletonLayout.attendance)
+                        : _error != null
+                        ? ErrorView(message: _error, onRetry: _load)
+                        : RefreshIndicator(
+                            onRefresh: () => _load(fresh: true),
+                            child: ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.fromLTRB(
+                                12,
+                                16,
+                                12,
+                                168,
                               ),
-                              const SizedBox(height: 12),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: [
-                                  if (term != null) ...[
+                              children: [
+                                ZContentHeader(
+                                  title: widget.pair.subjectName,
+                                  icon: LucideIcons.calendarCheck,
+                                  description:
+                                      'View the learners in this class.',
+                                ),
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    if (term != null) ...[
+                                      ZScopePill(
+                                        text: term.schoolYearName,
+                                        kind: ScopePillKind.schoolYear,
+                                        compact: true,
+                                      ),
+                                      ZScopePill(
+                                        text: 'Term ${term.termNumber}',
+                                        kind: ScopePillKind.term,
+                                        compact: true,
+                                      ),
+                                    ],
                                     ZScopePill(
-                                      text: term.schoolYearName,
-                                      kind: ScopePillKind.schoolYear,
-                                      compact: true,
-                                    ),
-                                    ZScopePill(
-                                      text: 'Term ${term.termNumber}',
-                                      kind: ScopePillKind.term,
+                                      text:
+                                          [
+                                                if (widget.pair.gradeLevel !=
+                                                    null)
+                                                  widget.pair.gradeLevel!,
+                                                widget.pair.sectionName,
+                                              ]
+                                              .where(
+                                                (value) => value.isNotEmpty,
+                                              )
+                                              .join(' · '),
+                                      kind: ScopePillKind.grade,
+                                      label: 'Grade and section',
                                       compact: true,
                                     ),
                                   ],
-                                  ZScopePill(
-                                    text:
-                                        [
-                                              if (widget.pair.gradeLevel !=
-                                                  null)
-                                                widget.pair.gradeLevel!,
-                                              widget.pair.sectionName,
-                                            ]
-                                            .where((value) => value.isNotEmpty)
-                                            .join(' · '),
-                                    kind: ScopePillKind.grade,
-                                    label: 'Grade and section',
-                                    compact: true,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      'ATTENDANCE SUMMARY',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: zMutedInk(context),
-                                      ),
-                                    ),
-                                  ),
-                                  TextButton(
-                                    style: TextButton.styleFrom(
-                                      minimumSize: const Size(48, 32),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                      ),
-                                      visualDensity: VisualDensity.compact,
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.padded,
-                                    ),
-                                    onPressed: () =>
-                                        Navigator.of(
-                                          context,
-                                          rootNavigator: true,
-                                        ).push(
-                                          MaterialPageRoute<void>(
-                                            builder: (_) =>
-                                                AttendanceHistoryPage(
-                                                  pair: widget.pair,
-                                                ),
-                                          ),
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'ATTENDANCE SUMMARY',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: zMutedInk(context),
                                         ),
-                                    child: const Text('Meetings ›'),
-                                  ),
-                                ],
-                              ),
-                              LayoutBuilder(
-                                builder: (context, constraints) {
-                                  final tiles = [
-                                    _counter(
-                                      'MEETINGS',
-                                      _meetings?.toString() ?? '—',
-                                      zLift(context, const Color(0xFF4263F0)),
-                                      const Color(0xFFF3F5FF),
+                                      ),
                                     ),
-                                    _counter(
-                                      'AVG. ATT.',
-                                      _average == null
-                                          ? '—'
-                                          : '${(_average! * 100).toStringAsFixed(1)}%',
-                                      zLift(context, const Color(0xFFB77908)),
-                                      const Color(0xFFFFF9EB),
-                                    ),
-                                    _counter(
-                                      'AT RISK',
-                                      _atRisk?.toString() ?? '—',
-                                      zLift(context, const Color(0xFFE11D48)),
-                                      zWash(context, const Color(0xFFFFF2F5)),
-                                    ),
-                                  ];
-                                  if (constraints.maxWidth < 330 ||
-                                      MediaQuery.textScalerOf(context)
-                                              .scale(12) >
-                                          18) {
-                                    return Column(
-                                      children: [
-                                        for (final tile in tiles)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              bottom: 8,
+                                    TextButton(
+                                      style: TextButton.styleFrom(
+                                        minimumSize: const Size(48, 32),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                        ),
+                                        visualDensity: VisualDensity.compact,
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.padded,
+                                      ),
+                                      onPressed: () =>
+                                          Navigator.of(
+                                            context,
+                                            rootNavigator: true,
+                                          ).push(
+                                            MaterialPageRoute<void>(
+                                              builder: (_) =>
+                                                  AttendanceHistoryPage(
+                                                    pair: widget.pair,
+                                                  ),
                                             ),
-                                            child: tile,
                                           ),
+                                      child: const Text('Meetings ›'),
+                                    ),
+                                  ],
+                                ),
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final tiles = [
+                                      _counter(
+                                        'MEETINGS',
+                                        _meetings?.toString() ?? '—',
+                                        zLift(context, const Color(0xFF4263F0)),
+                                        const Color(0xFFF3F5FF),
+                                      ),
+                                      _counter(
+                                        'AVG. ATT.',
+                                        _average == null
+                                            ? '—'
+                                            : '${(_average! * 100).toStringAsFixed(1)}%',
+                                        zLift(context, const Color(0xFFB77908)),
+                                        const Color(0xFFFFF9EB),
+                                      ),
+                                      _counter(
+                                        'AT RISK',
+                                        _atRisk?.toString() ?? '—',
+                                        zLift(context, const Color(0xFFE11D48)),
+                                        zWash(context, const Color(0xFFFFF2F5)),
+                                      ),
+                                    ];
+                                    if (constraints.maxWidth < 330 ||
+                                        MediaQuery.textScalerOf(context)
+                                                .scale(12) >
+                                            18) {
+                                      return Column(
+                                        children: [
+                                          for (final tile in tiles)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 8,
+                                              ),
+                                              child: tile,
+                                            ),
+                                        ],
+                                      );
+                                    }
+                                    return Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        for (
+                                          var i = 0;
+                                          i < tiles.length;
+                                          i++
+                                        ) ...[
+                                          if (i > 0) const SizedBox(width: 8),
+                                          Expanded(child: tiles[i]),
+                                        ],
                                       ],
                                     );
-                                  }
-                                  return Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      for (
-                                        var i = 0;
-                                        i < tiles.length;
-                                        i++
-                                      ) ...[
-                                        if (i > 0) const SizedBox(width: 8),
-                                        Expanded(child: tiles[i]),
-                                      ],
-                                    ],
-                                  );
-                                },
-                              ),
-                              const SizedBox(height: 12),
-                              TextField(
-                                controller: _search,
-                                onChanged: (_) => setState(() {}),
-                                style: const TextStyle(fontSize: 12),
-                                decoration: InputDecoration(
-                                  hintText: 'Search learner or LRN',
-                                  prefixIcon: const Icon(
-                                    Icons.search,
-                                    size: 20,
-                                  ),
-                                  suffixIcon: query.isEmpty
-                                      ? null
-                                      : IconButton(
-                                          tooltip: 'Clear search',
-                                          icon: const Icon(
-                                            Icons.close,
-                                            size: 16,
+                                  },
+                                ),
+                                const SizedBox(height: 12),
+                                TextField(
+                                  controller: _search,
+                                  onChanged: (_) => setState(() {}),
+                                  style: const TextStyle(fontSize: 12),
+                                  decoration: InputDecoration(
+                                    hintText: 'Search learner or LRN',
+                                    prefixIcon: const Icon(
+                                      Icons.search,
+                                      size: 20,
+                                    ),
+                                    suffixIcon: query.isEmpty
+                                        ? null
+                                        : IconButton(
+                                            tooltip: 'Clear search',
+                                            icon: const Icon(
+                                              Icons.close,
+                                              size: 16,
+                                            ),
+                                            onPressed: () =>
+                                                setState(_search.clear),
                                           ),
-                                          onPressed: () =>
-                                              setState(_search.clear),
+                                    filled: true,
+                                    fillColor: zSoft(context),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(999),
+                                      borderSide: BorderSide(
+                                        color: zLine(context),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Showing ${learners.length} records',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: zMutedInk(context),
                                         ),
-                                  filled: true,
-                                  fillColor: zSoft(context),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(999),
-                                    borderSide: BorderSide(
-                                      color: zLine(context),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      'Showing ${learners.length} records',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: zMutedInk(context),
                                       ),
                                     ),
-                                  ),
-                                  TextButton.icon(
-                                    style: TextButton.styleFrom(
-                                      minimumSize: const Size(48, 32),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
+                                    TextButton.icon(
+                                      style: TextButton.styleFrom(
+                                        minimumSize: const Size(48, 32),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                        ),
+                                        visualDensity: VisualDensity.compact,
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.padded,
                                       ),
-                                      visualDensity: VisualDensity.compact,
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.padded,
+                                      onPressed: () => setState(
+                                        () => _descending = !_descending,
+                                      ),
+                                      icon: const Icon(
+                                        LucideIcons.listFilter,
+                                        size: 14,
+                                      ),
+                                      label: Text(
+                                        _descending
+                                            ? 'Name (Z-A)'
+                                            : 'Name (A-Z)',
+                                      ),
                                     ),
-                                    onPressed: () => setState(
-                                      () => _descending = !_descending,
-                                    ),
-                                    icon: const Icon(
-                                      LucideIcons.listFilter,
-                                      size: 14,
-                                    ),
-                                    label: Text(
-                                      _descending ? 'Name (Z-A)' : 'Name (A-Z)',
-                                    ),
+                                  ],
+                                ),
+                                if (learners.isEmpty)
+                                  ZEmpty(
+                                    icon: query.isEmpty
+                                        ? LucideIcons.users
+                                        : LucideIcons.search,
+                                    title: query.isEmpty
+                                        ? 'No learners in this class.'
+                                        : 'No learners match your search.',
+                                    subtitle: query.isEmpty
+                                        ? 'Learners in this class will appear here.'
+                                        : 'Try another name or LRN.',
                                   ),
-                                ],
-                              ),
-                              if (learners.isEmpty)
-                                ZEmpty(
-                                  icon: query.isEmpty
-                                      ? LucideIcons.users
-                                      : LucideIcons.search,
-                                  title: query.isEmpty
-                                      ? 'No learners in this class.'
-                                      : 'No learners match your search.',
-                                  subtitle: query.isEmpty
-                                      ? 'Learners in this class will appear here.'
-                                      : 'Try another name or LRN.',
-                                ),
-                              for (
-                                var index = 0;
-                                index < learners.length;
-                                index++
-                              )
-                                AttendanceRecordCard(
-                                  learner: learners[index],
-                                  index: index,
-                                  summary: _summaries[learners[index].id],
-                                ),
-                            ],
+                                for (
+                                  var index = 0;
+                                  index < learners.length;
+                                  index++
+                                )
+                                  AttendanceRecordCard(
+                                    learner: learners[index],
+                                    index: index,
+                                    summary: _summaries[learners[index].id],
+                                  ),
+                              ],
+                            ),
+                          ),
+                    if (_expanded)
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setState(() => _expanded = false),
+                          child: const ColoredBox(color: Colors.transparent),
+                        ),
+                      ),
+                    if (!_loading && _error == null)
+                      Positioned(
+                        key: const ValueKey('attendance-dial-anchor'),
+                        right: 16,
+                        bottom: 0,
+                        child: FloatingAdd(
+                          child: AttendanceActions(
+                            expanded: _expanded,
+                            onToggle: () =>
+                                setState(() => _expanded = !_expanded),
+                            onSelect: _openAttendance,
                           ),
                         ),
-                  if (_expanded)
-                    Positioned.fill(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _expanded = false),
-                        child: const ColoredBox(color: Colors.transparent),
                       ),
-                    ),
-                  if (!_loading && _error == null)
-                    Positioned(
-                      key: const ValueKey('attendance-dial-anchor'),
-                      right: 16,
-                      bottom: 0,
-                      child: FloatingAdd(
-                        child: AttendanceActions(
-                          expanded: _expanded,
-                          onToggle: () =>
-                              setState(() => _expanded = !_expanded),
-                          onSelect: _openAttendance,
-                        ),
-                      ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

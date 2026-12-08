@@ -39,6 +39,8 @@ import 'bama_log_tile.dart';
 import 'bama_service.dart';
 import 'bama_writing_indicator.dart';
 import '../../design/desk_theme.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 
 /// Messenger-style sent-bubble accent, shared by bubbles and the send button.
 const _chatBlue = Color(0xFF0084FF);
@@ -1051,6 +1053,7 @@ class _State extends ConsumerState<BamaChatPage> {
       },
       child: Scaffold(
         resizeToAvoidBottomInset: true,
+        backgroundColor: Colors.transparent,
         appBar: _ChatHeader(
           subtitle: 'Anecdotal Record Assistant',
           onBack: _backToWelcome,
@@ -1063,7 +1066,7 @@ class _State extends ConsumerState<BamaChatPage> {
               _flow().studentId.isNotEmpty,
           busy: _filing,
         ),
-        body: SafeArea(top: false, child: body),
+        body: ZDeskBackdrop(child: SafeArea(top: false, child: body)),
       ),
     );
   }
@@ -1213,16 +1216,16 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final canPop = GoRouter.of(context).canPop();
-    return AppBar(
+    return zDetailAppBar(
+      context,
       toolbarHeight: 72,
       backgroundColor: zCard(context),
       foregroundColor: zInk(context),
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      scrolledUnderElevation: 0,
+      centerTitle: false,
       leading: ZBackButton(
         icon: Icon(canPop ? Icons.chevron_left : Icons.close, size: 20),
         tooltip: canPop ? 'Back' : 'Close',
+        branded: true,
         onPressed: busy ? null : onBack,
       ),
       title: Row(
@@ -1274,10 +1277,6 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
         ],
-      ),
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1),
-        child: Divider(height: 1, color: zLine(context)),
       ),
       actions: [
         if (canEdit)
@@ -1589,14 +1588,8 @@ class _ThreadView extends StatelessWidget {
     final f = flow;
     final anecOpen = active.type == 'anecdotal' && !active.filed && f != null;
     final messages = active.messages;
-    final canvas = Color.alphaBlend(
-      _chatBlue.withValues(
-        alpha: theme.brightness == Brightness.dark ? 0.025 : 0.035,
-      ),
-      theme.colorScheme.surface,
-    );
     return ColoredBox(
-      color: canvas,
+      color: Colors.transparent,
       child: LayoutBuilder(
         builder: (context, constraints) => ListView(
           controller: scroll,

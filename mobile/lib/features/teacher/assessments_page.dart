@@ -9,6 +9,8 @@ import '../../core/api_client.dart';
 import '../../core/save_tasks.dart';
 import '../../core/session.dart';
 import '../../design/overview_theme.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 import '../../shared/widgets.dart';
 import 'assessment_score_page.dart';
 import 'gradebook_data.dart';
@@ -166,27 +168,26 @@ class _AssessmentsState extends ConsumerState<AssessmentsPage>
     final desk = overviewScreenTheme(Theme.of(context));
     return Theme(
       data: desk,
-      child: Scaffold(
-        backgroundColor: desk.scaffoldBackgroundColor,
-        appBar: AppBar(
-          shape: Border(bottom: BorderSide(color: desk.colorScheme.outline)),
-          backgroundColor: desk.scaffoldBackgroundColor,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          centerTitle: true,
-          title: const Text('Assessments'),
-          leadingWidth: 64,
-          leading: ZBackButton(
-            tooltip: 'Back',
-            icon: const Icon(Icons.chevron_left),
-            onPressed: _close,
+      child: ZDeskBackdrop(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: zDetailAppBar(
+            context,
+            backgroundColor: desk.scaffoldBackgroundColor,
+            title: const Text('Assessments'),
+            leading: ZBackButton(
+              tooltip: 'Back',
+              icon: const Icon(Icons.chevron_left),
+              branded: true,
+              onPressed: _close,
+            ),
           ),
+          body: _loading
+              ? const LoadingView(layout: SkeletonLayout.assessments)
+              : _record == null
+              ? ErrorView(message: _error, onRetry: _load)
+              : _content(_record!),
         ),
-        body: _loading
-            ? const LoadingView(layout: SkeletonLayout.assessments)
-            : _record == null
-            ? ErrorView(message: _error, onRetry: _load)
-            : _content(_record!),
       ),
     );
   }

@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/session.dart';
+import '../../design/desk_backdrop.dart';
 import '../../design/screen_search.dart';
 import '../../design/theme.dart';
 import '../../design/tokens.dart';
@@ -107,106 +108,109 @@ class _OverviewPageState extends ConsumerState<OverviewPage>
         ? summary.asData?.value.supportCount
         : null;
     final attentionCount = (pending ?? 0) + (support ?? 0);
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          112 + MediaQuery.paddingOf(context).bottom,
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!inShell) ...[
-                  const ZContentHeader(
-                    title: 'Overview',
-                    icon: LucideIcons.layoutDashboard,
+    return ZDeskBackdrop(
+      child: RefreshIndicator(
+        onRefresh: _refresh,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            112 + MediaQuery.paddingOf(context).bottom,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!inShell) ...[
+                    const ZContentHeader(
+                      title: 'Overview',
+                      icon: LucideIcons.layoutDashboard,
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  _welcome(summary, term),
+                  const SizedBox(height: 16),
+                  OverviewBoard(
+                    icon: LucideIcons.bell,
+                    title: 'Needs attention',
+                    count: attentionCount > 0 ? attentionCount : null,
+                    child: _attention(summary, attention),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 16),
+                  OverviewBoard(
+                    icon: LucideIcons.clock,
+                    title: 'Up next',
+                    action: 'View schedule',
+                    onAction: () => _open('/workspace/classes'),
+                    child: schedule.when(
+                      loading: () => const ZSkeletonRow(),
+                      error: (error, _) => OverviewInlineError(
+                        error: error,
+                        retry: () {
+                          ref.invalidate(teachingWeekProvider);
+                          ref.invalidate(schoolYearsProvider);
+                          ref.invalidate(overviewScheduleProvider);
+                        },
+                      ),
+                      data: _upNext,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  OverviewBoard(
+                    key: const ValueKey('overview-stats-panel'),
+                    icon: LucideIcons.activity,
+                    title: 'At a glance',
+                    child: summary.when(
+                      loading: () => const ScreenSkeleton(
+                        layout: SkeletonLayout.summary,
+                        section: true,
+                      ),
+                      error: (error, _) => OverviewInlineError(
+                        error: error,
+                        retry: () => ref.invalidate(overviewProvider),
+                      ),
+                      data: (data) =>
+                          OverviewStats(summary: data, onOpen: _open),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  OverviewBoard(
+                    icon: LucideIcons.chartPie,
+                    title: 'Risk mix',
+                    child: insights.when(
+                      loading: () => const ScreenSkeleton(
+                        layout: SkeletonLayout.chart,
+                        section: true,
+                      ),
+                      error: (error, _) => OverviewInlineError(
+                        error: error,
+                        retry: () => ref.invalidate(overviewInsightsProvider),
+                      ),
+                      data: (data) => OverviewRiskMix(insights: data),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  OverviewBoard(
+                    icon: LucideIcons.chartColumn,
+                    title: 'Attendance, day by day',
+                    child: insights.when(
+                      loading: () => const ScreenSkeleton(
+                        layout: SkeletonLayout.chart,
+                        section: true,
+                      ),
+                      error: (error, _) => OverviewInlineError(
+                        error: error,
+                        retry: () => ref.invalidate(overviewInsightsProvider),
+                      ),
+                      data: (data) => OverviewDailyAttendance(insights: data),
+                    ),
+                  ),
                 ],
-                _welcome(summary, term),
-                const SizedBox(height: 16),
-                OverviewBoard(
-                  icon: LucideIcons.bell,
-                  title: 'Needs attention',
-                  count: attentionCount > 0 ? attentionCount : null,
-                  child: _attention(summary, attention),
-                ),
-                const SizedBox(height: 16),
-                OverviewBoard(
-                  icon: LucideIcons.clock,
-                  title: 'Up next',
-                  action: 'View schedule',
-                  onAction: () => _open('/workspace/classes'),
-                  child: schedule.when(
-                    loading: () => const ZSkeletonRow(),
-                    error: (error, _) => OverviewInlineError(
-                      error: error,
-                      retry: () {
-                        ref.invalidate(teachingWeekProvider);
-                        ref.invalidate(schoolYearsProvider);
-                        ref.invalidate(overviewScheduleProvider);
-                      },
-                    ),
-                    data: _upNext,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                OverviewBoard(
-                  key: const ValueKey('overview-stats-panel'),
-                  icon: LucideIcons.activity,
-                  title: 'At a glance',
-                  child: summary.when(
-                    loading: () => const ScreenSkeleton(
-                      layout: SkeletonLayout.summary,
-                      section: true,
-                    ),
-                    error: (error, _) => OverviewInlineError(
-                      error: error,
-                      retry: () => ref.invalidate(overviewProvider),
-                    ),
-                    data: (data) => OverviewStats(summary: data, onOpen: _open),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                OverviewBoard(
-                  icon: LucideIcons.chartPie,
-                  title: 'Risk mix',
-                  child: insights.when(
-                    loading: () => const ScreenSkeleton(
-                      layout: SkeletonLayout.chart,
-                      section: true,
-                    ),
-                    error: (error, _) => OverviewInlineError(
-                      error: error,
-                      retry: () => ref.invalidate(overviewInsightsProvider),
-                    ),
-                    data: (data) => OverviewRiskMix(insights: data),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                OverviewBoard(
-                  icon: LucideIcons.chartColumn,
-                  title: 'Attendance, day by day',
-                  child: insights.when(
-                    loading: () => const ScreenSkeleton(
-                      layout: SkeletonLayout.chart,
-                      section: true,
-                    ),
-                    error: (error, _) => OverviewInlineError(
-                      error: error,
-                      retry: () => ref.invalidate(overviewInsightsProvider),
-                    ),
-                    data: (data) => OverviewDailyAttendance(insights: data),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),

@@ -11,6 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../design/adviser_navigation.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 import '../../shared/widgets.dart';
 import 'advisory_attendance_board.dart';
 import 'advisory_attendance_data.dart';
@@ -123,37 +125,42 @@ class AdvisoryAttendanceDetailPage extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [AdvisoryAttendanceBoard(student: student, subjects: subjects)],
     );
-    return Scaffold(
-      appBar: _bar(context, canPop, student.name),
-      body: AdviserBamaAccess(
-        child: section == null || section.isEmpty
-            ? list
-            : RefreshIndicator(
-                onRefresh: () async {
-                  try {
-                    await ref
-                        .refresh(
-                          sectionAttendanceMatrixProvider(section).future,
-                        )
-                        .then<void>((_) {});
-                  } catch (_) {
-                    // The board keeps the last good snapshot; the error is
-                    // already surfaced by the provider when there is none.
-                  }
-                },
-                child: list,
-              ),
+    return ZDeskBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: _bar(context, canPop, student.name),
+        body: AdviserBamaAccess(
+          child: section == null || section.isEmpty
+              ? list
+              : RefreshIndicator(
+                  onRefresh: () async {
+                    try {
+                      await ref
+                          .refresh(
+                            sectionAttendanceMatrixProvider(section).future,
+                          )
+                          .then<void>((_) {});
+                    } catch (_) {
+                      // The board keeps the last good snapshot; the error is
+                      // already surfaced by the provider when there is none.
+                    }
+                  },
+                  child: list,
+                ),
+        ),
       ),
     );
   }
 
-  AppBar _bar(BuildContext context, bool canPop, String title) => AppBar(
+  AppBar _bar(BuildContext context, bool canPop, String title) => zDetailAppBar(
+    context,
     title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
     leading: canPop
         ? null
         : ZBackButton(
             tooltip: 'Close',
             icon: const Icon(Icons.close),
+            branded: true,
             onPressed: () => _close(context),
           ),
   );

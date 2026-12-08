@@ -16,6 +16,7 @@ import '../../shared/widgets.dart';
 import '../../services/portal_service.dart';
 import '../adviser/schedule_timing.dart';
 import '../home/overview_components.dart';
+import '../portal/portal_live.dart';
 import '../portal/portal_widgets.dart';
 import 'parent_link_prompt.dart';
 
@@ -44,8 +45,10 @@ class ParentOverviewPage extends ConsumerStatefulWidget {
   ConsumerState<ParentOverviewPage> createState() => _ParentOverviewState();
 }
 
-class _ParentOverviewState extends ConsumerState<ParentOverviewPage> {
-  Future<void> _refresh() async {
+class _ParentOverviewState extends ConsumerState<ParentOverviewPage>
+    with PortalLiveDesk<ParentOverviewPage> {
+  @override
+  Future<void> refreshPortalDesks() async {
     final childId = ref.read(selectedChildProvider);
     ref.invalidate(parentChildrenProvider);
     ref.invalidate(parentLinkRequestsProvider);
@@ -66,7 +69,7 @@ class _ParentOverviewState extends ConsumerState<ParentOverviewPage> {
 
     Widget frame(Widget child) => Theme(
       data: theme,
-      child: ColoredBox(color: theme.scaffoldBackgroundColor, child: child),
+      child: ColoredBox(color: Colors.transparent, child: child),
     );
 
     if (childId == null) {
@@ -81,8 +84,8 @@ class _ParentOverviewState extends ConsumerState<ParentOverviewPage> {
             padding: const EdgeInsets.all(16),
             children: [
               ErrorView(
-                message: error,
-                onRetry: () => ref.invalidate(parentChildrenProvider),
+                message: portalReadError(error),
+                onRetry: refreshPortalNow,
               ),
             ],
           ),
@@ -93,24 +96,26 @@ class _ParentOverviewState extends ConsumerState<ParentOverviewPage> {
 
     return frame(
       RefreshIndicator(
-        onRefresh: _refresh,
-        child: ref.watch(parentHomeProvider(childId)).when(
-          loading: () => const ScreenSkeleton(
-            layout: SkeletonLayout.overview,
-            label: 'Loading overview',
-          ),
-          error: (error, _) => ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
-            children: [
-              ErrorView(
-                message: error,
-                onRetry: () => ref.invalidate(parentHomeProvider(childId)),
+        onRefresh: refreshPortalNow,
+        child: ref
+            .watch(parentHomeProvider(childId))
+            .when(
+              loading: () => const ScreenSkeleton(
+                layout: SkeletonLayout.overview,
+                label: 'Loading overview',
               ),
-            ],
-          ),
-          data: (home) => _body(context, home),
-        ),
+              error: (error, _) => ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(16),
+                children: [
+                  ErrorView(
+                    message: portalReadError(error),
+                    onRetry: refreshPortalNow,
+                  ),
+                ],
+              ),
+              data: (home) => _body(context, home),
+            ),
       ),
     );
   }
@@ -120,7 +125,7 @@ class _ParentOverviewState extends ConsumerState<ParentOverviewPage> {
   /// poll, which auto-selects them and loads their overview.
   Widget _noChildBody() {
     return RefreshIndicator(
-      onRefresh: _refresh,
+      onRefresh: refreshPortalNow,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [_linkPromptFill(context)],
@@ -136,10 +141,14 @@ class _ParentOverviewState extends ConsumerState<ParentOverviewPage> {
     final now = philippineTime(DateTime.now());
     final dayConfig = SchoolDayConfig.tryFromJson(home.config);
     final slots = home.todaySlots
-        .where((s) => query.isEmpty || s.subjectName.toLowerCase().contains(query))
+        .where(
+          (s) => query.isEmpty || s.subjectName.toLowerCase().contains(query),
+        )
         .toList();
     final sessions = home.upcomingSessions
-        .where((s) => query.isEmpty || s.sessionType.toLowerCase().contains(query))
+        .where(
+          (s) => query.isEmpty || s.sessionType.toLowerCase().contains(query),
+        )
         .toList();
 
     final inProgress = home.grades.where((g) => !g.isFinal).length;
@@ -389,16 +398,20 @@ class ParentGradesPage extends ConsumerStatefulWidget {
   ConsumerState<ParentGradesPage> createState() => _ParentGradesState();
 }
 
-class _ParentGradesState extends ConsumerState<ParentGradesPage> {
+class _ParentGradesState extends ConsumerState<ParentGradesPage>
+    with PortalLiveDesk<ParentGradesPage> {
   String _lastQuery = '';
   String _lastTerm = '';
   bool _descending = false;
 
-  Future<void> _refresh() async {
+  @override
+  Future<void> refreshPortalDesks() async {
     final selectedChildId = ref.read(selectedChildProvider);
-    if (selectedChildId != null) {
-      ref.invalidate(parentGradesProvider(selectedChildId));
-    }
+    if (selectedChildId == null) return;
+    ref.invalidate(parentGradesProvider(selectedChildId));
+    try {
+      await ref.read(parentGradesProvider(selectedChildId).future);
+    } catch (_) {}
   }
 
   @override
@@ -407,7 +420,7 @@ class _ParentGradesState extends ConsumerState<ParentGradesPage> {
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: LayoutBuilder(
           builder: (context, constraints) =>
               _content(context, compact: constraints.maxHeight < 650),
@@ -433,14 +446,18 @@ class _ParentGradesState extends ConsumerState<ParentGradesPage> {
     // Show child selection prompt when no child is selected
     if (selectedChildId == null) {
       return RefreshIndicator(
-        onRefresh: _refresh,
+        onRefresh: refreshPortalNow,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
-                child: _header(context, const AsyncValue.data(null), compact: compact),
+                child: _header(
+                  context,
+                  const AsyncValue.data(null),
+                  compact: compact,
+                ),
               ),
             ),
             _linkPromptFill(context),
@@ -451,7 +468,7 @@ class _ParentGradesState extends ConsumerState<ParentGradesPage> {
 
     final gradesAsync = ref.watch(parentGradesProvider(selectedChildId));
     return RefreshIndicator(
-      onRefresh: _refresh,
+      onRefresh: refreshPortalNow,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
@@ -471,8 +488,8 @@ class _ParentGradesState extends ConsumerState<ParentGradesPage> {
             error: (error, _) => SliverFillRemaining(
               hasScrollBody: false,
               child: ErrorView(
-                message: error,
-                onRetry: () => ref.invalidate(parentGradesProvider(selectedChildId)),
+                message: portalReadError(error),
+                onRetry: refreshPortalNow,
               ),
             ),
             data: (data) => _list(context, data, query),
@@ -540,14 +557,22 @@ class _ParentGradesState extends ConsumerState<ParentGradesPage> {
     final theme = Theme.of(context);
     final termNumber =
         data.term?.termNumber ?? portalScopeTerm(ref)?.termNumber;
-    final grades = data.grades
-        .where((g) => query.isEmpty || g.subjectName.toLowerCase().contains(query))
-        .toList()
-      ..sort(
-        (a, b) => _descending
-            ? b.subjectName.toLowerCase().compareTo(a.subjectName.toLowerCase())
-            : a.subjectName.toLowerCase().compareTo(b.subjectName.toLowerCase()),
-      );
+    final grades =
+        data.grades
+            .where(
+              (g) =>
+                  query.isEmpty || g.subjectName.toLowerCase().contains(query),
+            )
+            .toList()
+          ..sort(
+            (a, b) => _descending
+                ? b.subjectName.toLowerCase().compareTo(
+                    a.subjectName.toLowerCase(),
+                  )
+                : a.subjectName.toLowerCase().compareTo(
+                    b.subjectName.toLowerCase(),
+                  ),
+          );
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
@@ -564,7 +589,10 @@ class _ParentGradesState extends ConsumerState<ParentGradesPage> {
                 Expanded(
                   child: Text(
                     'Showing ${grades.length} subjects',
-                    style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
                 TextButton.icon(
@@ -576,7 +604,10 @@ class _ParentGradesState extends ConsumerState<ParentGradesPage> {
                   ),
                   style: TextButton.styleFrom(
                     foregroundColor: theme.colorScheme.onSurface,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 0,
+                    ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     visualDensity: VisualDensity.compact,
@@ -592,7 +623,9 @@ class _ParentGradesState extends ConsumerState<ParentGradesPage> {
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: ZEmpty(
                 icon: Icons.grade_outlined,
-                title: data.grades.isEmpty ? 'No subjects yet' : 'No subjects match',
+                title: data.grades.isEmpty
+                    ? 'No subjects yet'
+                    : 'No subjects match',
                 subtitle: data.grades.isEmpty
                     ? 'No published subjects for this term. Ask the school office to check your section schedule.'
                     : 'Try a different search.',
@@ -614,10 +647,10 @@ class _ParentGradesState extends ConsumerState<ParentGradesPage> {
                   onTap: childId == null
                       ? null
                       : () => context.push(
-                            '/parent/children/${Uri.encodeComponent(childId)}/grades/'
-                            '${Uri.encodeComponent(grade.subjectId)}',
-                            extra: grade.subjectName,
-                          ),
+                          '/parent/children/${Uri.encodeComponent(childId)}/grades/'
+                          '${Uri.encodeComponent(grade.subjectId)}',
+                          extra: grade.subjectName,
+                        ),
                 );
               },
             ),
@@ -637,15 +670,21 @@ class ParentAttendancePage extends ConsumerStatefulWidget {
   ConsumerState<ParentAttendancePage> createState() => _ParentAttendanceState();
 }
 
-class _ParentAttendanceState extends ConsumerState<ParentAttendancePage> {
+class _ParentAttendanceState extends ConsumerState<ParentAttendancePage>
+    with PortalLiveDesk<ParentAttendancePage> {
   String _lastQuery = '';
   String _lastTerm = '';
   bool _descending = false;
 
-  Future<void> _refresh() async {
+  /// Attendance fans out to one read per subject, so it polls less often than
+  /// the single-read desks.
+  @override
+  Duration get portalPollInterval => const Duration(seconds: 60);
+
+  @override
+  Future<void> refreshPortalDesks() async {
     final selectedChildId = ref.read(selectedChildProvider);
     if (selectedChildId == null) return;
-    markPortalFresh();
     ref.invalidate(parentAttendanceProvider(selectedChildId));
     ref.invalidate(parentScheduleProvider(selectedChildId));
     ref.invalidate(parentSubjectAttendanceProvider);
@@ -661,7 +700,7 @@ class _ParentAttendanceState extends ConsumerState<ParentAttendancePage> {
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: LayoutBuilder(
           builder: (context, constraints) =>
               _content(context, compact: constraints.maxHeight < 650),
@@ -687,14 +726,18 @@ class _ParentAttendanceState extends ConsumerState<ParentAttendancePage> {
     // Show child selection prompt when no child is selected
     if (selectedChildId == null) {
       return RefreshIndicator(
-        onRefresh: _refresh,
+        onRefresh: refreshPortalNow,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
-                child: _header(context, const AsyncValue.data(null), compact: compact),
+                child: _header(
+                  context,
+                  const AsyncValue.data(null),
+                  compact: compact,
+                ),
               ),
             ),
             _linkPromptFill(context),
@@ -703,9 +746,11 @@ class _ParentAttendanceState extends ConsumerState<ParentAttendancePage> {
       );
     }
 
-    final attendanceAsync = ref.watch(parentAttendanceProvider(selectedChildId));
+    final attendanceAsync = ref.watch(
+      parentAttendanceProvider(selectedChildId),
+    );
     return RefreshIndicator(
-      onRefresh: _refresh,
+      onRefresh: refreshPortalNow,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
@@ -725,8 +770,8 @@ class _ParentAttendanceState extends ConsumerState<ParentAttendancePage> {
             error: (error, _) => SliverFillRemaining(
               hasScrollBody: false,
               child: ErrorView(
-                message: error,
-                onRetry: () => ref.invalidate(parentAttendanceProvider(selectedChildId)),
+                message: portalReadError(error),
+                onRetry: refreshPortalNow,
               ),
             ),
             data: (data) => _list(context, data, query),
@@ -793,14 +838,23 @@ class _ParentAttendanceState extends ConsumerState<ParentAttendancePage> {
   Widget _list(BuildContext context, PortalAttendance data, String query) {
     final theme = Theme.of(context);
     final s = data.summary;
-    final bySubject = data.bySubject
-        .where((sub) => query.isEmpty || sub.subjectName.toLowerCase().contains(query))
-        .toList()
-      ..sort(
-        (a, b) => _descending
-            ? b.subjectName.toLowerCase().compareTo(a.subjectName.toLowerCase())
-            : a.subjectName.toLowerCase().compareTo(b.subjectName.toLowerCase()),
-      );
+    final bySubject =
+        data.bySubject
+            .where(
+              (sub) =>
+                  query.isEmpty ||
+                  sub.subjectName.toLowerCase().contains(query),
+            )
+            .toList()
+          ..sort(
+            (a, b) => _descending
+                ? b.subjectName.toLowerCase().compareTo(
+                    a.subjectName.toLowerCase(),
+                  )
+                : a.subjectName.toLowerCase().compareTo(
+                    b.subjectName.toLowerCase(),
+                  ),
+          );
 
     return SliverMainAxisGroup(
       slivers: [
@@ -818,7 +872,10 @@ class _ParentAttendanceState extends ConsumerState<ParentAttendancePage> {
                 Expanded(
                   child: Text(
                     'Showing ${bySubject.length} classes',
-                    style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
                 TextButton.icon(
@@ -830,7 +887,10 @@ class _ParentAttendanceState extends ConsumerState<ParentAttendancePage> {
                   ),
                   style: TextButton.styleFrom(
                     foregroundColor: theme.colorScheme.onSurface,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 0,
+                    ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     visualDensity: VisualDensity.compact,
@@ -851,7 +911,8 @@ class _ParentAttendanceState extends ConsumerState<ParentAttendancePage> {
                 return PortalSubjectCard(
                   seed: sub.subjectId,
                   title: sub.subjectName,
-                  subtitle: sub.teacherName != null && sub.teacherName!.isNotEmpty
+                  subtitle:
+                      sub.teacherName != null && sub.teacherName!.isNotEmpty
                       ? sub.teacherName!
                       : sub.subjectCode,
                   trailing: ZStatusPill(
@@ -861,8 +922,8 @@ class _ParentAttendanceState extends ConsumerState<ParentAttendancePage> {
                     tone: !sub.hasMarks
                         ? StatusTone.neutral
                         : sub.rate < 0.8
-                            ? StatusTone.red
-                            : StatusTone.green,
+                        ? StatusTone.red
+                        : StatusTone.green,
                     label: 'Present rate',
                   ),
                   footer: sub.hasMarks ? '' : 'No attendance marks yet',
@@ -893,7 +954,9 @@ class _ParentAttendanceState extends ConsumerState<ParentAttendancePage> {
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: ZEmpty(
                 icon: Icons.calendar_month_outlined,
-                title: data.bySubject.isEmpty ? 'No classes yet' : 'No matching classes',
+                title: data.bySubject.isEmpty
+                    ? 'No classes yet'
+                    : 'No matching classes',
                 subtitle: data.bySubject.isEmpty
                     ? 'No published classes for this term. Ask the school office to check your section schedule.'
                     : 'Try a different search.',
@@ -915,7 +978,8 @@ class ParentSchedulePage extends ConsumerStatefulWidget {
   ConsumerState<ParentSchedulePage> createState() => _ParentScheduleState();
 }
 
-class _ParentScheduleState extends ConsumerState<ParentSchedulePage> {
+class _ParentScheduleState extends ConsumerState<ParentSchedulePage>
+    with PortalLiveDesk<ParentSchedulePage> {
   String _lastQuery = '';
   String _lastTerm = '';
   late final DateTime _dateAnchor;
@@ -925,10 +989,6 @@ class _ParentScheduleState extends ConsumerState<ParentSchedulePage> {
   @override
   void initState() {
     super.initState();
-    // The administrator can declare a no-class day at any time; ask the server
-    // on entry instead of replaying the 10-minute schedule cache. Offline still
-    // falls back to the saved copy.
-    markPortalFresh();
     final now = philippineTime(DateTime.now());
     _dateAnchor = DateTime.utc(now.year, now.month, now.day);
     _selectedDate = _dateAnchor;
@@ -942,11 +1002,13 @@ class _ParentScheduleState extends ConsumerState<ParentSchedulePage> {
     final end = term?.endDate;
     if (start != null) {
       final parsed = DateTime.tryParse(start);
-      if (parsed != null) first = DateTime.utc(parsed.year, parsed.month, parsed.day);
+      if (parsed != null)
+        first = DateTime.utc(parsed.year, parsed.month, parsed.day);
     }
     if (end != null) {
       final parsed = DateTime.tryParse(end);
-      if (parsed != null) last = DateTime.utc(parsed.year, parsed.month, parsed.day);
+      if (parsed != null)
+        last = DateTime.utc(parsed.year, parsed.month, parsed.day);
     }
     return (first, last);
   }
@@ -959,12 +1021,12 @@ class _ParentScheduleState extends ConsumerState<ParentSchedulePage> {
     _selectedDate = target;
   }
 
-  Future<void> _refresh() async {
+  @override
+  Future<void> refreshPortalDesks() async {
     final selectedChildId = ref.read(selectedChildProvider);
     if (selectedChildId == null) return;
-    // A no-class declaration changes this payload; ask the server instead of
-    // replaying the cached schedule.
-    markPortalFresh();
+    // A no-class declaration changes this payload; the fresh burst asks the
+    // server instead of replaying the saved schedule.
     ref.invalidate(parentScheduleProvider(selectedChildId));
     try {
       await ref.read(parentScheduleProvider(selectedChildId).future);
@@ -977,7 +1039,7 @@ class _ParentScheduleState extends ConsumerState<ParentSchedulePage> {
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: LayoutBuilder(
           builder: (context, constraints) =>
               _content(context, compact: constraints.maxHeight < 650),
@@ -1004,14 +1066,18 @@ class _ParentScheduleState extends ConsumerState<ParentSchedulePage> {
 
     if (selectedChildId == null) {
       return RefreshIndicator(
-        onRefresh: _refresh,
+        onRefresh: refreshPortalNow,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
-                child: _header(context, const AsyncValue.data(null), compact: compact),
+                child: _header(
+                  context,
+                  const AsyncValue.data(null),
+                  compact: compact,
+                ),
               ),
             ),
             _linkPromptFill(context),
@@ -1022,7 +1088,7 @@ class _ParentScheduleState extends ConsumerState<ParentSchedulePage> {
 
     final scheduleAsync = ref.watch(parentScheduleProvider(selectedChildId));
     return RefreshIndicator(
-      onRefresh: _refresh,
+      onRefresh: refreshPortalNow,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
@@ -1042,8 +1108,8 @@ class _ParentScheduleState extends ConsumerState<ParentSchedulePage> {
             error: (error, _) => SliverFillRemaining(
               hasScrollBody: false,
               child: ErrorView(
-                message: error,
-                onRetry: () => ref.invalidate(parentScheduleProvider(selectedChildId)),
+                message: portalReadError(error),
+                onRetry: refreshPortalNow,
               ),
             ),
             data: (data) => _list(context, data, query),
@@ -1118,7 +1184,9 @@ class _ParentScheduleState extends ConsumerState<ParentSchedulePage> {
     final noClass = data.noClassOn(_selectedDate);
 
     final searchMatches = data.slots
-        .where((s) => query.isEmpty || s.subjectName.toLowerCase().contains(query))
+        .where(
+          (s) => query.isEmpty || s.subjectName.toLowerCase().contains(query),
+        )
         .toList();
     final daySlots = searchMatches.where((s) => s.day == day).toList()
       ..sort((a, b) => a.period.compareTo(b.period));
@@ -1126,16 +1194,14 @@ class _ParentScheduleState extends ConsumerState<ParentSchedulePage> {
     // removes all of them; an AM/PM one only removes that half.
     final openSlots = [
       for (final slot in daySlots)
-        if (!(noClass?.blocksPeriod(
-              slot.period,
-              config?.lunchAfterPeriod,
-            ) ??
+        if (!(noClass?.blocksPeriod(slot.period, config?.lunchAfterPeriod) ??
             false))
           slot,
     ];
 
     bool completed(PortalScheduleSlot slot) {
-      final window = config != null &&
+      final window =
+          config != null &&
               slot.period >= 0 &&
               slot.period < config.periods.length
           ? config.periods[slot.period]
@@ -1172,7 +1238,11 @@ class _ParentScheduleState extends ConsumerState<ParentSchedulePage> {
                   data.noClassOn(date)?.isWholeDay != true &&
                   data.slots.any((slot) => slot.day == date.weekday),
               onChanged: (date) => setState(
-                () => _selectedDate = DateTime.utc(date.year, date.month, date.day),
+                () => _selectedDate = DateTime.utc(
+                  date.year,
+                  date.month,
+                  date.day,
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -1226,17 +1296,17 @@ class _ParentScheduleState extends ConsumerState<ParentSchedulePage> {
                   title: data.slots.isEmpty
                       ? 'No classes yet'
                       : query.isNotEmpty
-                          ? 'No classes match'
-                          : _classFilter == 'All'
-                              ? 'No classes'
-                              : 'No ${_classFilter.toLowerCase()} classes',
+                      ? 'No classes match'
+                      : _classFilter == 'All'
+                      ? 'No classes'
+                      : 'No ${_classFilter.toLowerCase()} classes',
                   subtitle: data.slots.isEmpty
                       ? "No published classes for this term. Ask the school office to check your child's section schedule."
                       : query.isNotEmpty
-                          ? 'Try a different search.'
-                          : _classFilter != 'All'
-                              ? 'No ${_classFilter.toLowerCase()} classes for this date.'
-                              : 'No scheduled classes on ${const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][day - 1]}.',
+                      ? 'Try a different search.'
+                      : _classFilter != 'All'
+                      ? 'No ${_classFilter.toLowerCase()} classes for this date.'
+                      : 'No scheduled classes on ${const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][day - 1]}.',
                 )
               else
                 for (final slot in filtered) ...[
@@ -1255,7 +1325,8 @@ class _ParentScheduleState extends ConsumerState<ParentSchedulePage> {
     PortalScheduleSlot slot,
     SchoolDayConfig? config,
   ) {
-    final window = config != null &&
+    final window =
+        config != null &&
             slot.period >= 0 &&
             slot.period < config.periods.length
         ? config.periods[slot.period]
@@ -1287,15 +1358,19 @@ class ParentModulesPage extends ConsumerStatefulWidget {
   ConsumerState<ParentModulesPage> createState() => _ParentModulesState();
 }
 
-class _ParentModulesState extends ConsumerState<ParentModulesPage> {
+class _ParentModulesState extends ConsumerState<ParentModulesPage>
+    with PortalLiveDesk<ParentModulesPage> {
   String _lastQuery = '';
   String _lastTerm = '';
 
-  Future<void> _refresh() async {
+  @override
+  Future<void> refreshPortalDesks() async {
     final selectedChildId = ref.read(selectedChildProvider);
-    if (selectedChildId != null) {
-      ref.invalidate(parentModulesProvider(selectedChildId));
-    }
+    if (selectedChildId == null) return;
+    ref.invalidate(parentModulesProvider(selectedChildId));
+    try {
+      await ref.read(parentModulesProvider(selectedChildId).future);
+    } catch (_) {}
   }
 
   @override
@@ -1304,7 +1379,7 @@ class _ParentModulesState extends ConsumerState<ParentModulesPage> {
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: LayoutBuilder(
           builder: (context, constraints) =>
               _content(context, compact: constraints.maxHeight < 650),
@@ -1330,14 +1405,18 @@ class _ParentModulesState extends ConsumerState<ParentModulesPage> {
     // Show child selection prompt when no child is selected
     if (selectedChildId == null) {
       return RefreshIndicator(
-        onRefresh: _refresh,
+        onRefresh: refreshPortalNow,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
-                child: _header(context, const AsyncValue.data(null), compact: compact),
+                child: _header(
+                  context,
+                  const AsyncValue.data(null),
+                  compact: compact,
+                ),
               ),
             ),
             _linkPromptFill(context),
@@ -1348,7 +1427,7 @@ class _ParentModulesState extends ConsumerState<ParentModulesPage> {
 
     final modulesAsync = ref.watch(parentModulesProvider(selectedChildId));
     return RefreshIndicator(
-      onRefresh: _refresh,
+      onRefresh: refreshPortalNow,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
@@ -1368,8 +1447,8 @@ class _ParentModulesState extends ConsumerState<ParentModulesPage> {
             error: (error, _) => SliverFillRemaining(
               hasScrollBody: false,
               child: ErrorView(
-                message: error,
-                onRetry: () => ref.invalidate(parentModulesProvider(selectedChildId)),
+                message: portalReadError(error),
+                onRetry: refreshPortalNow,
               ),
             ),
             data: (data) => _list(context, data, query),
@@ -1445,14 +1524,19 @@ class _ParentModulesState extends ConsumerState<ParentModulesPage> {
 
   Widget _count(ThemeData theme, String value, String label) => Column(
     children: [
-      Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+      Text(
+        value,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+      ),
       Text(label, style: theme.textTheme.labelSmall),
     ],
   );
 
   Widget _list(BuildContext context, PortalModules data, String query) {
     final modules = data.modules
-        .where((m) => query.isEmpty || m.moduleName.toLowerCase().contains(query))
+        .where(
+          (m) => query.isEmpty || m.moduleName.toLowerCase().contains(query),
+        )
         .toList();
     if (modules.isEmpty) {
       return SliverFillRemaining(
@@ -1460,7 +1544,9 @@ class _ParentModulesState extends ConsumerState<ParentModulesPage> {
         child: Center(
           child: ZEmpty(
             icon: Icons.folder_shared_outlined,
-            title: data.modules.isEmpty ? 'No modules released yet' : 'No modules match',
+            title: data.modules.isEmpty
+                ? 'No modules released yet'
+                : 'No modules match',
             subtitle: data.modules.isEmpty ? null : 'Try a different search.',
           ),
         ),
@@ -1489,7 +1575,11 @@ class _ParentModulesState extends ConsumerState<ParentModulesPage> {
                   IconButton(
                     tooltip: 'Previous page',
                     onPressed: data.page > 1
-                        ? () => ref.read(portalModulePageProvider.notifier).state = data.page - 1
+                        ? () =>
+                              ref
+                                      .read(portalModulePageProvider.notifier)
+                                      .state =
+                                  data.page - 1
                         : null,
                     icon: const Icon(Icons.chevron_left),
                   ),
@@ -1497,7 +1587,11 @@ class _ParentModulesState extends ConsumerState<ParentModulesPage> {
                   IconButton(
                     tooltip: 'Next page',
                     onPressed: data.page < data.totalPages
-                        ? () => ref.read(portalModulePageProvider.notifier).state = data.page + 1
+                        ? () =>
+                              ref
+                                      .read(portalModulePageProvider.notifier)
+                                      .state =
+                                  data.page + 1
                         : null,
                     icon: const Icon(Icons.chevron_right),
                   ),
@@ -1520,15 +1614,19 @@ class ParentSessionsPage extends ConsumerStatefulWidget {
   ConsumerState<ParentSessionsPage> createState() => _ParentSessionsState();
 }
 
-class _ParentSessionsState extends ConsumerState<ParentSessionsPage> {
+class _ParentSessionsState extends ConsumerState<ParentSessionsPage>
+    with PortalLiveDesk<ParentSessionsPage> {
   String _lastQuery = '';
   String _lastTerm = '';
 
-  Future<void> _refresh() async {
+  @override
+  Future<void> refreshPortalDesks() async {
     final selectedChildId = ref.read(selectedChildProvider);
-    if (selectedChildId != null) {
-      ref.invalidate(parentSessionsProvider(selectedChildId));
-    }
+    if (selectedChildId == null) return;
+    ref.invalidate(parentSessionsProvider(selectedChildId));
+    try {
+      await ref.read(parentSessionsProvider(selectedChildId).future);
+    } catch (_) {}
   }
 
   @override
@@ -1537,7 +1635,7 @@ class _ParentSessionsState extends ConsumerState<ParentSessionsPage> {
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: LayoutBuilder(
           builder: (context, constraints) =>
               _content(context, compact: constraints.maxHeight < 650),
@@ -1563,14 +1661,18 @@ class _ParentSessionsState extends ConsumerState<ParentSessionsPage> {
     // Show child selection prompt when no child is selected
     if (selectedChildId == null) {
       return RefreshIndicator(
-        onRefresh: _refresh,
+        onRefresh: refreshPortalNow,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
-                child: _header(context, const AsyncValue.data(null), compact: compact),
+                child: _header(
+                  context,
+                  const AsyncValue.data(null),
+                  compact: compact,
+                ),
               ),
             ),
             _linkPromptFill(context),
@@ -1581,7 +1683,7 @@ class _ParentSessionsState extends ConsumerState<ParentSessionsPage> {
 
     final sessionsAsync = ref.watch(parentSessionsProvider(selectedChildId));
     return RefreshIndicator(
-      onRefresh: _refresh,
+      onRefresh: refreshPortalNow,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
@@ -1601,8 +1703,8 @@ class _ParentSessionsState extends ConsumerState<ParentSessionsPage> {
             error: (error, _) => SliverFillRemaining(
               hasScrollBody: false,
               child: ErrorView(
-                message: error,
-                onRetry: () => ref.invalidate(parentSessionsProvider(selectedChildId)),
+                message: portalReadError(error),
+                onRetry: refreshPortalNow,
               ),
             ),
             data: (sessions) => _list(context, sessions, query),
@@ -1655,15 +1757,25 @@ class _ParentSessionsState extends ConsumerState<ParentSessionsPage> {
     );
   }
 
-  Widget _list(BuildContext context, List<PortalSession> sessions, String query) {
-    final filtered = sessions.where((s) => query.isEmpty || s.sessionType.toLowerCase().contains(query)).toList();
+  Widget _list(
+    BuildContext context,
+    List<PortalSession> sessions,
+    String query,
+  ) {
+    final filtered = sessions
+        .where(
+          (s) => query.isEmpty || s.sessionType.toLowerCase().contains(query),
+        )
+        .toList();
     if (filtered.isEmpty) {
       return SliverFillRemaining(
         hasScrollBody: false,
         child: Center(
           child: ZEmpty(
             icon: Icons.event_available_outlined,
-            title: sessions.isEmpty ? 'No upcoming sessions' : 'No sessions match',
+            title: sessions.isEmpty
+                ? 'No upcoming sessions'
+                : 'No sessions match',
             subtitle: sessions.isEmpty ? null : 'Try a different search.',
           ),
         ),
@@ -1681,15 +1793,25 @@ class _ParentSessionsState extends ConsumerState<ParentSessionsPage> {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                Icon(s.track == 'ADM' ? Icons.family_restroom : Icons.support_agent, size: 20),
+                Icon(
+                  s.track == 'ADM'
+                      ? Icons.family_restroom
+                      : Icons.support_agent,
+                  size: 20,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        s.track == 'ADM' ? 'Parent conference' : s.sessionType.replaceAll('_', ' '),
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        s.track == 'ADM'
+                            ? 'Parent conference'
+                            : s.sessionType.replaceAll('_', ' '),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       Text(
                         '${formatPortalDate(s.scheduledAt)} · ${s.venue.isEmpty ? 'Venue TBA' : s.venue}',

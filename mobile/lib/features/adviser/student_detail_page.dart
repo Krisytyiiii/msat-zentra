@@ -21,6 +21,8 @@ import '../../design/status_palette.dart';
 import '../../shared/widgets.dart';
 import '../../shared/identity_tile.dart';
 import '../../design/desk_theme.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 
 // --- attendance models (unchanged) ---
 
@@ -364,34 +366,38 @@ class _StudentDetailState extends ConsumerState<StudentDetailPage> {
       future: _future,
       builder: (context, snap) {
         final data = snap.data;
-        return Scaffold(
-          appBar: AppBar(
-            centerTitle: true,
-            leadingWidth: 64,
-            leading: canPop
-                ? ZBackButton(
-                    icon: Icon(LucideIcons.chevronLeft),
-                    tooltip: 'Back',
-                    onPressed: _close,
-                  )
-                : ZBackButton(
-                    icon: Icon(Icons.close),
-                    tooltip: 'Close',
-                    onPressed: _close,
-                  ),
-            title: Text('Student Profile'),
-          ),
-          body: AdviserBamaAccess(
-            child: Theme(
-              data: overviewScreenTheme(Theme.of(context)),
-              child: ColoredBox(
-                color: zCard(context),
-                child: data == null
-                    ? Padding(
-                        padding: EdgeInsets.all(16),
-                        child: ZSkeletonList(count: 4),
-                      )
-                    : _loaded(context, data),
+        return ZDeskBackdrop(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            appBar: zDetailAppBar(
+              context,
+              title: const Text('Student Profile'),
+              leading: canPop
+                  ? ZBackButton(
+                      icon: Icon(LucideIcons.chevronLeft),
+                      tooltip: 'Back',
+                      branded: true,
+                      onPressed: _close,
+                    )
+                  : ZBackButton(
+                      icon: Icon(Icons.close),
+                      tooltip: 'Close',
+                      branded: true,
+                      onPressed: _close,
+                    ),
+            ),
+            body: AdviserBamaAccess(
+              child: Theme(
+                data: overviewScreenTheme(Theme.of(context)),
+                child: ColoredBox(
+                  color: Colors.transparent,
+                  child: data == null
+                      ? Padding(
+                          padding: EdgeInsets.all(16),
+                          child: ZSkeletonList(count: 4),
+                        )
+                      : _loaded(context, data),
+                ),
               ),
             ),
           ),

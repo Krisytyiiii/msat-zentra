@@ -1,9 +1,10 @@
-// Shared full-screen account panel for every staff workspace.
+// Shared full-screen account panel for every workspace.
 //
-// The teacher/adviser shell and the ADM coordinator shell both push this same
-// screen, so the profile header, notification previews, preferences and logout
-// stay pixel-identical across desks. Each desk supplies its own profile and
-// inbox sources through [StaffProfileData]; the presentation is shared.
+// The teacher/adviser, ADM coordinator and learner/guardian shells all push
+// this screen. Structure, notification previews, preferences and logout are
+// shared; every desk opts into the brand wash through
+// [StaffProfileScreen.branded]. Each desk supplies its own profile and inbox
+// sources via [StaffProfileData].
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,7 @@ import '../core/session.dart';
 import '../shared/user_messages.dart';
 import '../shared/widgets.dart';
 import 'brand.dart';
+import 'desk_backdrop.dart';
 import 'theme_mode.dart' show themeSettingsProvider;
 import 'theme_picker.dart';
 
@@ -52,10 +54,18 @@ class StaffProfileData {
 /// Full-screen account panel (Drive-style): Profile header, notifications with
 /// See all, appearance, settings and logout. Close sits top-right.
 class StaffProfileScreen extends ConsumerWidget {
-  const StaffProfileScreen({super.key, required this.data, this.title = 'Profile'});
+  const StaffProfileScreen({
+    super.key,
+    required this.data,
+    this.title = 'Profile',
+    this.branded = false,
+  });
 
   final StaffProfileData data;
   final String title;
+
+  /// Renders the same brand wash as the workspace header and drawer.
+  final bool branded;
 
   static String _modeLabel(ThemeMode mode) => switch (mode) {
     ThemeMode.light => 'Light',
@@ -226,6 +236,7 @@ class StaffProfileScreen extends ConsumerWidget {
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
+          flexibleSpace: branded ? ZHeaderBackdrop(dark: dark) : null,
           title: Text(
             title,
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
@@ -236,8 +247,13 @@ class StaffProfileScreen extends ConsumerWidget {
               key: const ValueKey('profile-close'),
               tooltip: 'Close',
               style: IconButton.styleFrom(
+                backgroundColor: branded
+                    ? (dark ? const Color(0xFF0D1B24) : Colors.white)
+                    : null,
                 side: BorderSide(
-                  color: dark ? panelBorder : const Color(0xFFE5E8F0),
+                  color: branded
+                      ? ZBrand.azure.withValues(alpha: dark ? 0.34 : 0.26)
+                      : (dark ? panelBorder : const Color(0xFFE5E8F0)),
                 ),
                 minimumSize: const Size(42, 42),
                 shape: const CircleBorder(),
@@ -246,197 +262,99 @@ class StaffProfileScreen extends ConsumerWidget {
               onPressed: () => Navigator.of(context).pop(),
             ),
           ],
+          bottom: branded
+              ? PreferredSize(
+                  preferredSize: const Size.fromHeight(1),
+                  child: ZHeaderRule(dark: dark, outline: panelBorder),
+                )
+              : null,
         ),
-        body: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: (constraints.maxHeight - 24).clamp(
-                  0,
-                  double.infinity,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ZCard(
-                    key: const ValueKey('profile-identity'),
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        TeacherAvatar(photoUrl: data.photoUrl, radius: 28),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                data.name,
-                                style: const TextStyle(
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Container(
-                                margin: const EdgeInsets.only(top: 4),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: dark
-                                      ? const Color(0x292B7FFF)
-                                      : const Color(0xFFDBEAFE),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  data.roleLabel,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: dark
-                                        ? const Color(0xFF8FB6F5)
-                                        : const Color(0xFF2563EB),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (branded) const ZDeskBackdrop(child: SizedBox.expand()),
+            LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: (constraints.maxHeight - 24).clamp(
+                      0,
+                      double.infinity,
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  if (data.qrPath != null) ...[
-                    ZCard(
-                      padding: EdgeInsets.zero,
-                      child: ListTile(
-                        key: const ValueKey('profile-qr'),
-                        onTap: () => _openQr(context),
-                        leading: const Icon(LucideIcons.qrCode, size: 20),
-                        title: const Text(
-                          'My QR Code',
-                          style: TextStyle(fontSize: 14),
-                        ),
-                        trailing: const Icon(
-                          LucideIcons.chevronRight,
-                          size: 18,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Icon(LucideIcons.bell, size: 20),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text(
-                          'Notifications',
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        key: const ValueKey('profile-see-all'),
-                        onPressed: () => data.onSeeAll(context),
-                        child: const Text(
-                          'See all',
-                          style: TextStyle(fontSize: 13),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  inbox.when(
-                    loading: () => const SizedBox(
-                      height: 160,
-                      child: ZSkeletonList(count: 2),
-                    ),
-                    error: (e, _) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                        userMessage(e),
-                        style: panelTheme.textTheme.bodySmall,
-                      ),
-                    ),
-                    data: (items) {
-                      if (items.isEmpty) {
-                        return ZEmpty(
-                          icon: LucideIcons.bell,
-                          title: 'No notifications yet',
-                          subtitle: data.emptySubtitle,
-                          compact: true,
-                        );
-                      }
-                      return Column(
-                        children: [
-                          for (final n in items.take(3))
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: _StaffProfileNotificationTile(
-                                notification: n,
-                                data: data,
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 12),
-                    child: Row(
-                      children: [
-                        Icon(LucideIcons.slidersHorizontal, size: 20),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Preferences',
-                            style: TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  ZCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        ListTile(
-                          onTap: () => _openAppearance(context),
-                          leading: const Icon(LucideIcons.sun, size: 20),
-                          title: const Text(
-                            'Appearance',
-                            style: TextStyle(fontSize: 14),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
+                      if (branded)
+                        _ProfileIdentityHero(
+                          key: const ValueKey('profile-identity'),
+                          data: data,
+                          dark: dark,
+                          surface: panelSurface,
+                          border: panelBorder,
+                          ink: panelInk,
+                        )
+                      else
+                        ZCard(
+                          key: const ValueKey('profile-identity'),
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
                             children: [
-                              Text(
-                                _modeLabel(mode),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: panelMuted,
+                              TeacherAvatar(
+                                photoUrl: data.photoUrl,
+                                radius: 28,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      data.name,
+                                      style: const TextStyle(
+                                        fontSize: 19,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    Container(
+                                      margin: const EdgeInsets.only(top: 4),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: dark
+                                            ? const Color(0x292B7FFF)
+                                            : const Color(0xFFDBEAFE),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        data.roleLabel,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: dark
+                                              ? const Color(0xFF8FB6F5)
+                                              : const Color(0xFF2563EB),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              const Icon(LucideIcons.chevronRight, size: 18),
                             ],
                           ),
                         ),
-                        const Divider(),
-                        if (data.settingsPath != null) ...[
-                          ListTile(
-                            onTap: () => _openSettings(context),
-                            leading: const Icon(LucideIcons.settings, size: 20),
+                      const SizedBox(height: 16),
+                      if (data.qrPath != null) ...[
+                        ZCard(
+                          padding: EdgeInsets.zero,
+                          child: ListTile(
+                            key: const ValueKey('profile-qr'),
+                            onTap: () => _openQr(context),
+                            leading: const Icon(LucideIcons.qrCode, size: 20),
                             title: const Text(
-                              'Settings',
+                              'My QR Code',
                               style: TextStyle(fontSize: 14),
                             ),
                             trailing: const Icon(
@@ -444,30 +362,287 @@ class StaffProfileScreen extends ConsumerWidget {
                               size: 18,
                             ),
                           ),
-                          const Divider(),
-                        ],
-                        ListTile(
-                          key: const ValueKey('profile-logout'),
-                          onTap: () => _logout(context, ref),
-                          leading: const Icon(LucideIcons.logOut, size: 20),
-                          title: const Text(
-                            'Logout',
-                            style: TextStyle(fontSize: 14),
-                          ),
-                          trailing: const Icon(
-                            LucideIcons.chevronRight,
-                            size: 18,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                      _ProfileSectionTitle(
+                        icon: LucideIcons.bell,
+                        label: 'Notifications',
+                        branded: branded,
+                        trailing: TextButton(
+                          key: const ValueKey('profile-see-all'),
+                          onPressed: () => data.onSeeAll(context),
+                          child: const Text(
+                            'See all',
+                            style: TextStyle(fontSize: 13),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 4),
+                      inbox.when(
+                        loading: () => const SizedBox(
+                          height: 160,
+                          child: ZSkeletonList(count: 2),
+                        ),
+                        error: (e, _) => Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Text(
+                            userMessage(e),
+                            style: panelTheme.textTheme.bodySmall,
+                          ),
+                        ),
+                        data: (items) {
+                          if (items.isEmpty) {
+                            return ZEmpty(
+                              icon: LucideIcons.bell,
+                              title: 'No notifications yet',
+                              subtitle: data.emptySubtitle,
+                              compact: true,
+                            );
+                          }
+                          return Column(
+                            children: [
+                              for (final n in items.take(3))
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: _StaffProfileNotificationTile(
+                                    notification: n,
+                                    data: data,
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _ProfileSectionTitle(
+                          icon: LucideIcons.slidersHorizontal,
+                          label: 'Preferences',
+                          branded: branded,
+                        ),
+                      ),
+                      ZCard(
+                        padding: EdgeInsets.zero,
+                        child: Column(
+                          children: [
+                            ListTile(
+                              onTap: () => _openAppearance(context),
+                              leading: const Icon(LucideIcons.sun, size: 20),
+                              title: const Text(
+                                'Appearance',
+                                style: TextStyle(fontSize: 14),
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _modeLabel(mode),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: panelMuted,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Icon(
+                                    LucideIcons.chevronRight,
+                                    size: 18,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Divider(),
+                            if (data.settingsPath != null) ...[
+                              ListTile(
+                                onTap: () => _openSettings(context),
+                                leading: const Icon(
+                                  LucideIcons.settings,
+                                  size: 20,
+                                ),
+                                title: const Text(
+                                  'Settings',
+                                  style: TextStyle(fontSize: 14),
+                                ),
+                                trailing: const Icon(
+                                  LucideIcons.chevronRight,
+                                  size: 18,
+                                ),
+                              ),
+                              const Divider(),
+                            ],
+                            ListTile(
+                              key: const ValueKey('profile-logout'),
+                              onTap: () => _logout(context, ref),
+                              leading: const Icon(LucideIcons.logOut, size: 20),
+                              title: const Text(
+                                'Logout',
+                                style: TextStyle(fontSize: 14),
+                              ),
+                              trailing: const Icon(
+                                LucideIcons.chevronRight,
+                                size: 18,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+class _ProfileIdentityHero extends StatelessWidget {
+  const _ProfileIdentityHero({
+    super.key,
+    required this.data,
+    required this.dark,
+    required this.surface,
+    required this.border,
+    required this.ink,
+  });
+
+  final StaffProfileData data;
+  final bool dark;
+  final Color surface;
+  final Color border;
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = dark ? const Color(0xFF9CC8FF) : const Color(0xFF0068C9);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned.fill(child: ZHeaderBackdrop(dark: dark)),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(2.5),
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [ZBrand.amber, ZBrand.azure],
+                    ),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(2.5),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: surface,
+                    ),
+                    child: TeacherAvatar(photoUrl: data.photoUrl, radius: 27),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        data.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: ink,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: dark
+                              ? ZBrand.azure.withValues(alpha: 0.18)
+                              : const Color(0xFFE4F2FF),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: dark
+                                ? ZBrand.azure.withValues(alpha: 0.28)
+                                : const Color(0xFFC9E2FB),
+                          ),
+                        ),
+                        child: Text(
+                          data.roleLabel,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileSectionTitle extends StatelessWidget {
+  const _ProfileSectionTitle({
+    required this.icon,
+    required this.label,
+    required this.branded,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool branded;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = dark ? const Color(0xFF9CC8FF) : const Color(0xFF0068C9);
+    return Row(
+      children: [
+        if (branded)
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: ZBrand.azure.withValues(alpha: dark ? 0.18 : 0.10),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 17, color: accent),
+          )
+        else
+          Icon(icon, size: 20),
+        SizedBox(width: branded ? 10 : 8),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+          ),
+        ),
+        ?trailing,
+      ],
     );
   }
 }

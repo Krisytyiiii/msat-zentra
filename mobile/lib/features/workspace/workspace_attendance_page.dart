@@ -240,7 +240,7 @@ class _AttendanceState extends ConsumerState<WorkspaceAttendancePage>
     return Theme(
       data: desk,
       child: ColoredBox(
-        color: desk.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: Builder(builder: (context) => _content(context)),
       ),
     );
@@ -288,13 +288,13 @@ class _AttendanceState extends ConsumerState<WorkspaceAttendancePage>
     }
     final now = ref.read(attendanceClockProvider)();
     final sections = {for (final p in access.pairs) p.sectionId: p.sectionName};
-    final pairs =
-        access.pairs.toList()..sort((a, b) {
-          final order = '${a.subjectName} ${a.sectionName}'
-              .toLowerCase()
-              .compareTo('${b.subjectName} ${b.sectionName}'.toLowerCase());
-          return _descending ? -order : order;
-        });
+    final pairs = access.pairs.toList()
+      ..sort((a, b) {
+        final order = '${a.subjectName} ${a.sectionName}'
+            .toLowerCase()
+            .compareTo('${b.subjectName} ${b.sectionName}'.toLowerCase());
+        return _descending ? -order : order;
+      });
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1200),

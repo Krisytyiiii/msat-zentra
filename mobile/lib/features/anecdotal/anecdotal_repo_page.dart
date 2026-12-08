@@ -52,9 +52,10 @@ class _State extends ConsumerState<AnecdotalRepoPage> {
     // The GCForm-01 preview owns its own header and action bar; push it on the
     // root navigator so the staff header and bottom navigation stay out of the
     // dedicated screen.
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(builder: (_) => RecordPreviewPage(record: r)),
-    );
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(MaterialPageRoute(builder: (_) => RecordPreviewPage(record: r)));
   }
 
   /// Chips are the legend and the filter at once: tapping the selected chip
@@ -206,7 +207,7 @@ class _State extends ConsumerState<AnecdotalRepoPage> {
       data: overviewScreenTheme(Theme.of(context)),
       child: Container(
         width: double.infinity,
-        color: zCard(context),
+        color: Colors.transparent,
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

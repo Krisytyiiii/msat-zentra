@@ -17,6 +17,8 @@ import '../shared/spinner.dart';
 import '../shared/user_messages.dart';
 import '../shared/widgets.dart';
 import 'brand.dart';
+import 'desk_backdrop.dart';
+import 'header_chrome.dart';
 import 'settings_theme.dart';
 import 'theme_picker.dart';
 import 'desk_theme.dart';
@@ -49,10 +51,11 @@ class StaffSettingsScaffold extends StatelessWidget {
       data: theme,
       child: Scaffold(
         backgroundColor: Colors.white,
-        appBar: AppBar(
-          centerTitle: true,
-          shape: Border(bottom: BorderSide(color: zLine(context))),
+        appBar: zDetailAppBar(
+          context,
+          title: const Text('Settings'),
           leading: ZBackButton(
+            branded: true,
             onPressed: () {
               final router = GoRouter.maybeOf(context);
               if (router != null) {
@@ -66,22 +69,23 @@ class StaffSettingsScaffold extends StatelessWidget {
               }
             },
           ),
-          title: const Text('Settings'),
         ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          children: [
-            const ZContentHeader(
-              title: 'Settings',
-              icon: LucideIcons.settings,
-              description: 'Your profile, appearance, and account security.',
-            ),
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Divider(height: 1, color: zSoft(context)),
-            ),
-            ...children,
-          ],
+        body: ZDeskBackdrop(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            children: [
+              const ZContentHeader(
+                title: 'Settings',
+                icon: LucideIcons.settings,
+                description: 'Your profile, appearance, and account security.',
+              ),
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Divider(height: 1, color: zSoft(context)),
+              ),
+              ...children,
+            ],
+          ),
         ),
       ),
     );

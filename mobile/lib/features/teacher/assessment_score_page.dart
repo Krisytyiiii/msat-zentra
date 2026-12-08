@@ -14,6 +14,8 @@ import '../../core/session.dart';
 import '../../core/sync_outbox.dart';
 import '../../design/status_palette.dart';
 import '../../design/overview_theme.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 import '../../shared/models.dart';
 import '../../shared/user_messages.dart';
 import '../../shared/widgets.dart';
@@ -760,67 +762,69 @@ class _ScoreState extends ConsumerState<AssessmentScorePage> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _leave();
         },
-        child: Scaffold(
-          backgroundColor: desk.scaffoldBackgroundColor,
-          appBar: AppBar(
-            shape: Border(bottom: BorderSide(color: desk.colorScheme.outline)),
-            backgroundColor: desk.scaffoldBackgroundColor,
-            surfaceTintColor: Colors.transparent,
-            scrolledUnderElevation: 0,
-            centerTitle: true,
-            leadingWidth: 64,
-            leading: ZBackButton(
-              tooltip: canPop ? 'Back' : 'Close',
-              onPressed: _leave,
-              icon: const Icon(Icons.chevron_left),
+        child: ZDeskBackdrop(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            appBar: zDetailAppBar(
+              context,
+              backgroundColor: desk.scaffoldBackgroundColor,
+              title: const Text('Edit Scores'),
+              leading: ZBackButton(
+                tooltip: canPop ? 'Back' : 'Close',
+                onPressed: _leave,
+                icon: const Icon(Icons.chevron_left),
+                branded: true,
+              ),
             ),
-            title: const Text('Edit Scores'),
-          ),
-          body: AdviserBamaAccess(
-            busy: _saving,
-            child: _busy
-                ? const LoadingView(layout: SkeletonLayout.scores)
-                : assessment == null
-                ? ErrorView(
-                    message: _error ?? 'This assessment is unavailable.',
-                    onRetry: _load,
-                  )
-                : _body(assessment),
-          ),
-          bottomNavigationBar: _busy || assessment == null
-              ? null
-              : Padding(
-                  padding: EdgeInsets.only(
-                    bottom: MediaQuery.viewInsetsOf(context).bottom,
-                  ),
-                  child: SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: desk.colorScheme.primary,
-                            foregroundColor: desk.colorScheme.onPrimary,
-                            minimumSize: const Size(160, 48),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+            body: AdviserBamaAccess(
+              busy: _saving,
+              child: _busy
+                  ? const LoadingView(layout: SkeletonLayout.scores)
+                  : assessment == null
+                  ? ErrorView(
+                      message: _error ?? 'This assessment is unavailable.',
+                      onRetry: _load,
+                    )
+                  : _body(assessment),
+            ),
+            bottomNavigationBar: _busy || assessment == null
+                ? null
+                : Padding(
+                    padding: EdgeInsets.only(
+                      bottom: MediaQuery.viewInsetsOf(context).bottom,
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: desk.colorScheme.primary,
+                              foregroundColor: desk.colorScheme.onPrimary,
+                              minimumSize: const Size(160, 48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
                             ),
+                            onPressed:
+                                _saving ||
+                                    _reviewing ||
+                                    _stale ||
+                                    _dirty.isEmpty
+                                ? null
+                                : _save,
+                            child: Text(_saving ? 'Saving…' : 'Save scores'),
                           ),
-                          onPressed:
-                              _saving || _reviewing || _stale || _dirty.isEmpty
-                              ? null
-                              : _save,
-                          child: Text(_saving ? 'Saving…' : 'Save scores'),
                         ),
                       ),
                     ),
                   ),
-                ),
+          ),
         ),
       ),
     );

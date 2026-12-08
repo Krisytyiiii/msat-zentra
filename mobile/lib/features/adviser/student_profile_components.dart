@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/tokens.dart';
 import '../../design/desk_theme.dart';
+import '../../design/card_chrome.dart';
 
 enum StudentTone { neutral, red, green, amber, blue }
 
@@ -245,11 +246,7 @@ class StudentIdentityCard extends StatelessWidget {
       children: [
         Container(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: zCard(context),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: zLine(context)),
-          ),
+          decoration: zBrandCardDecoration(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

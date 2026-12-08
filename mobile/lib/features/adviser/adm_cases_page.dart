@@ -11,6 +11,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/api_client.dart';
 import '../../core/session.dart';
 import '../../design/overview_theme.dart';
+import '../../design/sheet_chrome.dart';
 import '../../design/screen_search.dart';
 import '../../design/shell.dart';
 import '../../shared/widgets.dart';
@@ -60,42 +61,32 @@ class _AdmCasesState extends ConsumerState<AdmCasesPage> {
     final navigation = ref.read(staffNavigationHiddenProvider.notifier);
     navigation.state = true;
     try {
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.5,
-        ),
-        builder: (_) => SafeArea(
-          child: SizedBox(
-            height: MediaQuery.sizeOf(context).height * 0.5,
-            child: Consumer(
-              builder: (context, ref, _) {
-                final latest = ref.watch(admCasesProvider);
-                return latest.when(
-                  loading: () =>
-                      const LoadingView(layout: SkeletonLayout.profile),
-                  error: (error, _) => ErrorView(
-                    message: error,
-                    onRetry: () => ref.invalidate(admCasesProvider),
-                  ),
-                  data: (cases) {
-                    final current = cases
-                        .where((row) => row['id'] == caseData['id'])
-                        .firstOrNull;
-                    if (current == null) {
-                      return const ZEmpty(
-                        icon: Icons.folder_outlined,
-                        title: 'ADM case unavailable',
-                      );
-                    }
-                    return AdmCaseDetails(caseData: current);
-                  },
-                );
+      await showZDetailSheet<void>(
+        context,
+        heightFactor: 0.5,
+        builder: (_) => Consumer(
+          builder: (context, ref, _) {
+            final latest = ref.watch(admCasesProvider);
+            return latest.when(
+              loading: () => const LoadingView(layout: SkeletonLayout.profile),
+              error: (error, _) => ErrorView(
+                message: error,
+                onRetry: () => ref.invalidate(admCasesProvider),
+              ),
+              data: (cases) {
+                final current = cases
+                    .where((row) => row['id'] == caseData['id'])
+                    .firstOrNull;
+                if (current == null) {
+                  return const ZEmpty(
+                    icon: Icons.folder_outlined,
+                    title: 'ADM case unavailable',
+                  );
+                }
+                return AdmCaseDetails(caseData: current);
               },
-            ),
-          ),
+            );
+          },
         ),
       );
     } finally {
@@ -110,7 +101,7 @@ class _AdmCasesState extends ConsumerState<AdmCasesPage> {
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(

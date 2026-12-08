@@ -12,6 +12,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../../core/config.dart';
 import '../../design/bama_mascot.dart';
 import '../../design/desk_theme.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 import '../../design/tokens.dart';
 import '../../shared/widgets.dart';
 import 'bama_conversations.dart';
@@ -110,114 +112,112 @@ class _State extends State<BamaHistoryPage> {
     }).toList();
     const title = 'Anecdotal logs';
     final canPop = GoRouter.of(context).canPop();
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        shape: Border(
-          bottom: BorderSide(color: Theme.of(context).colorScheme.outline),
+    return ZDeskBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: zDetailAppBar(
+          context,
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          title: const Text('Anecdotal logs'),
+          leading: ZBackButton(
+            icon: const Icon(Icons.chevron_left),
+            tooltip: canPop ? 'Back' : 'Close',
+            padding: EdgeInsets.zero,
+            branded: true,
+            onPressed: _close,
+          ),
         ),
-        centerTitle: true,
-        leadingWidth: 64,
-        leading: ZBackButton(
-          icon: const Icon(Icons.chevron_left),
-          tooltip: canPop ? 'Back' : 'Close',
-          padding: EdgeInsets.zero,
-          onPressed: _close,
-        ),
-        title: const Text('Anecdotal logs'),
-      ),
-      body: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: zSoft(context),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: zLine(context)),
-                ),
-                child: TextField(
-                  controller: _q,
-                  textInputAction: TextInputAction.search,
-                  style: TextStyle(fontSize: 14, color: zInk(context)),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: 'Search chats…',
-                    hintStyle: TextStyle(fontSize: 13, color: muted),
-                    prefixIcon: Icon(
-                      Icons.search_rounded,
-                      size: 18,
-                      color: muted,
-                    ),
-                    prefixIconConstraints: const BoxConstraints(
-                      minWidth: 38,
-                      minHeight: 38,
-                    ),
-                    suffixIcon: _q.text.isEmpty
-                        ? null
-                        : Tooltip(
-                            message: 'Clear search',
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: () => setState(_q.clear),
-                              child: Padding(
-                                padding: const EdgeInsets.all(8),
-                                child: Icon(
-                                  Icons.close_rounded,
-                                  size: 15,
-                                  color: muted,
+        body: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: zSoft(context),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: zLine(context)),
+                  ),
+                  child: TextField(
+                    controller: _q,
+                    textInputAction: TextInputAction.search,
+                    style: TextStyle(fontSize: 14, color: zInk(context)),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'Search chats…',
+                      hintStyle: TextStyle(fontSize: 13, color: muted),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        size: 18,
+                        color: muted,
+                      ),
+                      prefixIconConstraints: const BoxConstraints(
+                        minWidth: 38,
+                        minHeight: 38,
+                      ),
+                      suffixIcon: _q.text.isEmpty
+                          ? null
+                          : Tooltip(
+                              message: 'Clear search',
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: () => setState(_q.clear),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(8),
+                                  child: Icon(
+                                    Icons.close_rounded,
+                                    size: 15,
+                                    color: muted,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                    suffixIconConstraints: const BoxConstraints(
-                      minWidth: 36,
-                      minHeight: 36,
+                      suffixIconConstraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 11,
+                      ),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
                     ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 11,
-                    ),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
+                    onChanged: (_) => setState(() {}),
                   ),
-                  onChanged: (_) => setState(() {}),
                 ),
               ),
-            ),
-            Expanded(
-              child: shown.isEmpty
-                  ? ZEmptyPage(
-                      icon: Icons.history_edu_outlined,
-                      title: _items.isEmpty
-                          ? 'No ${title.toLowerCase()} yet'
-                          : 'No chats match',
-                      subtitle: _items.isEmpty
-                          ? 'Conversations you file through Bama appear here.'
-                          : 'Try a different search.',
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                      itemCount: shown.length,
-                      separatorBuilder: (context, _) =>
-                          const SizedBox(height: 8),
-                      itemBuilder: (context, i) => BamaLogCard(
-                        conversation: shown[i],
-                        showDelete: true,
-                        onTap: () async {
-                          await widget.onResume(shown[i].id);
-                          _reloadItems();
-                        },
-                        onDelete: () => _askDelete(shown[i]),
+              Expanded(
+                child: shown.isEmpty
+                    ? ZEmptyPage(
+                        icon: Icons.history_edu_outlined,
+                        title: _items.isEmpty
+                            ? 'No ${title.toLowerCase()} yet'
+                            : 'No chats match',
+                        subtitle: _items.isEmpty
+                            ? 'Conversations you file through Bama appear here.'
+                            : 'Try a different search.',
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                        itemCount: shown.length,
+                        separatorBuilder: (context, _) =>
+                            const SizedBox(height: 8),
+                        itemBuilder: (context, i) => BamaLogCard(
+                          conversation: shown[i],
+                          showDelete: true,
+                          onTap: () async {
+                            await widget.onResume(shown[i].id);
+                            _reloadItems();
+                          },
+                          onDelete: () => _askDelete(shown[i]),
+                        ),
                       ),
-                    ),
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );

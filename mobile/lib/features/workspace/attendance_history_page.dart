@@ -9,6 +9,8 @@ import '../../core/api_client.dart';
 import '../../core/save_tasks.dart';
 import '../../core/session.dart';
 import '../../design/overview_theme.dart';
+import '../../design/header_chrome.dart';
+import '../../design/desk_backdrop.dart';
 import '../../design/status_palette.dart';
 import '../../shared/models.dart';
 import '../../shared/widgets.dart';
@@ -276,202 +278,210 @@ class _HistoryState extends ConsumerState<AttendanceHistoryPage>
     return Theme(
       data: overviewScreenTheme(Theme.of(context)),
       child: Scaffold(
-        appBar: AppBar(
-          shape: Border(bottom: BorderSide(color: zLine(context))),
-          centerTitle: true,
+        appBar: zDetailAppBar(
+          context,
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          title: const Text('Meeting History'),
           leading: ZBackButton(
             tooltip: 'Back',
             icon: const Icon(Icons.chevron_left),
+            branded: true,
             onPressed: () => Navigator.of(context).pop(),
           ),
-          title: const Text('Meeting History'),
         ),
-        body: _loading
-            ? const LoadingView(layout: SkeletonLayout.schedule)
-            : _error != null
-            ? ErrorView(message: _error, onRetry: _load)
-            : RefreshIndicator(
-                onRefresh: () => _load(fresh: true),
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  children: [
-                    ZContentHeader(
-                      title: widget.pair.subjectName,
-                      icon: Icons.history,
-                      description: 'Tap a date to view attendance. Only this week can be edited. Totals count marks across all periods, not unique students.',
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        if (term != null) ...[
+        body: ZDeskBackdrop(
+          child: _loading
+              ? const LoadingView(layout: SkeletonLayout.schedule)
+              : _error != null
+              ? ErrorView(message: _error, onRetry: _load)
+              : RefreshIndicator(
+                  onRefresh: () => _load(fresh: true),
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      ZContentHeader(
+                        title: widget.pair.subjectName,
+                        icon: Icons.history,
+                        description: 'Tap a date to view attendance. Only this week can be edited. Totals count marks across all periods, not unique students.',
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          if (term != null) ...[
+                            ZScopePill(
+                              text: term.schoolYearName,
+                              kind: ScopePillKind.schoolYear,
+                              compact: true,
+                            ),
+                            ZScopePill(
+                              text: 'Term ${term.termNumber}',
+                              kind: ScopePillKind.term,
+                              compact: true,
+                            ),
+                          ],
                           ZScopePill(
-                            text: term.schoolYearName,
-                            kind: ScopePillKind.schoolYear,
-                            compact: true,
-                          ),
-                          ZScopePill(
-                            text: 'Term ${term.termNumber}',
-                            kind: ScopePillKind.term,
+                            text: [
+                              if (widget.pair.gradeLevel != null)
+                                widget.pair.gradeLevel!,
+                              widget.pair.sectionName,
+                            ].join(' · '),
+                            kind: ScopePillKind.grade,
                             compact: true,
                           ),
                         ],
-                        ZScopePill(
-                          text: [
-                            if (widget.pair.gradeLevel != null)
-                              widget.pair.gradeLevel!,
-                            widget.pair.sectionName,
-                          ].join(' · '),
-                          kind: ScopePillKind.grade,
-                          compact: true,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed:
-                          _opening || _termStart == null || _termEnd == null
-                          ? null
-                          : _pickDate,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: zLift(
-                          context,
-                          const Color(0xFF2563EB),
-                        ),
-                        backgroundColor: zCard(context),
-                        side: BorderSide(color: zLine(context)),
-                        minimumSize: const Size.fromHeight(48),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
                       ),
-                      icon: const Icon(Icons.calendar_month_outlined, size: 20),
-                      label: const Text('Choose date'),
-                    ),
-                    const SizedBox(height: 16),
-                    if (dates.isEmpty)
-                      const ZEmpty(
-                        icon: Icons.calendar_month_outlined,
-                        title: 'No recorded meetings yet.',
-                        subtitle: 'Recorded class meetings will appear here.',
-                      ),
-                    for (final date in dates)
-                      Card(
-                        key: ValueKey('attendance-history-$date'),
-                        margin: const EdgeInsets.only(bottom: 12),
-                        elevation: 0,
-                        color: zCard(context),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed:
+                            _opening || _termStart == null || _termEnd == null
+                            ? null
+                            : _pickDate,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: zLift(
+                            context,
+                            const Color(0xFF2563EB),
+                          ),
+                          backgroundColor: zCard(context),
                           side: BorderSide(color: zLine(context)),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Material(
-                          color: Colors.transparent,
-                          borderRadius: BorderRadius.circular(16),
-                          child: InkWell(
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
-                            onTap: _opening ? null : () => _openDate(date),
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      CircleAvatar(
-                                        radius: 19,
-                                        backgroundColor: zWash(
-                                          context,
-                                          Color(0xFFEFF6FF),
-                                        ),
-                                        foregroundColor: zMutedInk(context),
-                                        child: Icon(
-                                          Icons.calendar_month_outlined,
-                                          size: 20,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              DateFormat('EEE, MMM d, yyyy')
-                                                  .format(DateTime.parse(date)),
-                                              style: TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600,
-                                                color: zInk(context),
-                                              ),
-                                            ),
-                                            const SizedBox(height: 3),
-                                            Text(
-                                              'Attendance record',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: zMutedInk(context),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Tooltip(
-                                        message: date.compareTo(monday) < 0
-                                            ? 'Read-only'
-                                            : 'Editable',
-                                        child: Icon(
-                                          date.compareTo(monday) < 0
-                                              ? Icons.visibility_outlined
-                                              : Icons.edit_outlined,
-                                          size: 20,
-                                          color: zMutedInk(context),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 12),
-                                    child: Divider(
-                                      height: 1,
-                                      color: zLine(context),
-                                    ),
-                                  ),
-                                  Center(
-                                    child: Wrap(
-                                      alignment: WrapAlignment.center,
-                                      spacing: 6,
-                                      runSpacing: 6,
+                          ),
+                        ),
+                        icon: const Icon(
+                          Icons.calendar_month_outlined,
+                          size: 20,
+                        ),
+                        label: const Text('Choose date'),
+                      ),
+                      const SizedBox(height: 16),
+                      if (dates.isEmpty)
+                        const ZEmpty(
+                          icon: Icons.calendar_month_outlined,
+                          title: 'No recorded meetings yet.',
+                          subtitle: 'Recorded class meetings will appear here.',
+                        ),
+                      for (final date in dates)
+                        Card(
+                          key: ValueKey('attendance-history-$date'),
+                          margin: const EdgeInsets.only(bottom: 12),
+                          elevation: 0,
+                          color: zCard(context),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(color: zLine(context)),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Material(
+                            color: Colors.transparent,
+                            borderRadius: BorderRadius.circular(16),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: _opening ? null : () => _openDate(date),
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
                                       children: [
-                                        for (final entry
-                                            in attendanceLabels.entries)
-                                          ZStatusPill(
-                                            text:
-                                                '${entry.value} ${_dates[date]![entry.key] ?? 0}',
-                                            tone: switch (entry.key) {
-                                              'present' => StatusTone.green,
-                                              'absent' => StatusTone.red,
-                                              'late' => StatusTone.amber,
-                                              _ => StatusTone.blue,
-                                            },
+                                        CircleAvatar(
+                                          radius: 19,
+                                          backgroundColor: zWash(
+                                            context,
+                                            Color(0xFFEFF6FF),
                                           ),
+                                          foregroundColor: zMutedInk(context),
+                                          child: Icon(
+                                            Icons.calendar_month_outlined,
+                                            size: 20,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                DateFormat(
+                                                  'EEE, MMM d, yyyy',
+                                                ).format(DateTime.parse(date)),
+                                                style: TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: zInk(context),
+                                                ),
+                                              ),
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                'Attendance record',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: zMutedInk(context),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Tooltip(
+                                          message: date.compareTo(monday) < 0
+                                              ? 'Read-only'
+                                              : 'Editable',
+                                          child: Icon(
+                                            date.compareTo(monday) < 0
+                                                ? Icons.visibility_outlined
+                                                : Icons.edit_outlined,
+                                            size: 20,
+                                            color: zMutedInk(context),
+                                          ),
+                                        ),
                                       ],
                                     ),
-                                  ),
-                                ],
+                                    Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: 12,
+                                      ),
+                                      child: Divider(
+                                        height: 1,
+                                        color: zLine(context),
+                                      ),
+                                    ),
+                                    Center(
+                                      child: Wrap(
+                                        alignment: WrapAlignment.center,
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: [
+                                          for (final entry
+                                              in attendanceLabels.entries)
+                                            ZStatusPill(
+                                              text:
+                                                  '${entry.value} ${_dates[date]![entry.key] ?? 0}',
+                                              tone: switch (entry.key) {
+                                                'present' => StatusTone.green,
+                                                'absent' => StatusTone.red,
+                                                'late' => StatusTone.amber,
+                                                _ => StatusTone.blue,
+                                              },
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }

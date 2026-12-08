@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../design/overview_theme.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 import '../../design/status_palette.dart';
 import '../../shared/models.dart';
 import '../../shared/offline_notice.dart';
@@ -62,6 +64,7 @@ class StudentSubjectRecordPage extends ConsumerStatefulWidget {
 
   final String subjectId;
   final String? subjectName;
+
   /// Set when a guardian opens a linked child's record from the parent desk.
   final String? childId;
 
@@ -70,7 +73,8 @@ class StudentSubjectRecordPage extends ConsumerStatefulWidget {
       _StudentSubjectRecordState();
 }
 
-class _StudentSubjectRecordState extends ConsumerState<StudentSubjectRecordPage> {
+class _StudentSubjectRecordState
+    extends ConsumerState<StudentSubjectRecordPage> {
   /// Assembled category keys (WRITTEN_WORK, PERFORMANCE_TASK, EXAM) whose
   /// assessment rows are showing. Assessment groups start collapsed.
   final Set<String> _expandedComponents = <String>{};
@@ -122,31 +126,31 @@ class _StudentSubjectRecordState extends ConsumerState<StudentSubjectRecordPage>
     return Theme(
       data: theme,
       child: Scaffold(
-        appBar: AppBar(
-          centerTitle: true,
+        appBar: zDetailAppBar(
+          context,
           backgroundColor: theme.scaffoldBackgroundColor,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
           title: const Text('Grade Record'),
           leading: ZBackButton(
             tooltip: context.canPop() ? 'Back' : 'Close',
             icon: const Icon(Icons.chevron_left),
+            branded: true,
             onPressed: _close,
-          ),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(1),
-            child: Container(height: 1, color: theme.colorScheme.outline),
           ),
         ),
         body: Stack(
           children: [
+            const Positioned.fill(
+              child: ZDeskBackdrop(child: SizedBox.expand()),
+            ),
             Positioned.fill(
               child: record.when(
                 loading: () => const LoadingView(layout: SkeletonLayout.record),
                 error: (error, _) => ErrorView(
                   // No saved copy on this device yet: tell the learner to
                   // connect once instead of blaming the network generically.
-                  message: isOfflineError(error) ? offlineUnsavedMessage : error,
+                  message: isOfflineError(error)
+                      ? offlineUnsavedMessage
+                      : error,
                   onRetry: _refresh,
                 ),
                 data: (data) => RefreshIndicator(
@@ -257,12 +261,19 @@ class _StudentSubjectRecordState extends ConsumerState<StudentSubjectRecordPage>
               Expanded(
                 child: Container(
                   key: ValueKey('student-record-weight-${category.$1}'),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
-                    color: dark ? category.$4.withValues(alpha: 0.12) : category.$4,
+                    color: dark
+                        ? category.$4.withValues(alpha: 0.12)
+                        : category.$4,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: (dark ? category.$3.withValues(alpha: 0.5) : category.$3.withValues(alpha: 0.15)),
+                      color: (dark
+                          ? category.$3.withValues(alpha: 0.5)
+                          : category.$3.withValues(alpha: 0.15)),
                     ),
                   ),
                   child: Column(
@@ -309,8 +320,10 @@ class _StudentSubjectRecordState extends ConsumerState<StudentSubjectRecordPage>
   }) {
     final theme = Theme.of(context);
     final accent = category.$3;
-    final label = _categoryLabels[category.$1] ?? component?.label ?? category.$1;
-    final assessments = component?.assessments ?? const <PortalSubjectAssessment>[];
+    final label =
+        _categoryLabels[category.$1] ?? component?.label ?? category.$1;
+    final assessments =
+        component?.assessments ?? const <PortalSubjectAssessment>[];
     final weight = component?.weight ?? 0;
     final earned = component?.earned ?? 0;
     final possible = component?.possible ?? 0;
@@ -335,13 +348,19 @@ class _StudentSubjectRecordState extends ConsumerState<StudentSubjectRecordPage>
                     Container(
                       width: 8,
                       height: 8,
-                      decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                        color: accent,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         label,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     ZPill(
@@ -389,12 +408,18 @@ class _StudentSubjectRecordState extends ConsumerState<StudentSubjectRecordPage>
               Expanded(
                 child: Text(
                   'Total (${_number(earned)}/${_number(possible)} pts)',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               Text(
                 _percent(component?.percentage),
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
           ),
@@ -403,7 +428,10 @@ class _StudentSubjectRecordState extends ConsumerState<StudentSubjectRecordPage>
     );
   }
 
-  Widget _assessmentRow(BuildContext context, PortalSubjectAssessment assessment) {
+  Widget _assessmentRow(
+    BuildContext context,
+    PortalSubjectAssessment assessment,
+  ) {
     final theme = Theme.of(context);
     final date = _dateLabel(assessment.dateGiven);
     final scored = assessment.rawScore != null;
@@ -417,11 +445,17 @@ class _StudentSubjectRecordState extends ConsumerState<StudentSubjectRecordPage>
             children: [
               Text(
                 assessment.title,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
               Text(
                 date.isEmpty ? 'No date' : date,
-                style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -437,12 +471,17 @@ class _StudentSubjectRecordState extends ConsumerState<StudentSubjectRecordPage>
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: scored ? theme.colorScheme.onSurface : theme.colorScheme.onSurfaceVariant,
+                color: scored
+                    ? theme.colorScheme.onSurface
+                    : theme.colorScheme.onSurfaceVariant,
               ),
             ),
             Text(
               scored ? _percent(assessment.percentage) : 'Not scored',
-              style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 11,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -471,7 +510,10 @@ class _StudentSubjectRecordState extends ConsumerState<StudentSubjectRecordPage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Term Grade', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                const Text(
+                  'Term Grade',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   official
@@ -483,12 +525,18 @@ class _StudentSubjectRecordState extends ConsumerState<StudentSubjectRecordPage>
                       : computed != null
                       ? 'Computed average — your teacher has not finalized it yet'
                       : 'In progress — your teacher has not finalized it yet',
-                  style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 if (finalGrade?['remarks'] != null)
                   Text(
                     finalGrade!['remarks'].toString(),
-                    style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
               ],
             ),

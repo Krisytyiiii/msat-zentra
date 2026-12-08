@@ -95,11 +95,15 @@ Future<_TestAuth> _mount(
         builder: (_, _) =>
             const Scaffold(body: Text('Opened /register/complete')),
       ),
-      for (final path in [
-        '/login',
-        '/student/overview',
-        '/parent/overview',
-      ])
+      GoRoute(
+        path: '/register/email',
+        builder: (_, state) => Scaffold(
+          body: Text(
+            'Opened /register/email?role=${state.uri.queryParameters['role']}',
+          ),
+        ),
+      ),
+      for (final path in ['/login', '/student/overview', '/parent/overview'])
         GoRoute(
           path: path,
           builder: (_, _) => Scaffold(body: Text('Opened $path')),
@@ -130,6 +134,7 @@ void main() {
   testWidgets('student sign-up routes to the LRN step', (tester) async {
     final google = _FakeGoogle();
     await _mount(tester, const RegisterPage(), google: google);
+    await tester.ensureVisible(find.byKey(const Key('register-student')));
     await tester.tap(find.byKey(const Key('register-student')));
     await tester.pump();
     expect(google.startedPortal, 'student');
@@ -144,9 +149,12 @@ void main() {
     expect(find.text('Opened /register/complete'), findsOneWidget);
   });
 
-  testWidgets('parent sign-up shows the approval request panel', (tester) async {
+  testWidgets('parent sign-up shows the approval request panel', (
+    tester,
+  ) async {
     final google = _FakeGoogle();
     await _mount(tester, const RegisterPage(), google: google);
+    await tester.ensureVisible(find.byKey(const Key('register-parent')));
     await tester.tap(find.byKey(const Key('register-parent')));
     await tester.pump();
     expect(google.startedPortal, 'parent');
@@ -158,11 +166,23 @@ void main() {
     expect(find.text('Back to sign in'), findsOneWidget);
   });
 
+  for (final role in ['student', 'parent']) {
+    testWidgets('$role email sign-up opens the email form', (tester) async {
+      await _mount(tester, const RegisterPage());
+      final button = find.byKey(Key('register-$role-email'));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('Opened /register/email?role=$role'), findsOneWidget);
+    });
+  }
+
   testWidgets('an already active Google account signs in from sign-up', (
     tester,
   ) async {
     final google = _FakeGoogle();
     final auth = await _mount(tester, const RegisterPage(), google: google);
+    await tester.ensureVisible(find.byKey(const Key('register-student')));
     await tester.tap(find.byKey(const Key('register-student')));
     await tester.pump();
 
@@ -181,14 +201,8 @@ void main() {
   testWidgets('sign-up shows the no-account reason from sign-in', (
     tester,
   ) async {
-    await _mount(
-      tester,
-      const RegisterPage(reason: 'no-account'),
-    );
-    expect(
-      find.textContaining('has no Zentra account yet'),
-      findsOneWidget,
-    );
+    await _mount(tester, const RegisterPage(reason: 'no-account'));
+    expect(find.textContaining('has no Zentra account yet'), findsOneWidget);
   });
 
   testWidgets('sign-up screens fit a narrow phone with larger text', (
@@ -200,9 +214,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final google = _FakeGoogle();
     final router = GoRouter(
-      routes: [
-        GoRoute(path: '/', builder: (_, _) => const RegisterPage()),
-      ],
+      routes: [GoRoute(path: '/', builder: (_, _) => const RegisterPage())],
     );
     addTearDown(router.dispose);
     await tester.pumpWidget(

@@ -126,6 +126,10 @@ Future<_TestAuth> _mount(
     routes: [
       GoRoute(path: '/', builder: (_, _) => const LoginPage()),
       GoRoute(
+        path: '/login/reset',
+        builder: (_, _) => const Scaffold(body: Text('Opened /login/reset')),
+      ),
+      GoRoute(
         path: '/register',
         builder: (_, _) => const Scaffold(body: Text('Opened /register')),
       ),
@@ -133,6 +137,12 @@ Future<_TestAuth> _mount(
         path: '/register/complete',
         builder: (_, _) =>
             const Scaffold(body: Text('Opened /register/complete')),
+      ),
+      GoRoute(
+        path: '/legal/:kind',
+        builder: (_, state) => Scaffold(
+          body: Text('Opened /legal/${state.pathParameters['kind']}'),
+        ),
       ),
       for (final path in [
         '/student/overview',
@@ -228,6 +238,25 @@ void main() {
     await tester.pump();
     expect(find.text('Enter a valid email address.'), findsOneWidget);
     expect(auth.calls, 0);
+  });
+
+  testWidgets('forgot password opens the reset flow', (tester) async {
+    await _mount(tester);
+    final link = find.byKey(const Key('login-forgot-password'));
+    await tester.ensureVisible(link);
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(find.text('Opened /login/reset'), findsOneWidget);
+  });
+
+  testWidgets('sign-in consent footer opens the legal documents', (
+    tester,
+  ) async {
+    await _mount(tester);
+    await tester.ensureVisible(find.byKey(const Key('legal-terms')));
+    await tester.tap(find.byKey(const Key('legal-terms')));
+    await tester.pumpAndSettle();
+    expect(find.text('Opened /legal/terms'), findsOneWidget);
   });
 
   testWidgets('unified form has no role picker and uses the workspace shell', (
@@ -381,10 +410,7 @@ void main() {
 
     google.emit(const GoogleAuthResult.pending());
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('waiting for school approval'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('waiting for school approval'), findsOneWidget);
     expect(find.text('Welcome back'), findsOneWidget);
   });
 
@@ -397,9 +423,7 @@ void main() {
     await tester.tap(find.text('Sign in with Google'));
     await tester.pump();
 
-    google.emit(
-      const GoogleAuthResult(status: GoogleAuthStatus.noAccount),
-    );
+    google.emit(const GoogleAuthResult(status: GoogleAuthStatus.noAccount));
     await tester.pumpAndSettle();
     expect(find.text('Opened /register'), findsOneWidget);
   });

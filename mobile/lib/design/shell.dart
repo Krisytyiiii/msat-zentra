@@ -25,6 +25,9 @@ import '../shared/offline_notice.dart';
 import '../shared/user_messages.dart';
 import 'brand.dart';
 import 'adviser_navigation.dart';
+import 'desk_back_guard.dart';
+import 'desk_backdrop.dart';
+import 'drawer_chrome.dart';
 import 'overview_theme.dart';
 import 'screen_search.dart'
     show
@@ -103,6 +106,18 @@ class _ZentraShellState extends ConsumerState<ZentraShell> {
     _text.clear();
     _search.clear();
     _focus.requestFocus();
+  }
+
+  /// System back while the shell search is active clears it instead of
+  /// leaving the desk.
+  bool _consumeSystemBack() {
+    if (_text.text.isEmpty && _search.query.isEmpty && !_focus.hasFocus) {
+      return false;
+    }
+    _text.clear();
+    _search.resetSilently();
+    _focus.unfocus();
+    return true;
   }
 
   void _openDestination(String path) {
@@ -189,105 +204,110 @@ class _ZentraShellState extends ConsumerState<ZentraShell> {
       data: theme,
       child: ScreenSearchScope(
         controller: _search,
-        child: Scaffold(
-          extendBody: showBottomNavigation,
-          // Record pages retain their own title/Back header. Only their body
-          // changes inside this shell; the bottom navigation stays mounted.
-          appBar: recordDestination != null || location == '/teacher/more'
-              ? null
-              : PreferredSize(
-                  preferredSize: Size.fromHeight(
-                    (headerTheme.appBarTheme.toolbarHeight ?? kToolbarHeight) +
-                        1,
-                  ),
-                  child: Theme(
-                    data: headerTheme,
-                    child: AppBar(
-                      titleSpacing: 0,
-                      leadingWidth: 64,
-                      leading: Builder(
-                        builder: (ctx) => Center(
-                          child: IconButton(
-                            style: IconButton.styleFrom(
-                              side: BorderSide(
-                                color: headerDark
-                                    ? headerTheme.colorScheme.outline
-                                    : const Color(0xFFE5E8F0),
-                              ),
-                              minimumSize: const Size(42, 42),
-                              shape: const CircleBorder(),
+        child: DeskBackGuard(
+          location: location,
+          homePath: '/workspace/overview',
+          backTarget: staffBackTarget,
+          onBackConsumed: _consumeSystemBack,
+          child: Scaffold(
+            extendBody: showBottomNavigation,
+            // Record pages retain their own title/Back header. Only their body
+            // changes inside this shell; the bottom navigation stays mounted.
+            appBar: recordDestination != null || location == '/teacher/more'
+                ? null
+                : PreferredSize(
+                    preferredSize: Size.fromHeight(
+                      (headerTheme.appBarTheme.toolbarHeight ??
+                              kToolbarHeight) +
+                          1,
+                    ),
+                    child: Theme(
+                      data: headerTheme,
+                      child: AppBar(
+                        titleSpacing: 0,
+                        leadingWidth: 64,
+                        flexibleSpace: ZHeaderBackdrop(dark: headerDark),
+                        leading: Builder(
+                          builder: (ctx) => Center(
+                            child: ZHeaderMenuButton(
+                              dark: headerDark,
+                              onPressed: () => Scaffold.of(ctx).openDrawer(),
                             ),
-                            icon: const Icon(Icons.menu, size: 20),
-                            tooltip: 'Menu',
-                            onPressed: () => Scaffold.of(ctx).openDrawer(),
+                          ),
+                        ),
+                        // Drive-style header: the search field owns the middle lane.
+                        title: _searchField(
+                          context,
+                          spec,
+                          referenceHeader: true,
+                        ),
+                        actions: [const _ProfileButton(referenceHeader: true)],
+                        bottom: PreferredSize(
+                          preferredSize: const Size.fromHeight(1),
+                          child: ZHeaderRule(
+                            dark: headerDark,
+                            outline: headerTheme.colorScheme.outline,
                           ),
                         ),
                       ),
-                      // Drive-style header: the search field owns the middle lane.
-                      title: _searchField(context, spec, referenceHeader: true),
-                      actions: [const _ProfileButton(referenceHeader: true)],
-                      bottom: PreferredSize(
-                        preferredSize: const Size.fromHeight(1),
-                        child: Divider(
-                          height: 1,
-                          color: headerTheme.colorScheme.outline,
+                    ),
+                  ),
+            drawer: recordDestination != null || location == '/teacher/more'
+                ? null
+                : ZentraDrawer(selectedPath: widget.selectedPath),
+            bottomNavigationBar: showBottomNavigation
+                ? (isStudent
+                      ? StudentBottomNavigation(
+                          selectedPath: recordDestination ?? location,
+                          rerouteOnSelect: recordDestination != null,
+                        )
+                      : isParent
+                      ? ParentBottomNavigation(
+                          selectedPath: recordDestination ?? location,
+                          rerouteOnSelect: recordDestination != null,
+                        )
+                      : AdviserBottomNavigation(
+                          selectedPath: recordDestination ?? location,
+                          rerouteOnSelect: recordDestination != null,
+                          isAdviser: isAdviser,
+                        ))
+                : null,
+            body: SaveTaskHost(
+              enabled: showBottomNavigation && isTeacher,
+              child: AdviserBamaAccess(
+                enabled: isAdviser && !location.startsWith('/adviser/bama'),
+                child: Stack(
+                  children: [
+                    const Positioned.fill(
+                      child: ZDeskBackdrop(child: SizedBox.expand()),
+                    ),
+                    Positioned.fill(
+                      child: ExcludeFocus(
+                        excluding: showingPages,
+                        child: widget.child,
+                      ),
+                    ),
+                    if (showingPages)
+                      Positioned.fill(
+                        child: _PageSearchResults(
+                          destinations: destinations,
+                          onOpen: _openDestination,
                         ),
                       ),
-                    ),
-                  ),
+                    // Offline is display-only; the pages keep their cached data.
+                    // It floats just under the desk header, and under the record
+                    // page's own AppBar on Grade Record / Attendance Record.
+                    if (showBottomNavigation)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: offlineTop,
+                        child: const IgnorePointer(
+                          child: Center(child: OfflineNotice()),
+                        ),
+                      ),
+                  ],
                 ),
-          drawer: recordDestination != null || location == '/teacher/more'
-              ? null
-              : ZentraDrawer(selectedPath: widget.selectedPath),
-          bottomNavigationBar: showBottomNavigation
-              ? (isStudent
-                    ? StudentBottomNavigation(
-                        selectedPath: recordDestination ?? location,
-                        rerouteOnSelect: recordDestination != null,
-                      )
-                    : isParent
-                    ? ParentBottomNavigation(
-                        selectedPath: recordDestination ?? location,
-                        rerouteOnSelect: recordDestination != null,
-                      )
-                    : AdviserBottomNavigation(
-                        selectedPath: recordDestination ?? location,
-                        rerouteOnSelect: recordDestination != null,
-                        isAdviser: isAdviser,
-                      ))
-              : null,
-          body: SaveTaskHost(
-            enabled: showBottomNavigation && isTeacher,
-            child: AdviserBamaAccess(
-              enabled: isAdviser && !location.startsWith('/adviser/bama'),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: ExcludeFocus(
-                      excluding: showingPages,
-                      child: widget.child,
-                    ),
-                  ),
-                  if (showingPages)
-                    Positioned.fill(
-                      child: _PageSearchResults(
-                        destinations: destinations,
-                        onOpen: _openDestination,
-                      ),
-                    ),
-                  // Offline is display-only; the pages keep their cached data.
-                  // It floats just under the desk header, and under the record
-                  // page's own AppBar on Grade Record / Attendance Record.
-                  if (showBottomNavigation)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: offlineTop,
-                      child: const IgnorePointer(
-                        child: Center(child: OfflineNotice()),
-                      ),
-                    ),
-                ],
               ),
             ),
           ),
@@ -311,7 +331,9 @@ class _ZentraShellState extends ConsumerState<ZentraShell> {
       borderRadius: BorderRadius.circular(999),
       borderSide: BorderSide(
         color: referenceHeader
-            ? (dark ? theme.colorScheme.outline : const Color(0xFFDDE2EE))
+            ? (dark
+                  ? ZBrand.azure.withValues(alpha: 0.24)
+                  : const Color(0xFFD7E6F7))
             : theme.colorScheme.outlineVariant,
       ),
     );
@@ -348,8 +370,8 @@ class _ZentraShellState extends ConsumerState<ZentraShell> {
             filled: true,
             fillColor: referenceHeader
                 ? (dark
-                      ? theme.colorScheme.surfaceContainerLow
-                      : const Color(0xFFF3F5FA))
+                      ? theme.colorScheme.surface.withValues(alpha: 0.72)
+                      : Colors.white.withValues(alpha: 0.88))
                 : theme.colorScheme.surfaceContainerLow,
             constraints: const BoxConstraints(minHeight: 40),
             contentPadding: const EdgeInsets.symmetric(
@@ -495,160 +517,132 @@ class ZentraDrawer extends ConsumerWidget {
       child: Drawer(
         backgroundColor: drawerSurface,
         surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.horizontal(right: Radius.circular(20)),
         ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 12,
-                      ),
-                      child: Row(
-                        children: [
-                          ZLogo(size: 32, radius: 8),
-                          SizedBox(width: 10),
-                          Text(
-                            'Zentra',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 17,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: dark
+                  ? const [Color(0x000B1411), Color(0xFF08131C)]
+                  : const [Color(0x00FAFAF9), Color(0xFFF3F9FF)],
+              stops: const [0.4, 1],
+            ),
+          ),
+          child: SafeArea(
+            child: Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    children: [
+                      const ZDrawerBrand(subtitle: 'MSAT workspace'),
+                      const SizedBox(height: 8),
+                      const ZTermSwitcher(),
+                      const SizedBox(height: 4),
+                      if (isAdviser) ...[
+                        const ZDrawerSection('Advisory'),
+                        _item(
+                          context,
+                          LucideIcons.heart,
+                          'Interventions',
+                          '/adviser/interventions',
+                          _selected('/adviser/interventions'),
+                        ),
+                        _item(
+                          context,
+                          LucideIcons.users,
+                          'Advisory list',
+                          '/adviser/advisory',
+                          _selected('/adviser/advisory') &&
+                              !_selected('/adviser/advisory/attendance'),
+                        ),
+                        _item(
+                          context,
+                          LucideIcons.folderHeart,
+                          'ADM cases',
+                          '/adviser/adm-cases',
+                          _selected('/adviser/adm-cases'),
+                        ),
+                        _item(
+                          context,
+                          LucideIcons.bookOpen,
+                          'Self Reflection',
+                          '/adviser/self-reflections',
+                          _selected('/adviser/self-reflections'),
+                        ),
+                        _item(
+                          context,
+                          LucideIcons.notebookPen,
+                          'Anecdotal',
+                          '/adviser/anecdotal',
+                          _selected('/adviser/anecdotal'),
+                        ),
+                        _item(
+                          context,
+                          LucideIcons.send,
+                          'Referrals',
+                          '/adviser/referrals',
+                          _selected('/adviser/referrals'),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Column(
+                    children: [
+                      Divider(color: drawerBorder),
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        leading: ZAvatarRing(
+                          background: drawerSurface,
+                          ring: 2,
+                          gap: 0,
+                          child: TeacherAvatar(
+                            photoUrl: profile.maybeWhen(
+                              data: (p) => p.photoUrl,
+                              orElse: () => null,
                             ),
+                            radius: 21,
                           ),
-                        ],
+                        ),
+                        title: Text(
+                          profile.maybeWhen(
+                            data: (p) => p.fullName,
+                            orElse: () => 'Account',
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: drawerInk,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                        subtitle: Text(
+                          isAdviser ? 'Adviser' : 'Subject teacher',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: drawerMuted, fontSize: 12),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    const ZTermSwitcher(),
-                    const SizedBox(height: 4),
-                    if (isAdviser) ...[
-                      const _DrawerHeader('Advisory'),
-                      _item(
-                        context,
-                        LucideIcons.heart,
-                        'Interventions',
-                        '/adviser/interventions',
-                        _selected('/adviser/interventions'),
-                      ),
-                      _item(
-                        context,
-                        LucideIcons.users,
-                        'Advisory list',
-                        '/adviser/advisory',
-                        _selected('/adviser/advisory') &&
-                            !_selected('/adviser/advisory/attendance'),
-                      ),
-                      _item(
-                        context,
-                        LucideIcons.folderHeart,
-                        'ADM cases',
-                        '/adviser/adm-cases',
-                        _selected('/adviser/adm-cases'),
-                      ),
-                      _item(
-                        context,
-                        LucideIcons.bookOpen,
-                        'Self Reflection',
-                        '/adviser/self-reflections',
-                        _selected('/adviser/self-reflections'),
-                      ),
-                      _item(
-                        context,
-                        LucideIcons.notebookPen,
-                        'Anecdotal',
-                        '/adviser/anecdotal',
-                        _selected('/adviser/anecdotal'),
-                      ),
-                      _item(
-                        context,
-                        LucideIcons.send,
-                        'Referrals',
-                        '/adviser/referrals',
-                        _selected('/adviser/referrals'),
+                      const ZDrawerWorkspacePill(
+                        icon: LucideIcons.briefcaseBusiness,
+                        label: 'Staff workspace',
                       ),
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: Column(
-                  children: [
-                    Divider(color: drawerBorder),
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      leading: TeacherAvatar(
-                        photoUrl: profile.maybeWhen(
-                          data: (p) => p.photoUrl,
-                          orElse: () => null,
-                        ),
-                        radius: 21,
-                      ),
-                      title: Text(
-                        profile.maybeWhen(
-                          data: (p) => p.fullName,
-                          orElse: () => 'Account',
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: drawerInk,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      subtitle: Text(
-                        isAdviser ? 'Adviser' : 'Subject teacher',
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: drawerMuted, fontSize: 12),
-                      ),
-                    ),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      decoration: BoxDecoration(
-                        color: dark
-                            ? drawerBlue.withValues(alpha: 0.16)
-                            : const Color(0xFFD9E6FC),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            LucideIcons.briefcaseBusiness,
-                            size: 18,
-                            color: dark
-                                ? const Color(0xFFA9C9FF)
-                                : const Color(0xFF1855B5),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Staff workspace',
-                            style: TextStyle(
-                              color: dark
-                                  ? const Color(0xFFA9C9FF)
-                                  : const Color(0xFF1855B5),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -661,40 +655,15 @@ class ZentraDrawer extends ConsumerWidget {
     String label,
     String path,
     bool selected,
-  ) {
-    // This helper receives the drawer's parent context, not the scoped
-    // drawer theme, so resolve the drawer palette from the brightness the same
-    // way [ZentraDrawer] does. Reading the outer scheme turned the selected
-    // label dark grey on the dark selected tile.
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final blue = dark ? const Color(0xFF7EB2FF) : const Color(0xFF2563EB);
-    final ink = dark ? const Color(0xFFF3F7F5) : const Color(0xFF181B19);
-    return ListTile(
-      minTileHeight: 48,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-      horizontalTitleGap: 12,
-      iconColor: ink,
-      textColor: ink,
-      leading: Icon(icon, size: 20),
-      title: Text(
-        label,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-        ),
-      ),
-      selected: selected,
-      selectedColor: blue,
-      selectedTileColor: dark
-          ? blue.withValues(alpha: 0.18)
-          : const Color(0xFFDBEAFE),
-      shape: const StadiumBorder(),
-      onTap: () {
-        Navigator.pop(context);
-        context.go(path);
-      },
-    );
-  }
+  ) => ZDrawerNavTile(
+    icon: icon,
+    label: label,
+    selected: selected,
+    onTap: () {
+      Navigator.pop(context);
+      context.go(path);
+    },
+  );
 }
 
 /// Active school year and term; opens the shared sign-in term selection screen.
@@ -704,16 +673,22 @@ class ZTermSwitcher extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
     final term = ref.watch(termProvider);
     final pending = ref.watch(outboxProvider).pendingCount;
     final label = term == null
         ? 'Select term'
         : '${term.schoolYearName} · Term ${term.termNumber}${pending > 0 ? ' · $pending queued' : ''}';
+    final accent = dark ? const Color(0xFF9CC8FF) : const Color(0xFF0068C9);
     return Card(
       margin: EdgeInsets.zero,
-      color: theme.colorScheme.surfaceContainerLow,
+      color: dark ? const Color(0xFF0E1A22) : Colors.white,
       elevation: 0,
-      shape: const StadiumBorder(),
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: dark ? const Color(0xFF263B46) : const Color(0xFFDCE7F5),
+        ),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(40),
         onTap: () {
@@ -721,13 +696,17 @@ class ZTermSwitcher extends ConsumerWidget {
           context.push('/term');
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.fromLTRB(10, 8, 14, 8),
           child: Row(
             children: [
-              Icon(
-                LucideIcons.calendarDays,
-                size: 20,
-                color: theme.colorScheme.onSurfaceVariant,
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: ZBrand.azure.withValues(alpha: dark ? 0.18 : 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(LucideIcons.calendarDays, size: 17, color: accent),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -735,15 +714,16 @@ class ZTermSwitcher extends ConsumerWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
               ),
               Icon(
                 LucideIcons.chevronRight,
-                size: 20,
+                size: 19,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ],
@@ -896,29 +876,6 @@ extension WorkspaceRouteLocation on WorkspaceRoute {
   };
 }
 
-class _DrawerHeader extends StatelessWidget {
-  final String label;
-  const _DrawerHeader(this.label);
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-    child: Row(
-      children: [
-        Text(
-          label.toUpperCase(),
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            fontSize: 11,
-            letterSpacing: 0.8,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(width: 12),
-        const Expanded(child: Divider()),
-      ],
-    ),
-  );
-}
-
 Future<void> showZNotifications(BuildContext context, WidgetRef ref) async {
   final navigation = ref.read(staffNavigationHiddenProvider.notifier);
   navigation.state = true;
@@ -948,11 +905,18 @@ Future<void> showZNotifications(BuildContext context, WidgetRef ref) async {
                   backgroundColor: theme.scaffoldBackgroundColor,
                   surfaceTintColor: Colors.transparent,
                   scrolledUnderElevation: 0,
-                  shape: Border(bottom: BorderSide(color: border)),
+                  flexibleSpace: ZHeaderBackdrop(dark: dark),
                   leadingWidth: 64,
-                  leading: ZBackButton(onPressed: () => Navigator.pop(ctx)),
+                  leading: ZBackButton(
+                    branded: true,
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
                   title: const Text('Notifications'),
                   centerTitle: true,
+                  bottom: PreferredSize(
+                    preferredSize: const Size.fromHeight(1),
+                    child: ZHeaderRule(dark: dark, outline: border),
+                  ),
                   actionsPadding: const EdgeInsets.only(right: 12),
                   actions: [
                     PopupMenuButton<String>(
@@ -983,137 +947,139 @@ Future<void> showZNotifications(BuildContext context, WidgetRef ref) async {
                     ),
                   ],
                 ),
-                body: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
-                  child: inbox.when(
-                    loading: () => const ZSkeletonList(),
-                    error: (e, _) => ErrorView(
-                      message: e,
-                      onRetry: () => ref.invalidate(notificationsProvider),
-                    ),
-                    data: (items) {
-                      if (items.isEmpty) {
-                        return ZEmptyPage(
-                          icon: Icons.notifications_outlined,
-                          title: 'No notifications yet',
-                          subtitle: 'Referral updates, absent alerts, and meeting reminders appear here.',
+                body: ZDeskBackdrop(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
+                    child: inbox.when(
+                      loading: () => const ZSkeletonList(),
+                      error: (e, _) => ErrorView(
+                        message: e,
+                        onRetry: () => ref.invalidate(notificationsProvider),
+                      ),
+                      data: (items) {
+                        if (items.isEmpty) {
+                          return ZEmptyPage(
+                            icon: Icons.notifications_outlined,
+                            title: 'No notifications yet',
+                            subtitle: 'Referral updates, absent alerts, and meeting reminders appear here.',
+                            onRefresh: () async {
+                              await ref
+                                  .refresh(notificationsProvider.future)
+                                  .then<void>((_) {});
+                            },
+                          );
+                        }
+                        return RefreshIndicator(
                           onRefresh: () async {
                             await ref
                                 .refresh(notificationsProvider.future)
                                 .then<void>((_) {});
                           },
-                        );
-                      }
-                      return RefreshIndicator(
-                        onRefresh: () async {
-                          await ref
-                              .refresh(notificationsProvider.future)
-                              .then<void>((_) {});
-                        },
-                        child: ListView.separated(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          itemCount: items.length,
-                          separatorBuilder: (context, _) =>
-                              const SizedBox(height: 8),
-                          itemBuilder: (itemContext, i) {
-                            final n = items[i];
-                            return Material(
-                              color: n.isRead
-                                  ? surface
-                                  : (dark
-                                        ? accent.withValues(alpha: 0.10)
-                                        : const Color(0xFFF3F9FF)),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                side: BorderSide(
-                                  color: n.isRead
-                                      ? border
-                                      : (dark
-                                            ? accent.withValues(alpha: 0.45)
-                                            : const Color(0xFFBFDBFE)),
-                                ),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: InkWell(
-                                onTap: () async {
-                                  if (!n.isRead) {
-                                    try {
-                                      await markNotificationRead(ref, n.id);
-                                    } catch (_) {}
-                                  }
-                                  final target = teacherNotificationTarget(
-                                    n,
-                                    isAdviser: isAdviser,
-                                  );
-                                  // No mobile destination: stay on this
-                                  // dedicated notifications screen.
-                                  if (target == null) return;
-                                  if (ctx.mounted) Navigator.pop(ctx);
-                                  if (context.mounted) context.go(target);
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.all(12),
-                                  child: Row(
-                                    children: [
-                                      if (!n.isRead)
-                                        Container(
-                                          width: 8,
-                                          height: 8,
-                                          margin: const EdgeInsets.only(
-                                            right: 8,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: dark
-                                                ? const Color(0xFF7EB2FF)
-                                                : const Color(0xFF2563EB),
-                                          ),
-                                        ),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              teacherNotificationTitle(n),
-                                              style: TextStyle(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w600,
-                                                color: ink,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              n.message,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                height: 1.45,
-                                                color: muted,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              formatBellDate(n.createdAt),
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: muted,
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures(),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
+                          child: ListView.separated(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            itemCount: items.length,
+                            separatorBuilder: (context, _) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (itemContext, i) {
+                              final n = items[i];
+                              return Material(
+                                color: n.isRead
+                                    ? surface
+                                    : (dark
+                                          ? accent.withValues(alpha: 0.10)
+                                          : const Color(0xFFF3F9FF)),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  side: BorderSide(
+                                    color: n.isRead
+                                        ? border
+                                        : (dark
+                                              ? accent.withValues(alpha: 0.45)
+                                              : const Color(0xFFBFDBFE)),
                                   ),
                                 ),
-                              ),
-                            );
-                          },
-                        ),
-                      );
-                    },
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: () async {
+                                    if (!n.isRead) {
+                                      try {
+                                        await markNotificationRead(ref, n.id);
+                                      } catch (_) {}
+                                    }
+                                    final target = teacherNotificationTarget(
+                                      n,
+                                      isAdviser: isAdviser,
+                                    );
+                                    // No mobile destination: stay on this
+                                    // dedicated notifications screen.
+                                    if (target == null) return;
+                                    if (ctx.mounted) Navigator.pop(ctx);
+                                    if (context.mounted) context.go(target);
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: Row(
+                                      children: [
+                                        if (!n.isRead)
+                                          Container(
+                                            width: 8,
+                                            height: 8,
+                                            margin: const EdgeInsets.only(
+                                              right: 8,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: dark
+                                                  ? const Color(0xFF7EB2FF)
+                                                  : const Color(0xFF2563EB),
+                                            ),
+                                          ),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                teacherNotificationTitle(n),
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: ink,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                n.message,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  height: 1.45,
+                                                  color: muted,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                formatBellDate(n.createdAt),
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: muted,
+                                                  fontFeatures: const [
+                                                    FontFeature.tabularFigures(),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
               );
@@ -1163,27 +1129,29 @@ class _ProfileButton extends ConsumerWidget {
                 : null,
             isLabelVisible: unread > 0,
             label: Text(unread > 99 ? '99+' : '$unread'),
-            child: Container(
-              padding: referenceHeader
-                  ? const EdgeInsets.all(5)
-                  : EdgeInsets.zero,
-              decoration: referenceHeader
-                  ? BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: headerDark
-                            ? headerTheme.colorScheme.outline
-                            : const Color(0xFFE5E8F0),
-                      ),
-                    )
-                  : null,
-              child: TeacherAvatar(
-                photoUrl: ref
-                    .watch(teacherProfileProvider)
-                    .maybeWhen(data: (p) => p.photoUrl, orElse: () => null),
-                radius: 16,
-              ),
-            ),
+            child: referenceHeader
+                ? ZAvatarRing(
+                    background: headerDark
+                        ? headerTheme.colorScheme.surface
+                        : Colors.white,
+                    ring: 2,
+                    gap: 4,
+                    child: TeacherAvatar(
+                      photoUrl: ref
+                          .watch(teacherProfileProvider)
+                          .maybeWhen(
+                            data: (p) => p.photoUrl,
+                            orElse: () => null,
+                          ),
+                      radius: 16,
+                    ),
+                  )
+                : TeacherAvatar(
+                    photoUrl: ref
+                        .watch(teacherProfileProvider)
+                        .maybeWhen(data: (p) => p.photoUrl, orElse: () => null),
+                    radius: 16,
+                  ),
           ),
         ),
       ),
@@ -1228,6 +1196,7 @@ class _ProfileScreen extends ConsumerWidget {
           orElse: () => role == 'adviser',
         );
     return StaffProfileScreen(
+      branded: true,
       data: StaffProfileData(
         name: profile.maybeWhen(
           data: (p) => p.fullName,

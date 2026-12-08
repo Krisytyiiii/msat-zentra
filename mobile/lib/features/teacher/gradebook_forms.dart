@@ -6,6 +6,7 @@ import '../../shared/user_messages.dart';
 import '../adviser/schedule_timing.dart';
 import 'gradebook_data.dart';
 import '../../design/desk_theme.dart';
+import '../../design/sheet_chrome.dart';
 
 class GradebookEditor extends StatefulWidget {
   const GradebookEditor.score({
@@ -133,284 +134,224 @@ class _EditorState extends State<GradebookEditor> {
         padding: EdgeInsets.only(
           bottom: MediaQuery.viewInsetsOf(context).bottom,
         ),
-        child: SafeArea(
-          top: false,
-          child: ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            child: Container(
-              color: zCard(context),
-              height: MediaQuery.sizeOf(context).height * 0.5,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 22, bottom: 24),
-                    child: Center(
-                      child: Container(
-                        width: 32,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: zMutedInk(context),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
+        child: ZBrandedDetailSheet(
+          height: MediaQuery.sizeOf(context).height * 0.5,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(13, 12, 16, 16),
+            child: Theme(
+              data: Theme.of(context).copyWith(
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: _sheetAccent,
+                  brightness: Theme.of(context).brightness,
+                  primary: _sheetAccent,
+                  surface: zCard(context),
+                ),
+                textTheme: Theme.of(context).textTheme
+                    .apply(bodyColor: _sheetInk, displayColor: _sheetInk),
+                inputDecorationTheme: InputDecorationTheme(
+                  filled: true,
+                  fillColor: zCard(context),
+                  labelStyle: TextStyle(fontSize: 12, color: _sheetMuted),
+                  helperStyle: TextStyle(fontSize: 12, color: _sheetMuted),
+                  contentPadding: const EdgeInsets.all(14),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: zLine(context)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: zLine(context)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: _sheetAccent),
+                  ),
+                ),
+                outlinedButtonTheme: OutlinedButtonThemeData(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _sheetInk,
+                    minimumSize: const Size.fromHeight(48),
+                    alignment: Alignment.centerLeft,
+                    side: BorderSide(color: zLine(context)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(13, 12, 16, 16),
-                      child: Theme(
-                        data: Theme.of(context).copyWith(
-                          colorScheme: ColorScheme.fromSeed(
-                            seedColor: _sheetAccent,
-                            brightness: Theme.of(context).brightness,
-                            primary: _sheetAccent,
-                            surface: zCard(context),
-                          ),
-                          textTheme: Theme.of(context).textTheme.apply(
-                            bodyColor: _sheetInk,
-                            displayColor: _sheetInk,
-                          ),
-                          inputDecorationTheme: InputDecorationTheme(
-                            filled: true,
-                            fillColor: zCard(context),
-                            labelStyle: TextStyle(
-                              fontSize: 12,
-                              color: _sheetMuted,
-                            ),
-                            helperStyle: TextStyle(
-                              fontSize: 12,
-                              color: _sheetMuted,
-                            ),
-                            contentPadding: const EdgeInsets.all(14),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(color: zLine(context)),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(color: zLine(context)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(color: _sheetAccent),
-                            ),
-                          ),
-                          outlinedButtonTheme: OutlinedButtonThemeData(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: _sheetInk,
-                              minimumSize: const Size.fromHeight(48),
-                              alignment: Alignment.centerLeft,
-                              side: BorderSide(color: zLine(context)),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                          ),
-                        ),
-                        child: Form(
-                          key: _form,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              ColoredBox(
-                                color: zCard(context),
-                                child: Padding(
-                                  padding: EdgeInsets.zero,
+                ),
+              ),
+              child: Form(
+                key: _form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ColoredBox(
+                      color: Colors.transparent,
+                      child: Padding(
+                        padding: EdgeInsets.zero,
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 46,
+                                  height: 46,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: zLift(
+                                      context,
+                                      const Color(0xFF2563EB),
+                                    ),
+                                    borderRadius: BorderRadius.circular(13),
+                                  ),
+                                  child: const Icon(
+                                    LucideIcons.clipboardCheck,
+                                    size: 18,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
                                   child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Row(
-                                        children: [
-                                          Container(
-                                            width: 46,
-                                            height: 46,
-                                            alignment: Alignment.center,
-                                            decoration: BoxDecoration(
-                                              color: zLift(
-                                                context,
-                                                const Color(0xFF2563EB),
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(13),
-                                            ),
-                                            child: const Icon(
-                                              LucideIcons.clipboardCheck,
-                                              size: 18,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  'Add ${assessmentTypes[widget.type]}',
-                                                  style: TextStyle(
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: _sheetInk,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  '${_audience == 'adm' ? 'ADM' : 'Regular'} assessment',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                    color: _sheetMuted,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          IconButton(
-                                            tooltip: 'Close',
-                                            onPressed: _saving || _completed
-                                                ? null
-                                                : () =>
-                                                      Navigator.of(context)
-                                                          .pop(),
-                                            icon: const Icon(
-                                              LucideIcons.x,
-                                              size: 20,
-                                            ),
-                                            style: IconButton.styleFrom(
-                                              foregroundColor: _sheetMuted,
-                                              side: BorderSide(
-                                                color: zLine(context),
-                                              ),
-                                              minimumSize: const Size(42, 42),
-                                              shape: const CircleBorder(),
-                                            ),
-                                          ),
-                                        ],
+                                      Text(
+                                        'Add ${assessmentTypes[widget.type]}',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: _sheetInk,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '${_audience == 'adm' ? 'ADM' : 'Regular'} assessment',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: _sheetMuted,
+                                        ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              ),
-                              Padding(
-                                padding: EdgeInsets.symmetric(vertical: 12),
-                                child: Divider(
-                                  height: 1,
-                                  color: zSoft(context),
-                                ),
-                              ),
-                              DropdownButtonFormField<String>(
-                                key: const ValueKey('assessment-student-type'),
-                                initialValue: _audience,
-                                decoration: const InputDecoration(
-                                  labelText: 'Student type',
-                                ),
-                                items: const [
-                                  DropdownMenuItem(
-                                    value: 'regular',
-                                    child: Text('Regular'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'adm',
-                                    child: Text('ADM'),
-                                  ),
-                                ],
-                                onChanged: _saving || _completed
-                                    ? null
-                                    : (value) {
-                                        if (value != null) {
-                                          setState(() => _audience = value);
-                                        }
-                                      },
-                              ),
-                              const SizedBox(height: 16),
-                              OutlinedButton.icon(
-                                key: const ValueKey('assessment-date'),
-                                onPressed: _saving || _completed
-                                    ? null
-                                    : _pickDate,
-                                icon: const Icon(
-                                  LucideIcons.calendarDays,
-                                  size: 18,
-                                ),
-                                label: Text(
-                                  'Date: ${DateFormat('MM/dd/yyyy').format(_date)}',
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              TextFormField(
-                                controller: _title,
-                                enabled: !_saving && !_completed,
-                                decoration: const InputDecoration(
-                                  labelText: 'Assessment title',
-                                ),
-                                maxLength: 120,
-                                textCapitalization:
-                                    TextCapitalization.sentences,
-                                validator: (text) =>
-                                    (text?.trim().isEmpty ?? true)
-                                    ? 'Enter an assessment title.'
-                                    : null,
-                              ),
-                              const SizedBox(height: 16),
-                              TextFormField(
-                                key: const ValueKey('assessment-max-score'),
-                                controller: _value,
-                                enabled: !_saving && !_completed,
-                                decoration: const InputDecoration(
-                                  labelText: 'Maximum score',
-                                  helperText: 'Greater than 0, up to 100,000',
-                                ),
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                textInputAction: TextInputAction.done,
-                                onFieldSubmitted: (_) => _save(),
-                                validator: (text) {
-                                  final number = double.tryParse(
-                                    text?.trim() ?? '',
-                                  );
-                                  if (number == null ||
-                                      !number.isFinite ||
-                                      number <= 0 ||
-                                      number > 100000) {
-                                    return 'Enter a maximum score greater than 0 and up to 100,000.';
-                                  }
-                                  return null;
-                                },
-                              ),
-                              if (_error != null) ...[
-                                const SizedBox(height: 12),
-                                Semantics(
-                                  liveRegion: true,
-                                  child: Text(
-                                    _error!,
-                                    style: TextStyle(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .error,
-                                    ),
+                                IconButton(
+                                  tooltip: 'Close',
+                                  onPressed: _saving || _completed
+                                      ? null
+                                      : () => Navigator.of(context).pop(),
+                                  icon: const Icon(LucideIcons.x, size: 20),
+                                  style: IconButton.styleFrom(
+                                    foregroundColor: _sheetMuted,
+                                    side: BorderSide(color: zLine(context)),
+                                    minimumSize: const Size(42, 42),
+                                    shape: const CircleBorder(),
                                   ),
                                 ),
                               ],
-                              const SizedBox(height: 20),
-                              FilledButton(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: _sheetAccent,
-                                  foregroundColor: Colors.white,
-                                  minimumSize: const Size.fromHeight(48),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                                onPressed: _saving || _completed ? null : _save,
-                                child: Text(_saving ? 'Adding…' : 'Add'),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  ),
-                ],
+                    Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Divider(height: 1, color: zSoft(context)),
+                    ),
+                    DropdownButtonFormField<String>(
+                      key: const ValueKey('assessment-student-type'),
+                      initialValue: _audience,
+                      decoration: const InputDecoration(
+                        labelText: 'Student type',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'regular',
+                          child: Text('Regular'),
+                        ),
+                        DropdownMenuItem(value: 'adm', child: Text('ADM')),
+                      ],
+                      onChanged: _saving || _completed
+                          ? null
+                          : (value) {
+                              if (value != null) {
+                                setState(() => _audience = value);
+                              }
+                            },
+                    ),
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      key: const ValueKey('assessment-date'),
+                      onPressed: _saving || _completed ? null : _pickDate,
+                      icon: const Icon(LucideIcons.calendarDays, size: 18),
+                      label: Text(
+                        'Date: ${DateFormat('MM/dd/yyyy').format(_date)}',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _title,
+                      enabled: !_saving && !_completed,
+                      decoration: const InputDecoration(
+                        labelText: 'Assessment title',
+                      ),
+                      maxLength: 120,
+                      textCapitalization: TextCapitalization.sentences,
+                      validator: (text) => (text?.trim().isEmpty ?? true)
+                          ? 'Enter an assessment title.'
+                          : null,
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      key: const ValueKey('assessment-max-score'),
+                      controller: _value,
+                      enabled: !_saving && !_completed,
+                      decoration: const InputDecoration(
+                        labelText: 'Maximum score',
+                        helperText: 'Greater than 0, up to 100,000',
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) => _save(),
+                      validator: (text) {
+                        final number = double.tryParse(text?.trim() ?? '');
+                        if (number == null ||
+                            !number.isFinite ||
+                            number <= 0 ||
+                            number > 100000) {
+                          return 'Enter a maximum score greater than 0 and up to 100,000.';
+                        }
+                        return null;
+                      },
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          _error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _sheetAccent,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: _saving || _completed ? null : _save,
+                      child: Text(_saving ? 'Adding…' : 'Add'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

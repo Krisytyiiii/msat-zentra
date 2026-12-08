@@ -6,10 +6,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/session.dart';
 import '../../design/desk_theme.dart';
+import '../../design/card_chrome.dart';
 import '../../design/overview_theme.dart';
 import '../../design/screen_search.dart';
 import '../../design/shell.dart';
 import '../../design/status_palette.dart';
+import '../../design/sheet_chrome.dart';
 import '../../shared/identity_tile.dart';
 import '../../shared/models.dart';
 import '../../shared/widgets.dart';
@@ -151,7 +153,7 @@ class _SelfReflectionsPageState extends ConsumerState<SelfReflectionsPage>
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -385,21 +387,12 @@ class _SelfReflectionsPageState extends ConsumerState<SelfReflectionsPage>
     final navigation = ref.read(staffNavigationHiddenProvider.notifier);
     navigation.state = true;
     try {
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.6,
-        ),
-        builder: (_) => SafeArea(
-          child: SizedBox(
-            height: MediaQuery.sizeOf(context).height * 0.6,
-            child: SelfReflectionLearnerSheet(
-              learnerKey: learnerKey,
-              sectionId: _sectionId,
-            ),
-          ),
+      await showZDetailSheet<void>(
+        context,
+        heightFactor: 0.6,
+        builder: (_) => SelfReflectionLearnerSheet(
+          learnerKey: learnerKey,
+          sectionId: _sectionId,
         ),
       );
     } finally {
@@ -569,41 +562,43 @@ class SelfReflectionLearnerSheet extends ConsumerWidget {
         }
         final reflections = row.reflections;
         return ColoredBox(
-          color: zCard(context),
+          color: Colors.transparent,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
-              Row(
-                children: [
-                  ZIdentityTile(name: row.name, seed: row.key),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          row.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: zInk(context),
+              ZBrandIdentityPanel(
+                child: Row(
+                  children: [
+                    ZIdentityTile(name: row.name, seed: row.key),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            row.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: zInk(context),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          row.lrn.isEmpty ? 'No LRN' : 'LRN ${row.lrn}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: zMutedInk(context),
+                          const SizedBox(height: 3),
+                          Text(
+                            row.lrn.isEmpty ? 'No LRN' : 'LRN ${row.lrn}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: zMutedInk(context),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  ZCloseButton(onPressed: () => Navigator.of(context).pop()),
-                ],
+                    ZCloseButton(onPressed: () => Navigator.of(context).pop()),
+                  ],
+                ),
               ),
               const SizedBox(height: 8),
               Wrap(

@@ -16,6 +16,8 @@ import '../../shared/identity_tile.dart';
 import '../../shared/models.dart';
 import '../../shared/widgets.dart';
 import '../../design/settings_theme.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 import '../../design/staff_settings.dart';
 
 class PortalSettingsPage extends ConsumerWidget {
@@ -43,9 +45,7 @@ class PortalSettingsPage extends ConsumerWidget {
         ? learner?.name ?? 'Learner'
         : parent?.name ?? 'Guardian';
     final identityKey = isStudent
-        ? (learner?.lrn.isNotEmpty == true
-              ? learner!.lrn
-              : learner?.studentId)
+        ? (learner?.lrn.isNotEmpty == true ? learner!.lrn : learner?.studentId)
         : parent?.email;
     final identityLine = isStudent
         ? [
@@ -113,13 +113,12 @@ class PortalSettingsPage extends ConsumerWidget {
       data: theme,
       child: Scaffold(
         backgroundColor: theme.scaffoldBackgroundColor,
-        appBar: AppBar(
-          centerTitle: true,
+        appBar: zDetailAppBar(
+          context,
           backgroundColor: theme.scaffoldBackgroundColor,
-          shape: Border(
-            bottom: BorderSide(color: theme.colorScheme.outline),
-          ),
+          title: const Text('Settings'),
           leading: ZBackButton(
+            branded: true,
             onPressed: () {
               final router = GoRouter.maybeOf(context);
               if (router != null) {
@@ -133,64 +132,70 @@ class PortalSettingsPage extends ConsumerWidget {
               }
             },
           ),
-          title: const Text('Settings'),
         ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        body: Stack(
           children: [
-            ZCard(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  ZIdentityTile(
-                    name: displayName,
-                    seed: identityKey,
-                    size: 48,
+            const Positioned.fill(
+              child: ZDeskBackdrop(child: SizedBox.expand()),
+            ),
+            ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              children: [
+                ZCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      ZIdentityTile(
+                        name: displayName,
+                        seed: identityKey,
+                        size: 48,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              displayName,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              identityLine,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          displayName,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          identityLine,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
+                ),
+                const SizedBox(height: 12),
+                StaffSettingsSection(
+                  title: 'Account',
+                  subtitle: isStudent
+                      ? 'These details come from the school record. Ask the registrar to correct them.'
+                      : 'Your guardian account and the learners linked to it.',
+                  child: Column(
+                    children: [
+                      for (final (index, row) in rows.indexed) ...[
+                        if (index > 0)
+                          Divider(height: 1, color: theme.colorScheme.outline),
+                        _InfoRow(data: row),
                       ],
-                    ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 12),
+                const StaffPasswordEditor(),
+              ],
             ),
-            const SizedBox(height: 12),
-            StaffSettingsSection(
-              title: 'Account',
-              subtitle: isStudent
-                  ? 'These details come from the school record. Ask the registrar to correct them.'
-                  : 'Your guardian account and the learners linked to it.',
-              child: Column(
-                children: [
-                  for (final (index, row) in rows.indexed) ...[
-                    if (index > 0)
-                      Divider(height: 1, color: theme.colorScheme.outline),
-                    _InfoRow(data: row),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            const StaffPasswordEditor(),
           ],
         ),
       ),
@@ -226,9 +231,7 @@ class _InfoRow extends StatelessWidget {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('${data.label} copied.')),
-      );
+      ..showSnackBar(SnackBar(content: Text('${data.label} copied.')));
   }
 
   @override

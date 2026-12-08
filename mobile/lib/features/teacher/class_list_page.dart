@@ -9,6 +9,8 @@ import '../../core/api_client.dart';
 import '../../core/save_tasks.dart';
 import '../../core/session.dart';
 import '../../design/overview_theme.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 import '../../design/status_palette.dart';
 import '../../shared/widgets.dart';
 import '../../shared/identity_tile.dart';
@@ -152,76 +154,86 @@ class _ClassListState extends ConsumerState<ClassListPage>
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop && _expanded) setState(() => _expanded = false);
         },
-        child: Scaffold(
-          appBar: AppBar(
-            backgroundColor: desk.scaffoldBackgroundColor,
-            shape: Border(bottom: BorderSide(color: desk.colorScheme.outline)),
-            centerTitle: true,
-            title: const Text('Class List'),
-            leadingWidth: 64,
-            leading: ZBackButton(
-              tooltip: 'Back',
-              icon: const Icon(Icons.chevron_left),
-              onPressed: _back,
-            ),
-          ),
-          body: Stack(
-            children: [
-              Positioned.fill(
-                child: roster.when(
-                  loading: () =>
-                      const LoadingView(layout: SkeletonLayout.directory),
-                  error: (error, _) => ErrorView(
-                    message: error,
-                    onRetry: () =>
-                        ref.invalidate(classListProvider(widget.classId)),
-                  ),
-                  data: _body,
-                ),
+        child: ZDeskBackdrop(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            appBar: zDetailAppBar(
+              context,
+              backgroundColor: desk.scaffoldBackgroundColor,
+              title: const Text('Class List'),
+              leading: ZBackButton(
+                tooltip: 'Back',
+                icon: const Icon(Icons.chevron_left),
+                branded: true,
+                onPressed: _back,
               ),
-              if (_expanded)
+            ),
+            body: Stack(
+              children: [
                 Positioned.fill(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => _expanded = false),
-                    child: const ColoredBox(color: Colors.transparent),
+                  child: roster.when(
+                    loading: () =>
+                        const LoadingView(layout: SkeletonLayout.directory),
+                    error: (error, _) => ErrorView(
+                      message: error,
+                      onRetry: () =>
+                          ref.invalidate(classListProvider(widget.classId)),
+                    ),
+                    data: _body,
                   ),
                 ),
-            ],
-          ),
-          floatingActionButton: roster.hasValue && !roster.hasError
-              ? FloatingAdd(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      if (_expanded) ...[
-                        _action('Enter grades', LucideIcons.notebookPen, false),
-                        const SizedBox(height: 8),
-                        _action('Attendance', LucideIcons.clipboardCheck, true),
-                        const SizedBox(height: 8),
-                      ],
-                      FloatingActionButton(
-                        heroTag: 'class-list-actions',
-                        tooltip: _expanded
-                            ? 'Close class actions'
-                            : 'Class actions',
-                        onPressed: _opening
-                            ? null
-                            : () => setState(() => _expanded = !_expanded),
-                        child: AnimatedRotation(
-                          turns: _expanded ? .125 : 0,
-                          duration: MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : const Duration(milliseconds: 150),
-                          child: const Icon(LucideIcons.plus),
-                        ),
-                      ),
-                    ],
+                if (_expanded)
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _expanded = false),
+                      child: const ColoredBox(color: Colors.transparent),
+                    ),
                   ),
-                )
-              : null,
-          floatingActionButtonLocation: const FloatingAddLocation(),
+              ],
+            ),
+            floatingActionButton: roster.hasValue && !roster.hasError
+                ? FloatingAdd(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (_expanded) ...[
+                          _action(
+                            'Enter grades',
+                            LucideIcons.notebookPen,
+                            false,
+                          ),
+                          const SizedBox(height: 8),
+                          _action(
+                            'Attendance',
+                            LucideIcons.clipboardCheck,
+                            true,
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        FloatingActionButton(
+                          heroTag: 'class-list-actions',
+                          tooltip: _expanded
+                              ? 'Close class actions'
+                              : 'Class actions',
+                          onPressed: _opening
+                              ? null
+                              : () => setState(() => _expanded = !_expanded),
+                          child: AnimatedRotation(
+                            turns: _expanded ? .125 : 0,
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : const Duration(milliseconds: 150),
+                            child: const Icon(LucideIcons.plus),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : null,
+            floatingActionButtonLocation: const FloatingAddLocation(),
+          ),
         ),
       ),
     );

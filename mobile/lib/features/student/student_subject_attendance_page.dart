@@ -8,6 +8,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/overview_theme.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 import '../../design/status_palette.dart';
 import '../../shared/models.dart';
 import '../../shared/offline_notice.dart';
@@ -26,6 +28,7 @@ class StudentSubjectAttendancePage extends ConsumerStatefulWidget {
 
   final String subjectId;
   final String? subjectName;
+
   /// Set when a guardian opens a linked child's attendance from the parent desk.
   final String? childId;
 
@@ -93,31 +96,31 @@ class _StudentSubjectAttendanceState
     return Theme(
       data: theme,
       child: Scaffold(
-        appBar: AppBar(
-          centerTitle: true,
+        appBar: zDetailAppBar(
+          context,
           backgroundColor: theme.scaffoldBackgroundColor,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
           title: const Text('Attendance Record'),
           leading: ZBackButton(
             tooltip: context.canPop() ? 'Back' : 'Close',
             icon: const Icon(Icons.chevron_left),
+            branded: true,
             onPressed: _close,
-          ),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(1),
-            child: Container(height: 1, color: theme.colorScheme.outline),
           ),
         ),
         body: Stack(
           children: [
+            const Positioned.fill(
+              child: ZDeskBackdrop(child: SizedBox.expand()),
+            ),
             Positioned.fill(
               child: record.when(
                 loading: () => const LoadingView(layout: SkeletonLayout.record),
                 error: (error, _) => ErrorView(
                   // No saved copy on this device yet: tell the learner to
                   // connect once instead of blaming the network generically.
-                  message: isOfflineError(error) ? offlineUnsavedMessage : error,
+                  message: isOfflineError(error)
+                      ? offlineUnsavedMessage
+                      : error,
                   onRetry: _refresh,
                 ),
                 data: (data) => RefreshIndicator(
@@ -233,11 +236,14 @@ class _StudentSubjectAttendanceState
       final key = DateFormat('yyyy-MM-dd').format(monday);
       weeks.putIfAbsent(key, () => {})[date.weekday] = day;
     }
-    final keys = weeks.keys
-        .where((key) => weeks[key]!.values.any((day) => day.state != 'none'))
-        .toList()
-      // Most recent weeks first, like the attendance log below.
-      ..sort((a, b) => b.compareTo(a));
+    final keys =
+        weeks.keys
+            .where(
+              (key) => weeks[key]!.values.any((day) => day.state != 'none'),
+            )
+            .toList()
+          // Most recent weeks first, like the attendance log below.
+          ..sort((a, b) => b.compareTo(a));
     const weeksPerPage = 5;
     final pages = (keys.length / weeksPerPage).ceil().clamp(1, 100000);
     final page = _heatmapPage.clamp(0, pages - 1);
@@ -251,12 +257,17 @@ class _StudentSubjectAttendanceState
         children: [
           Text(
             'Attendance heatmap',
-            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 2),
           Text(
             'Each square is a scheduled class day this term. Unmarked days count as absent.',
-            style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+            style: TextStyle(
+              fontSize: 11,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 12),
           Row(
@@ -283,31 +294,37 @@ class _StudentSubjectAttendanceState
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 'No scheduled class days for this term yet.',
-                style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             )
           else
             for (final key in visibleKeys) ...[
-            Row(
-              children: [
-                SizedBox(
-                  width: 48,
-                  child: Text(
-                    DateFormat('MMM d').format(DateTime.parse(key)),
-                    style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
-                  ),
-                ),
-                for (var weekday = 1; weekday <= 5; weekday += 1)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(2),
-                      child: _heatCell(context, weeks[key]?[weekday]),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 48,
+                    child: Text(
+                      DateFormat('MMM d').format(DateTime.parse(key)),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 2),
-          ],
+                  for (var weekday = 1; weekday <= 5; weekday += 1)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: _heatCell(context, weeks[key]?[weekday]),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 2),
+            ],
           const SizedBox(height: 10),
           Wrap(
             spacing: 10,
@@ -341,22 +358,32 @@ class _StudentSubjectAttendanceState
               Expanded(
                 child: Text(
                   'Showing ${start + 1}–${start + visibleKeys.length} of ${keys.length} $weekLabel',
-                  style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               if (pages > 1) ...[
                 IconButton(
                   tooltip: 'Previous page',
-                  onPressed: page > 0 ? () => setState(() => _heatmapPage = page - 1) : null,
+                  onPressed: page > 0
+                      ? () => setState(() => _heatmapPage = page - 1)
+                      : null,
                   icon: const Icon(Icons.chevron_left, size: 20),
                 ),
                 Text(
                   '${page + 1} / $pages',
-                  style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 IconButton(
                   tooltip: 'Next page',
-                  onPressed: page < pages - 1 ? () => setState(() => _heatmapPage = page + 1) : null,
+                  onPressed: page < pages - 1
+                      ? () => setState(() => _heatmapPage = page + 1)
+                      : null,
                   icon: const Icon(Icons.chevron_right, size: 20),
                 ),
               ],
@@ -377,11 +404,15 @@ class _StudentSubjectAttendanceState
     final fill = _stateFill(theme, day.state);
     final border = _stateBorder(theme, day.state);
     return Tooltip(
-      message: date == null ? label : '${DateFormat('EEE, MMM d').format(date)} · $label',
+      message: date == null
+          ? label
+          : '${DateFormat('EEE, MMM d').format(date)} · $label',
       child: AspectRatio(
         aspectRatio: 1,
         child: Semantics(
-          label: date == null ? label : '${DateFormat('EEE, MMM d').format(date)} $label',
+          label: date == null
+              ? label
+              : '${DateFormat('EEE, MMM d').format(date)} $label',
           child: Container(
             decoration: BoxDecoration(
               color: fill,
@@ -414,42 +445,42 @@ class _StudentSubjectAttendanceState
   /// Unmarked days warn in amber; cancelled class days stay a visible neutral
   /// grey, so the two placeholder states never read as the same square.
   Border? _stateBorder(ThemeData theme, String state) => switch (state) {
-        'missing' => Border.all(color: const Color(0xFFF59E0B)),
-        'no-class' => Border.all(
-            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.45),
-          ),
-        'upcoming' => Border.all(color: theme.colorScheme.outlineVariant),
-        'none' => Border.all(color: theme.colorScheme.outline),
-        _ => null,
-      };
+    'missing' => Border.all(color: const Color(0xFFF59E0B)),
+    'no-class' => Border.all(
+      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.45),
+    ),
+    'upcoming' => Border.all(color: theme.colorScheme.outlineVariant),
+    'none' => Border.all(color: theme.colorScheme.outline),
+    _ => null,
+  };
 
   Color _stateFill(ThemeData theme, String state) => switch (state) {
-        'present' => const Color(0xFF16A34A),
-        'absent' => const Color(0xFFDC2626),
-        'late' => const Color(0xFFD97706),
-        'excused' => const Color(0xFF2563EB),
-        'missing' => const Color(0xFFF59E0B).withValues(
-            alpha: theme.brightness == Brightness.dark ? 0.28 : 0.18,
-          ),
-        'upcoming' => theme.colorScheme.surfaceContainerLowest,
-        'no-class' => theme.colorScheme.onSurfaceVariant.withValues(
-            alpha: theme.brightness == Brightness.dark ? 0.22 : 0.18,
-          ),
-        'none' => theme.colorScheme.surfaceContainerLow,
-        _ => Colors.transparent,
-      };
+    'present' => const Color(0xFF16A34A),
+    'absent' => const Color(0xFFDC2626),
+    'late' => const Color(0xFFD97706),
+    'excused' => const Color(0xFF2563EB),
+    'missing' => const Color(
+      0xFFF59E0B,
+    ).withValues(alpha: theme.brightness == Brightness.dark ? 0.28 : 0.18),
+    'upcoming' => theme.colorScheme.surfaceContainerLowest,
+    'no-class' => theme.colorScheme.onSurfaceVariant.withValues(
+      alpha: theme.brightness == Brightness.dark ? 0.22 : 0.18,
+    ),
+    'none' => theme.colorScheme.surfaceContainerLow,
+    _ => Colors.transparent,
+  };
 
   String _stateLabel(String state) => switch (state) {
-        'present' => 'Present',
-        'absent' => 'Absent',
-        'late' => 'Late',
-        'excused' => 'Excused',
-        'missing' => 'No record',
-        'upcoming' => 'Upcoming',
-        'no-class' => 'No class',
-        'none' => 'Not scheduled',
-        _ => 'Not scheduled',
-      };
+    'present' => 'Present',
+    'absent' => 'Absent',
+    'late' => 'Late',
+    'excused' => 'Excused',
+    'missing' => 'No record',
+    'upcoming' => 'Upcoming',
+    'no-class' => 'No class',
+    'none' => 'Not scheduled',
+    _ => 'Not scheduled',
+  };
 
   Widget _logCard(BuildContext context, PortalSubjectAttendanceDetail record) {
     final theme = Theme.of(context);
@@ -487,22 +518,32 @@ class _StudentSubjectAttendanceState
               Expanded(
                 child: Text(
                   'Showing ${start + 1}–${start + slice.length} of ${entries.length}',
-                  style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               if (pages > 1) ...[
                 IconButton(
                   tooltip: 'Previous page',
-                  onPressed: page > 0 ? () => setState(() => _logPage = page - 1) : null,
+                  onPressed: page > 0
+                      ? () => setState(() => _logPage = page - 1)
+                      : null,
                   icon: const Icon(Icons.chevron_left, size: 20),
                 ),
                 Text(
                   '${page + 1} / $pages',
-                  style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 IconButton(
                   tooltip: 'Next page',
-                  onPressed: page < pages - 1 ? () => setState(() => _logPage = page + 1) : null,
+                  onPressed: page < pages - 1
+                      ? () => setState(() => _logPage = page + 1)
+                      : null,
                   icon: const Icon(Icons.chevron_right, size: 20),
                 ),
               ],
@@ -541,7 +582,10 @@ class _StudentSubjectAttendanceState
                   child: Container(
                     width: 9,
                     height: 9,
-                    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
               ),
@@ -552,11 +596,17 @@ class _StudentSubjectAttendanceState
                   children: [
                     Text(
                       DateFormat('MMM d, yyyy').format(date),
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     Text(
                       DateFormat('EEEE').format(date),
-                      style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -571,12 +621,12 @@ class _StudentSubjectAttendanceState
   }
 
   Color _statusColor(String status) => switch (status) {
-        'present' => const Color(0xFF16A34A),
-        'absent' => const Color(0xFFDC2626),
-        'late' => const Color(0xFFD97706),
-        'excused' => const Color(0xFF2563EB),
-        _ => Colors.grey,
-      };
+    'present' => const Color(0xFF16A34A),
+    'absent' => const Color(0xFFDC2626),
+    'late' => const Color(0xFFD97706),
+    'excused' => const Color(0xFF2563EB),
+    _ => Colors.grey,
+  };
 
   Widget _statusPill(String status) => ZStatusPill(
     text: switch (status) {

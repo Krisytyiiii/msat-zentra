@@ -691,11 +691,7 @@ class _ListState extends ConsumerState<CoordinatorListPage>
       final navigation = ref.read(staffNavigationHiddenProvider.notifier);
       navigation.state = true;
       try {
-        await showCoordinatorCaseSheet(
-          context,
-          row,
-          onBook: () => book = true,
-        );
+        await showCoordinatorCaseSheet(context, row, onBook: () => book = true);
       } finally {
         navigation.state = false;
         _sheetOpen = false;
@@ -888,11 +884,7 @@ class _ListState extends ConsumerState<CoordinatorListPage>
         ),
         if (row.grade.isNotEmpty) ...[
           const SizedBox(width: 8),
-          ZScopePill(
-            text: row.grade,
-            kind: ScopePillKind.grade,
-            compact: true,
-          ),
+          ZScopePill(text: row.grade, kind: ScopePillKind.grade, compact: true),
         ],
       ],
     );
@@ -991,7 +983,7 @@ class _ListState extends ConsumerState<CoordinatorListPage>
       child: Stack(
         children: [
           ColoredBox(
-            color: Theme.of(context).scaffoldBackgroundColor,
+            color: Colors.transparent,
             child: Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
@@ -1125,7 +1117,8 @@ class _ListState extends ConsumerState<CoordinatorListPage>
                           builder: (data) {
                             final filtered =
                                 _query.trim().isNotEmpty || _filter.isNotEmpty;
-                            final needs = ref
+                            final needs =
+                                ref
                                     .watch(
                                       coordinatorListProvider((
                                         desk: 'deviceCandidates',
@@ -1172,16 +1165,12 @@ class _ListState extends ConsumerState<CoordinatorListPage>
                                 else ...[
                                   if (needs > 0)
                                     Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: 8,
-                                      ),
+                                      padding: const EdgeInsets.only(bottom: 8),
                                       child: _NeedsDeviceNote(text: needsText),
                                     ),
                                   for (final row in _sortedDevices(data.rows))
                                     Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: 8,
-                                      ),
+                                      padding: const EdgeInsets.only(bottom: 8),
                                       child: CoordinatorDeviceCard(
                                         key: ValueKey(row.id),
                                         device: row,

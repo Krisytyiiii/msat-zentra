@@ -29,7 +29,9 @@ import '../../shared/identity_tile.dart';
 import '../../shared/floating_add.dart';
 import '../../design/shell.dart';
 import '../../design/status_palette.dart';
+import '../../design/sheet_chrome.dart';
 import '../../design/desk_theme.dart';
+import '../../design/card_chrome.dart';
 
 final referralsProvider = FutureProvider<List<Map<String, dynamic>>>((
   ref,
@@ -192,7 +194,7 @@ class _State extends ConsumerState<ReferralPage> with WidgetsBindingObserver {
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -725,22 +727,13 @@ class _ReferralCardState extends State<_ReferralCard> {
     final scroll = ScrollController();
     navigation.state = true;
     try {
-      await showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.5,
-        ),
-        builder: (_) => SafeArea(
-          child: SizedBox(
-            height: MediaQuery.sizeOf(context).height * 0.5,
-            child: _ReferralDetails(
-              referralId: referral['id'].toString(),
-              scroll: scroll,
-              onChanged: widget.onChanged,
-            ),
-          ),
+      await showZDetailSheet<void>(
+        context,
+        heightFactor: 0.5,
+        builder: (_) => _ReferralDetails(
+          referralId: referral['id'].toString(),
+          scroll: scroll,
+          onChanged: widget.onChanged,
         ),
       );
     } finally {
@@ -1073,66 +1066,71 @@ class _TrackSheet extends StatelessWidget {
       ),
     );
     return ColoredBox(
-      color: zCard(context),
+      color: Colors.transparent,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         controller: scroll,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: zLift(context, const Color(0xFF2563EB)),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Text(
-                  initials,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: zCard(context),
+          ZBrandIdentityPanel(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: zLift(context, const Color(0xFF2563EB)),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Text(
+                    initials,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: zCard(context),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: zInk(context),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: zInk(context),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    _StatusBadge(status: status),
-                    const SizedBox(height: 4),
-                    Text(
-                      'To ${_humanize(r['targetRole']?.toString())} · LRN ${r['lrn'] ?? '—'}',
-                      style: TextStyle(fontSize: 12, color: zMutedInk(context)),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      _StatusBadge(status: status),
+                      const SizedBox(height: 4),
+                      Text(
+                        'To ${_humanize(r['targetRole']?.toString())} · LRN ${r['lrn'] ?? '—'}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: zMutedInk(context),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Close referral details',
-                style: IconButton.styleFrom(
-                  foregroundColor: zMutedInk(context),
-                  side: BorderSide(color: zLine(context)),
-                  minimumSize: const Size(42, 42),
-                  shape: const CircleBorder(),
+                IconButton(
+                  tooltip: 'Close referral details',
+                  style: IconButton.styleFrom(
+                    foregroundColor: zMutedInk(context),
+                    side: BorderSide(color: zLine(context)),
+                    minimumSize: const Size(42, 42),
+                    shape: const CircleBorder(),
+                  ),
+                  icon: const Icon(LucideIcons.x, size: 20),
+                  onPressed: () => Navigator.pop(context),
                 ),
-                icon: const Icon(LucideIcons.x, size: 20),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ],
+              ],
+            ),
           ),
           Padding(
             padding: EdgeInsets.symmetric(vertical: 12),

@@ -22,6 +22,7 @@ import '../../shared/pdf_download.dart';
 import '../../shared/widgets.dart';
 import '../../design/adviser_navigation.dart';
 import '../../design/overview_theme.dart';
+import '../../design/header_chrome.dart';
 import '../../shared/user_messages.dart';
 import 'anecdotal_data.dart';
 import 'signature_block.dart';
@@ -297,24 +298,19 @@ class _PreviewState extends ConsumerState<RecordPreviewPage> {
         !_busy && _error == null && _detail != null && _pdfBytes != null;
     final hasPdf = _pdfBytes != null;
     return Scaffold(
-      appBar: AppBar(
+      appBar: zDetailAppBar(
+        context,
         // Same header height as the Grade Record screen (desk chrome).
         toolbarHeight: 72,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        shape: Border(
-          bottom: BorderSide(color: Theme.of(context).colorScheme.outline),
-        ),
-        centerTitle: true,
-        leadingWidth: 64,
+        title: const Text('Anecdotal Report'),
         leading: ZBackButton(
           icon: const Icon(LucideIcons.chevronLeft),
           tooltip: 'Back',
           padding: EdgeInsets.zero,
+          branded: true,
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text('Anecdotal Report'),
         actions: [
           PopupMenuButton<String>(
             tooltip: 'Document actions',

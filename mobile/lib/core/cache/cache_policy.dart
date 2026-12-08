@@ -202,6 +202,9 @@ final _policies = <(RegExp, CachePolicy)>[
 
   // ---- Student portal -----------------------------------------------------
   (RegExp(r'^/api/student/me$'), _lookupDisk),
+  // The overview's self risk badge is read on every visit but still worth
+  // keeping so a desk opened offline shows the last known level.
+  (RegExp(r'^/api/risk/students/[^/]+$'), _interactiveDisk),
   (RegExp(r'^/api/student/terms$'), _lookupDisk),
   (RegExp(r'^/api/student/home$'), _interactiveDisk),
   (
@@ -229,14 +232,8 @@ final _policies = <(RegExp, CachePolicy)>[
   // reopens most, and both are the most useful thing to have with no signal.
   // Disk-backed so they survive an app kill; the list desks above are already
   // disk-backed, so navigation to these details works offline too.
-  (
-    RegExp(r'^/api/student/subjects/[^/]+/record$'),
-    _interactiveDisk,
-  ),
-  (
-    RegExp(r'^/api/student/subjects/[^/]+/attendance$'),
-    _interactiveDisk,
-  ),
+  (RegExp(r'^/api/student/subjects/[^/]+/record$'), _interactiveDisk),
+  (RegExp(r'^/api/student/subjects/[^/]+/attendance$'), _interactiveDisk),
 
   // ---- Parent portal ------------------------------------------------------
   (RegExp(r'^/api/parent/me$'), _lookupDisk),

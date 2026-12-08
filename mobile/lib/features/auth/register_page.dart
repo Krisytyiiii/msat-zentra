@@ -1,4 +1,5 @@
-// Google sign-up for the mobile app: student or parent/guardian.
+// Sign-up for the mobile app: student or parent/guardian, either with Google
+// or with email + password (the email form lives on RegisterEmailPage).
 //
 // The web app's `/register` creates teachers; students and guardians use the
 // same Google exchange with a different portal role. Nothing is created until
@@ -12,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/session.dart';
+import '../../design/card_chrome.dart';
 import '../../shared/user_messages.dart';
 import 'auth_flow_ui.dart';
 import 'google_auth.dart';
@@ -107,8 +109,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
           context.push('/register/complete');
         } else {
           setState(() {
-            _error =
-                'Finish this sign-up on the web app, then sign in here with Google.';
+            _error = 'Finish this sign-up on the web app, then sign in here with Google.';
           });
         }
       case GoogleAuthStatus.pending:
@@ -153,18 +154,15 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
               ? AuthPendingPanel(
                   key: const Key('register-submitted'),
                   title: 'Request received',
-                  message:
-                      'Your account is waiting for school approval. You can sign in with Google once the school office approves it.',
+                  message: 'Your account is waiting for school approval. You can sign in with Google once the school office approves it.',
                   steps: const [
                     AuthPendingStep(
                       title: 'The school receives your request',
-                      detail:
-                          'Your guardian account joins the school office review queue.',
+                      detail: 'Your guardian account joins the school office review queue.',
                     ),
                     AuthPendingStep(
                       title: 'Your details are checked',
-                      detail:
-                          'The school matches your request to its records before approving it.',
+                      detail: 'The school matches your request to its records before approving it.',
                     ),
                     AuthPendingStep(
                       title: 'You sign in with Google',
@@ -173,95 +171,117 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                   ],
                   onAction: () => context.go('/login'),
                 )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AuthBrandHeader(
-                      backKey: const Key('register-back'),
-                      onBack: _busy ? null : _back,
-                    ),
-                    const SizedBox(height: 26),
-                    Text(
-                      'Create your account',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.6,
-                        color: colors.onSurface,
+              : ZBrandIdentityPanel(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AuthBrandHeader(
+                        backKey: const Key('register-back'),
+                        onBack: _busy ? null : _back,
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Use the Google account you want linked to your school record. The school office reviews every request before sign-in.',
-                      style: TextStyle(
-                        color: colors.onSurfaceVariant,
-                        fontSize: 13,
-                        height: 1.45,
-                      ),
-                    ),
-                    if (widget.reason == 'no-account') ...[
-                      const SizedBox(height: 14),
-                      _notice(
-                        context,
-                        'That Google account has no Zentra account yet. Choose an account type below to request one.',
-                      ),
-                    ],
-                    if (_error != null) ...[
-                      const SizedBox(height: 14),
-                      _errorBox(context, _error!),
-                    ],
-                    const SizedBox(height: 20),
-                    const AuthEyebrow(text: 'Choose an account type'),
-                    const SizedBox(height: 10),
-                    _RoleOption(
-                      icon: Icons.school_outlined,
-                      title: 'Student',
-                      description:
-                          'You will add your LRN after choosing your Google account.',
-                      child: GoogleAuthButton(
-                        key: const Key('register-student'),
-                        label: 'Sign up as a student',
-                        busy: _busy && _portal == 'student',
-                        onPressed: _busy ? null : () => _start('student'),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    _RoleOption(
-                      icon: Icons.family_restroom_outlined,
-                      title: 'Parent or guardian',
-                      description:
-                          'Link your learner after the school approves your account.',
-                      child: GoogleAuthButton(
-                        key: const Key('register-parent'),
-                        label: 'Sign up as a parent/guardian',
-                        busy: _busy && _portal == 'parent',
-                        onPressed: _busy ? null : () => _start('parent'),
-                      ),
-                    ),
-                    if (_busy) ...[
-                      const SizedBox(height: 6),
-                      Center(
-                        child: TextButton(
-                          onPressed: () async {
-                            await ref.read(googleAuthServiceProvider).cancel();
-                            if (!mounted) return;
-                            setState(() {
-                              _busy = false;
-                              _portal = null;
-                            });
-                          },
-                          child: const Text('Cancel Google sign-up'),
+                      const SizedBox(height: 18),
+                      Text(
+                        'Create your account',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.6,
+                          color: colors.onSurface,
                         ),
                       ),
+                      const SizedBox(height: 16),
+                      if (widget.reason == 'no-account') ...[
+                        _notice(
+                          context,
+                          'That Google account has no Zentra account yet. Choose an account type below to request one.',
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (_error != null) ...[
+                        _errorBox(context, _error!),
+                        const SizedBox(height: 12),
+                      ],
+                      _RoleOption(
+                        icon: Icons.school_outlined,
+                        title: 'Student',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            GoogleAuthButton(
+                              key: const Key('register-student'),
+                              label: 'Sign up with Google',
+                              busy: _busy && _portal == 'student',
+                              onPressed: _busy ? null : () => _start('student'),
+                            ),
+                            const SizedBox(height: 8),
+                            OutlinedButton(
+                              key: const Key('register-student-email'),
+                              onPressed: _busy
+                                  ? null
+                                  : () => context.push(
+                                      '/register/email?role=student',
+                                    ),
+                              child: const Text(
+                                'Sign up with email & password',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      _RoleOption(
+                        icon: Icons.family_restroom_outlined,
+                        title: 'Parent or guardian',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            GoogleAuthButton(
+                              key: const Key('register-parent'),
+                              label: 'Sign up with Google',
+                              busy: _busy && _portal == 'parent',
+                              onPressed: _busy ? null : () => _start('parent'),
+                            ),
+                            const SizedBox(height: 8),
+                            OutlinedButton(
+                              key: const Key('register-parent-email'),
+                              onPressed: _busy
+                                  ? null
+                                  : () => context.push(
+                                      '/register/email?role=parent',
+                                    ),
+                              child: const Text(
+                                'Sign up with email & password',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_busy) ...[
+                        const SizedBox(height: 4),
+                        Center(
+                          child: TextButton(
+                            onPressed: () async {
+                              await ref
+                                  .read(googleAuthServiceProvider)
+                                  .cancel();
+                              if (!mounted) return;
+                              setState(() {
+                                _busy = false;
+                                _portal = null;
+                              });
+                            },
+                            child: const Text('Cancel Google sign-up'),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      AuthSignInPrompt(
+                        onPressed: _busy ? null : () => context.go('/login'),
+                      ),
                     ],
-                    const SizedBox(height: 18),
-                    AuthSignInPrompt(
-                      onPressed: _busy ? null : () => context.go('/login'),
-                    ),
-                    const SizedBox(height: 16),
-                    const AuthSchoolFooter(),
-                  ],
+                  ),
                 ),
         ),
       ),
@@ -320,13 +340,11 @@ class _RoleOption extends StatelessWidget {
   const _RoleOption({
     required this.icon,
     required this.title,
-    required this.description,
     required this.child,
   });
 
   final IconData icon;
   final String title;
-  final String description;
   final Widget child;
 
   @override
@@ -335,7 +353,7 @@ class _RoleOption extends StatelessWidget {
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: colors.surface,
         border: Border.all(color: colors.outline),
@@ -345,49 +363,34 @@ class _RoleOption extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: 34,
+                height: 34,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: colors.primary.withValues(alpha: dark ? 0.18 : 0.10),
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(9),
                   border: Border.all(
                     color: colors.primary.withValues(alpha: dark ? 0.4 : 0.24),
                   ),
                 ),
-                child: Icon(icon, size: 19, color: colors.primary),
+                child: Icon(icon, size: 17, color: colors.primary),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      description,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: colors.onSurface,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           child,
         ],
       ),

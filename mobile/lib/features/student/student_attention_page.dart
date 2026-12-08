@@ -13,6 +13,8 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/overview_theme.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 import '../../design/status_palette.dart';
 import '../../services/portal_service.dart';
 import '../../shared/widgets.dart';
@@ -28,7 +30,6 @@ class StudentAttentionPage extends ConsumerWidget {
       child: Builder(
         builder: (context) {
           final theme = Theme.of(context);
-          final border = theme.colorScheme.outline;
           Future<void> reload() async {
             ref.invalidate(studentHomeProvider);
             try {
@@ -47,64 +48,68 @@ class StudentAttentionPage extends ConsumerWidget {
           return Scaffold(
             key: const ValueKey('student-attention-screen'),
             backgroundColor: theme.scaffoldBackgroundColor,
-            appBar: AppBar(
+            appBar: zDetailAppBar(
+              context,
               backgroundColor: theme.scaffoldBackgroundColor,
-              surfaceTintColor: Colors.transparent,
-              scrolledUnderElevation: 0,
-              shape: Border(bottom: BorderSide(color: border)),
-              leadingWidth: 64,
-              leading: ZBackButton(onPressed: back),
               title: const Text('Needs attention'),
-              centerTitle: true,
+              leading: ZBackButton(branded: true, onPressed: back),
             ),
-            body: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
-              child: ref
-                  .watch(studentHomeProvider)
-                  .when(
-                    loading: () => const ZSkeletonList(),
-                    error: (error, _) => ErrorView(
-                      message: error,
-                      onRetry: () => ref.invalidate(studentHomeProvider),
-                    ),
-                    data: (home) {
-                      final items = buildPortalAttentionItems(
-                        home,
-                        portal: 'student',
-                      );
-                      if (items.isEmpty) {
-                        return ZEmptyPage(
-                          icon: Icons.notifications_none_outlined,
-                          title: 'Nothing needs your attention',
-                          subtitle: "You're all caught up. New referrals, overdue modules, and attendance concerns appear here.",
-                          onRefresh: reload,
-                        );
-                      }
-                      return RefreshIndicator(
-                        onRefresh: reload,
-                        child: ListView.separated(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          itemCount: items.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 8),
-                          itemBuilder: (_, index) {
-                            final item = items[index];
-                            return _AttentionCard(
-                              item: item,
-                              onTap: item.referral != null
-                                  ? () => showPortalReferralAttention(
-                                      context,
-                                      ref,
-                                      item.referral!,
-                                    )
-                                  : item.route == null
-                                  ? null
-                                  : () => context.go(item.route!),
-                            );
-                          },
+            body: Stack(
+              children: [
+                const Positioned.fill(
+                  child: ZDeskBackdrop(child: SizedBox.expand()),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
+                  child: ref
+                      .watch(studentHomeProvider)
+                      .when(
+                        loading: () => const ZSkeletonList(),
+                        error: (error, _) => ErrorView(
+                          message: error,
+                          onRetry: () => ref.invalidate(studentHomeProvider),
                         ),
-                      );
-                    },
-                  ),
+                        data: (home) {
+                          final items = buildPortalAttentionItems(
+                            home,
+                            portal: 'student',
+                          );
+                          if (items.isEmpty) {
+                            return ZEmptyPage(
+                              icon: Icons.notifications_none_outlined,
+                              title: 'Nothing needs your attention',
+                              subtitle: "You're all caught up. New referrals, overdue modules, and attendance concerns appear here.",
+                              onRefresh: reload,
+                            );
+                          }
+                          return RefreshIndicator(
+                            onRefresh: reload,
+                            child: ListView.separated(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              itemCount: items.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (_, index) {
+                                final item = items[index];
+                                return _AttentionCard(
+                                  item: item,
+                                  onTap: item.referral != null
+                                      ? () => showPortalReferralAttention(
+                                          context,
+                                          ref,
+                                          item.referral!,
+                                        )
+                                      : item.route == null
+                                      ? null
+                                      : () => context.go(item.route!),
+                                );
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                ),
+              ],
             ),
           );
         },

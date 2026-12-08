@@ -218,7 +218,7 @@ class ZContentHeader extends StatelessWidget {
         ? theme.colorScheme.onSurfaceVariant
         : const Color(0xFF626B82);
     return ColoredBox(
-      color: theme.colorScheme.surface,
+      color: Colors.transparent,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final heading = Row(
@@ -324,6 +324,7 @@ class ZScopePill extends StatelessWidget {
   final ScopePillKind kind;
   final String? label;
   final bool compact;
+
   /// Constrain long values (a learner name) to one line inside the capsule.
   final int? maxLines;
   final TextOverflow? overflow;
@@ -408,7 +409,8 @@ class ZScopePill extends StatelessWidget {
                 text,
                 maxLines: maxLines,
                 overflow:
-                    overflow ?? (maxLines == null ? null : TextOverflow.ellipsis),
+                    overflow ??
+                    (maxLines == null ? null : TextOverflow.ellipsis),
                 style: TextStyle(
                   fontSize: compact ? 11 : 12,
                   fontWeight: FontWeight.w600,

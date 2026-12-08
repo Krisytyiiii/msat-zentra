@@ -19,6 +19,7 @@ import '../../services/portal_service.dart';
 import '../adviser/schedule_timing.dart';
 import '../home/overview_components.dart';
 import '../portal/portal_attention.dart';
+import '../portal/portal_live.dart';
 import '../portal/portal_widgets.dart';
 
 class StudentOverviewPage extends ConsumerStatefulWidget {
@@ -27,8 +28,10 @@ class StudentOverviewPage extends ConsumerStatefulWidget {
   ConsumerState<StudentOverviewPage> createState() => _StudentOverviewState();
 }
 
-class _StudentOverviewState extends ConsumerState<StudentOverviewPage> {
-  Future<void> _refresh() async {
+class _StudentOverviewState extends ConsumerState<StudentOverviewPage>
+    with PortalLiveDesk<StudentOverviewPage> {
+  @override
+  Future<void> refreshPortalDesks() async {
     ref.invalidate(studentHomeProvider);
     ref.invalidate(studentRiskLevelProvider);
     try {
@@ -42,9 +45,9 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage> {
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: RefreshIndicator(
-          onRefresh: _refresh,
+          onRefresh: refreshPortalNow,
           child: ref
               .watch(studentHomeProvider)
               .when(
@@ -57,8 +60,8 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage> {
                   padding: const EdgeInsets.all(16),
                   children: [
                     ErrorView(
-                      message: error,
-                      onRetry: () => ref.invalidate(studentHomeProvider),
+                      message: portalReadError(error),
+                      onRetry: refreshPortalNow,
                     ),
                   ],
                 ),
@@ -387,12 +390,14 @@ class StudentGradesPage extends ConsumerStatefulWidget {
   ConsumerState<StudentGradesPage> createState() => _StudentGradesState();
 }
 
-class _StudentGradesState extends ConsumerState<StudentGradesPage> {
+class _StudentGradesState extends ConsumerState<StudentGradesPage>
+    with PortalLiveDesk<StudentGradesPage> {
   String _lastQuery = '';
   String _lastTerm = '';
   bool _descending = false;
 
-  Future<void> _refresh() async {
+  @override
+  Future<void> refreshPortalDesks() async {
     ref.invalidate(studentGradesProvider);
     try {
       await ref.read(studentGradesProvider.future);
@@ -405,7 +410,7 @@ class _StudentGradesState extends ConsumerState<StudentGradesPage> {
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: LayoutBuilder(
           builder: (context, constraints) =>
               _content(context, compact: constraints.maxHeight < 650),
@@ -428,7 +433,7 @@ class _StudentGradesState extends ConsumerState<StudentGradesPage> {
     }
     final gradesAsync = ref.watch(studentGradesProvider);
     return RefreshIndicator(
-      onRefresh: _refresh,
+      onRefresh: refreshPortalNow,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
@@ -448,8 +453,8 @@ class _StudentGradesState extends ConsumerState<StudentGradesPage> {
             error: (error, _) => SliverFillRemaining(
               hasScrollBody: false,
               child: ErrorView(
-                message: error,
-                onRetry: () => ref.invalidate(studentGradesProvider),
+                message: portalReadError(error),
+                onRetry: refreshPortalNow,
               ),
             ),
             data: (data) => _list(context, data, query),
@@ -620,13 +625,19 @@ class StudentAttendancePage extends ConsumerStatefulWidget {
       _StudentAttendanceState();
 }
 
-class _StudentAttendanceState extends ConsumerState<StudentAttendancePage> {
+class _StudentAttendanceState extends ConsumerState<StudentAttendancePage>
+    with PortalLiveDesk<StudentAttendancePage> {
   String _lastQuery = '';
   String _lastTerm = '';
   bool _descending = false;
 
-  Future<void> _refresh() async {
-    markPortalFresh();
+  /// Attendance fans out to one read per subject, so it polls less often than
+  /// the single-read desks.
+  @override
+  Duration get portalPollInterval => const Duration(seconds: 60);
+
+  @override
+  Future<void> refreshPortalDesks() async {
     ref.invalidate(studentAttendanceProvider);
     ref.invalidate(studentScheduleProvider);
     ref.invalidate(studentSubjectAttendanceProvider);
@@ -642,7 +653,7 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendancePage> {
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: LayoutBuilder(
           builder: (context, constraints) =>
               _content(context, compact: constraints.maxHeight < 650),
@@ -665,7 +676,7 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendancePage> {
     }
     final attendanceAsync = ref.watch(studentAttendanceProvider);
     return RefreshIndicator(
-      onRefresh: _refresh,
+      onRefresh: refreshPortalNow,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
@@ -685,8 +696,8 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendancePage> {
             error: (error, _) => SliverFillRemaining(
               hasScrollBody: false,
               child: ErrorView(
-                message: error,
-                onRetry: () => ref.invalidate(studentAttendanceProvider),
+                message: portalReadError(error),
+                onRetry: refreshPortalNow,
               ),
             ),
             data: (data) => _list(context, data, query),
@@ -881,7 +892,8 @@ class StudentSchedulePage extends ConsumerStatefulWidget {
   ConsumerState<StudentSchedulePage> createState() => _StudentScheduleState();
 }
 
-class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
+class _StudentScheduleState extends ConsumerState<StudentSchedulePage>
+    with PortalLiveDesk<StudentSchedulePage> {
   String _lastQuery = '';
   String _lastTerm = '';
   late final DateTime _dateAnchor;
@@ -891,10 +903,6 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
   @override
   void initState() {
     super.initState();
-    // The administrator can declare a no-class day at any time; ask the server
-    // on entry instead of replaying the 10-minute schedule cache. Offline still
-    // falls back to the saved copy.
-    markPortalFresh();
     final now = philippineTime(DateTime.now());
     _dateAnchor = DateTime.utc(now.year, now.month, now.day);
     _selectedDate = _dateAnchor;
@@ -929,10 +937,10 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
     _selectedDate = target;
   }
 
-  Future<void> _refresh() async {
-    // A no-class declaration changes this payload; ask the server instead of
-    // replaying the cached schedule.
-    markPortalFresh();
+  @override
+  Future<void> refreshPortalDesks() async {
+    // A no-class declaration changes this payload; the fresh burst asks the
+    // server instead of replaying the saved schedule.
     ref.invalidate(studentScheduleProvider);
     try {
       await ref.read(studentScheduleProvider.future);
@@ -945,7 +953,7 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: LayoutBuilder(
           builder: (context, constraints) =>
               _content(context, compact: constraints.maxHeight < 650),
@@ -970,7 +978,7 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
     }
     final scheduleAsync = ref.watch(studentScheduleProvider);
     return RefreshIndicator(
-      onRefresh: _refresh,
+      onRefresh: refreshPortalNow,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
@@ -990,8 +998,8 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
             error: (error, _) => SliverFillRemaining(
               hasScrollBody: false,
               child: ErrorView(
-                message: error,
-                onRetry: () => ref.invalidate(studentScheduleProvider),
+                message: portalReadError(error),
+                onRetry: refreshPortalNow,
               ),
             ),
             data: (data) => _list(context, data, query),
@@ -1070,10 +1078,7 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage> {
     // removes all of them; an AM/PM one only removes that half.
     final openSlots = [
       for (final slot in daySlots)
-        if (!(noClass?.blocksPeriod(
-              slot.period,
-              config?.lunchAfterPeriod,
-            ) ??
+        if (!(noClass?.blocksPeriod(slot.period, config?.lunchAfterPeriod) ??
             false))
           slot,
     ];
@@ -1240,14 +1245,16 @@ class StudentModulesPage extends ConsumerStatefulWidget {
   ConsumerState<StudentModulesPage> createState() => _StudentModulesState();
 }
 
-class _StudentModulesState extends ConsumerState<StudentModulesPage> {
+class _StudentModulesState extends ConsumerState<StudentModulesPage>
+    with PortalLiveDesk<StudentModulesPage> {
   String _lastQuery = '';
   String _lastTerm = '';
   bool _descending = false;
 
   bool get _admOnly => widget.kind == 'adm';
 
-  Future<void> _refresh() async {
+  @override
+  Future<void> refreshPortalDesks() async {
     ref.invalidate(studentModulesProvider);
     try {
       await ref.read(studentModulesProvider(widget.kind).future);
@@ -1260,7 +1267,7 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage> {
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: LayoutBuilder(
           builder: (context, constraints) =>
               _content(context, compact: constraints.maxHeight < 650),
@@ -1283,7 +1290,7 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage> {
     }
     final modulesAsync = ref.watch(studentModulesProvider(widget.kind));
     return RefreshIndicator(
-      onRefresh: _refresh,
+      onRefresh: refreshPortalNow,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
@@ -1303,9 +1310,8 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage> {
             error: (error, _) => SliverFillRemaining(
               hasScrollBody: false,
               child: ErrorView(
-                message: error,
-                onRetry: () =>
-                    ref.invalidate(studentModulesProvider(widget.kind)),
+                message: portalReadError(error),
+                onRetry: refreshPortalNow,
               ),
             ),
             data: (data) => _list(context, data, query),
@@ -1435,16 +1441,22 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage> {
     // Historical terms stay read-only; answers only belong to the open term.
     final canSubmit = selectedTermId == null || selectedTermId == activeTermId;
     final generalOnly = widget.kind == 'general';
-    final modules = data.modules
-        .where(
-          (m) => query.isEmpty || m.moduleName.toLowerCase().contains(query),
-        )
-        .toList()
-      ..sort(
-        (a, b) => _descending
-            ? b.moduleName.toLowerCase().compareTo(a.moduleName.toLowerCase())
-            : a.moduleName.toLowerCase().compareTo(b.moduleName.toLowerCase()),
-      );
+    final modules =
+        data.modules
+            .where(
+              (m) =>
+                  query.isEmpty || m.moduleName.toLowerCase().contains(query),
+            )
+            .toList()
+          ..sort(
+            (a, b) => _descending
+                ? b.moduleName.toLowerCase().compareTo(
+                    a.moduleName.toLowerCase(),
+                  )
+                : a.moduleName.toLowerCase().compareTo(
+                    b.moduleName.toLowerCase(),
+                  ),
+          );
     final noun = generalOnly ? 'post' : 'module';
     return SliverMainAxisGroup(
       slivers: [
@@ -1577,11 +1589,13 @@ class StudentSessionsPage extends ConsumerStatefulWidget {
   ConsumerState<StudentSessionsPage> createState() => _StudentSessionsState();
 }
 
-class _StudentSessionsState extends ConsumerState<StudentSessionsPage> {
+class _StudentSessionsState extends ConsumerState<StudentSessionsPage>
+    with PortalLiveDesk<StudentSessionsPage> {
   String _lastQuery = '';
   String _lastTerm = '';
 
-  Future<void> _refresh() async {
+  @override
+  Future<void> refreshPortalDesks() async {
     ref.invalidate(studentSessionsProvider);
     try {
       await ref.read(studentSessionsProvider.future);
@@ -1594,7 +1608,7 @@ class _StudentSessionsState extends ConsumerState<StudentSessionsPage> {
     return Theme(
       data: theme,
       child: ColoredBox(
-        color: theme.scaffoldBackgroundColor,
+        color: Colors.transparent,
         child: LayoutBuilder(
           builder: (context, constraints) =>
               _content(context, compact: constraints.maxHeight < 650),
@@ -1617,7 +1631,7 @@ class _StudentSessionsState extends ConsumerState<StudentSessionsPage> {
     }
     final sessionsAsync = ref.watch(studentSessionsProvider);
     return RefreshIndicator(
-      onRefresh: _refresh,
+      onRefresh: refreshPortalNow,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
@@ -1637,8 +1651,8 @@ class _StudentSessionsState extends ConsumerState<StudentSessionsPage> {
             error: (error, _) => SliverFillRemaining(
               hasScrollBody: false,
               child: ErrorView(
-                message: error,
-                onRetry: () => ref.invalidate(studentSessionsProvider),
+                message: portalReadError(error),
+                onRetry: refreshPortalNow,
               ),
             ),
             data: (sessions) => _list(context, sessions, query),

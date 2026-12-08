@@ -18,6 +18,8 @@ import '../../core/connectivity.dart';
 import '../../core/session.dart';
 import '../../shared/models.dart';
 import '../../shared/widgets.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 import '../../shared/user_messages.dart';
 import 'auth_flow_ui.dart';
 import 'workspace_skeleton.dart';
@@ -292,50 +294,62 @@ class _GateState extends ConsumerState<FirstTimeGate> {
     required bool isAdviser,
     bool offline = false,
   }) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Verify for this term')),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: ZCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Verify for this term',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Hi ${teacherName['name'] ?? ''} — verify access for this term to take attendance and encode grades.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  if (offline) ...[
-                    const SizedBox(height: 8),
+    return ZDeskBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: zDetailAppBar(
+          context,
+          title: const Text('Verify for this term'),
+        ),
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: ZCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Verify for this term',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
                     Text(
-                      'You are offline. Connect to the internet to verify access for this term.',
+                      'Hi ${teacherName['name'] ?? ''} — verify access for this term to take attendance and encode grades.',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
-                  ],
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _code,
-                    decoration: const InputDecoration(
-                      labelText: 'Attendance code',
+                    if (offline) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'You are offline. Connect to the internet to verify access for this term.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _code,
+                      decoration: const InputDecoration(
+                        labelText: 'Attendance code',
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton(onPressed: _verify, child: const Text('Verify')),
-                  if (isAdviser) ...[
-                    const SizedBox(height: 8),
-                    OutlinedButton(
-                      onPressed: _adviserTapThrough,
-                      child: const Text('Continue as adviser (tap-through)'),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: _verify,
+                      child: const Text('Verify'),
                     ),
+                    if (isAdviser) ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton(
+                        onPressed: _adviserTapThrough,
+                        child: const Text('Continue as adviser (tap-through)'),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

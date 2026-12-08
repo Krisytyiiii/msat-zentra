@@ -15,6 +15,9 @@ import '../../core/save_tasks.dart';
 import '../../core/session.dart';
 import '../../design/adviser_navigation.dart';
 import '../../design/brand.dart';
+import '../../design/desk_back_guard.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/drawer_chrome.dart';
 import '../../design/overview_theme.dart';
 import '../../design/screen_search.dart';
 import '../../design/shell.dart' show staffNavigationHiddenProvider;
@@ -143,6 +146,16 @@ class _CoordinatorShellState extends ConsumerState<CoordinatorShell>
     _focus.unfocus();
   }
 
+  /// System back while the shell search is active clears it instead of
+  /// leaving the coordinator desk.
+  bool _consumeSystemBack() {
+    if (_text.text.isEmpty && _search.query.isEmpty && !_focus.hasFocus) {
+      return false;
+    }
+    _clearSearch();
+    return true;
+  }
+
   @override
   void dispose() {
     _search.removeListener(_onSearchChanged);
@@ -192,9 +205,7 @@ class _CoordinatorShellState extends ConsumerState<CoordinatorShell>
     final isRecord = widget.path.endsWith('/meeting');
     final isOverview = widget.path == '/coordinator/overview';
     final showBottomBar =
-        !isSettings &&
-        !isRecord &&
-        !ref.watch(staffNavigationHiddenProvider);
+        !isSettings && !isRecord && !ref.watch(staffNavigationHiddenProvider);
     // A meeting booking handed to the app-wide save queue settles here:
     // refresh the desks so the new meeting shows without waiting for the poll.
     ref.listen(saveTasksProvider, (previous, next) {
@@ -232,79 +243,92 @@ class _CoordinatorShellState extends ConsumerState<CoordinatorShell>
           : Theme.of(context),
       child: ScreenSearchScope(
         controller: _search,
-        child: Scaffold(
-          // The adviser desk floats its pill navigation over the scroll
-          // content; keep the same overlay behavior here (pages keep bottom
-          // clearance). Half-height detail sheets hide it, like referrals.
-          extendBody: showBottomBar,
-          appBar: isSettings || isRecord
-              ? null
-              : PreferredSize(
-                  preferredSize: const Size.fromHeight(73),
-                  child: Theme(
-                    data: headerTheme,
-                    child: AppBar(
-                      titleSpacing: 0,
-                      leadingWidth: 64,
-                      leading: const Center(
-                        child: ZLogo(
-                          key: ValueKey('coordinator-logo'),
-                          size: 36,
-                          radius: 9,
+        child: DeskBackGuard(
+          location: widget.path,
+          homePath: '/coordinator/overview',
+          backTarget: coordinatorBackTarget,
+          onBackConsumed: _consumeSystemBack,
+          child: Scaffold(
+            // The adviser desk floats its pill navigation over the scroll
+            // content; keep the same overlay behavior here (pages keep bottom
+            // clearance). Half-height detail sheets hide it, like referrals.
+            extendBody: showBottomBar,
+            appBar: isSettings || isRecord
+                ? null
+                : PreferredSize(
+                    preferredSize: const Size.fromHeight(73),
+                    child: Theme(
+                      data: headerTheme,
+                      child: AppBar(
+                        titleSpacing: 0,
+                        leadingWidth: 64,
+                        flexibleSpace: ZHeaderBackdrop(dark: headerDark),
+                        leading: Builder(
+                          builder: (ctx) => Center(
+                            child: ZHeaderMenuButton(
+                              dark: headerDark,
+                              onPressed: () => Scaffold.of(ctx).openDrawer(),
+                            ),
+                          ),
                         ),
-                      ),
-                      title: _searchField(context, spec),
-                      actions: [_CoordinatorProfileButton(name: name)],
-                      bottom: PreferredSize(
-                        preferredSize: const Size.fromHeight(1),
-                        child: Divider(
-                          height: 1,
-                          color: headerBase.colorScheme.outline,
+                        title: _searchField(context, spec),
+                        actions: [_CoordinatorProfileButton(name: name)],
+                        bottom: PreferredSize(
+                          preferredSize: const Size.fromHeight(1),
+                          child: ZHeaderRule(
+                            dark: headerDark,
+                            outline: headerBase.colorScheme.outline,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-          drawer: isSettings || isRecord ? null : _CoordinatorDrawer(name: name),
-          bottomNavigationBar: showBottomBar
-              ? CoordinatorBottomNavigation(selectedPath: widget.path)
-              : null,
-          body: SaveTaskHost(
-            // Same rule as the adviser shell: the pill lives with the floating
-            // navigation, so full-screen records hide it while the queue runs.
-            enabled: showBottomBar,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: ListenableBuilder(
-                    listenable: _search,
-                    builder: (context, _) {
-                      if (showingPages) {
-                        return _CoordinatorPageResults(
-                          destinations: destinations,
-                          onOpen: (path) {
-                            _clearSearch();
-                            context.go(path);
-                          },
-                        );
-                      }
-                      return widget.child;
-                    },
+            drawer: isSettings || isRecord
+                ? null
+                : _CoordinatorDrawer(name: name),
+            bottomNavigationBar: showBottomBar
+                ? CoordinatorBottomNavigation(selectedPath: widget.path)
+                : null,
+            body: SaveTaskHost(
+              // Same rule as the adviser shell: the pill lives with the floating
+              // navigation, so full-screen records hide it while the queue runs.
+              enabled: showBottomBar,
+              child: Stack(
+                children: [
+                  const Positioned.fill(
+                    child: ZDeskBackdrop(child: SizedBox.expand()),
                   ),
-                ),
-                // Same offline pill as the adviser workspace, floating under the
-                // shell header while the desk shows its content. Display-only:
-                // desks keep their cached payload and writes keep queuing.
-                if (showBottomBar)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: 8,
-                    child: const IgnorePointer(
-                      child: Center(child: OfflineNotice()),
+                  Positioned.fill(
+                    child: ListenableBuilder(
+                      listenable: _search,
+                      builder: (context, _) {
+                        if (showingPages) {
+                          return _CoordinatorPageResults(
+                            destinations: destinations,
+                            onOpen: (path) {
+                              _clearSearch();
+                              context.go(path);
+                            },
+                          );
+                        }
+                        return widget.child;
+                      },
                     ),
                   ),
-              ],
+                  // Same offline pill as the adviser workspace, floating under the
+                  // shell header while the desk shows its content. Display-only:
+                  // desks keep their cached payload and writes keep queuing.
+                  if (showBottomBar)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 8,
+                      child: const IgnorePointer(
+                        child: Center(child: OfflineNotice()),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -318,7 +342,9 @@ class _CoordinatorShellState extends ConsumerState<CoordinatorShell>
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(999),
       borderSide: BorderSide(
-        color: dark ? theme.colorScheme.outline : const Color(0xFFDDE2EE),
+        color: dark
+            ? ZBrand.azure.withValues(alpha: 0.24)
+            : const Color(0xFFD7E6F7),
       ),
     );
     return Padding(
@@ -349,8 +375,8 @@ class _CoordinatorShellState extends ConsumerState<CoordinatorShell>
             isDense: true,
             filled: true,
             fillColor: dark
-                ? theme.colorScheme.surfaceContainerLow
-                : zSoft(context),
+                ? theme.colorScheme.surface.withValues(alpha: 0.72)
+                : Colors.white.withValues(alpha: 0.88),
             constraints: const BoxConstraints(minHeight: 40),
             contentPadding: const EdgeInsets.symmetric(
               vertical: 8,
@@ -463,7 +489,9 @@ class _CoordinatorDrawer extends StatelessWidget {
     final muted = dark ? const Color(0xFF99AAA3) : zMutedInk(context);
     final border = dark ? const Color(0xFF2A3530) : zLine(context);
     final soft = dark ? const Color(0xFF101D18) : zSoft(context);
-    final blue = dark ? const Color(0xFF7EB2FF) : zLift(context, const Color(0xFF2563EB));
+    final blue = dark
+        ? const Color(0xFF7EB2FF)
+        : zLift(context, const Color(0xFF2563EB));
     final drawerTheme = base.copyWith(
       brightness: dark ? Brightness.dark : Brightness.light,
       colorScheme: ColorScheme(
@@ -488,142 +516,113 @@ class _CoordinatorDrawer extends StatelessWidget {
       child: Drawer(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.horizontal(right: Radius.circular(20)),
         ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 12,
-                      ),
-                      child: Row(
-                        children: [
-                          ZLogo(size: 32, radius: 8),
-                          SizedBox(width: 10),
-                          Text(
-                            'Zentra',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 17,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: dark
+                  ? const [Color(0x000B1411), Color(0xFF08131C)]
+                  : const [Color(0x00FAFAF9), Color(0xFFF3F9FF)],
+              stops: const [0.4, 1],
+            ),
+          ),
+          child: SafeArea(
+            child: Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    children: [
+                      const ZDrawerBrand(subtitle: 'Coordinator workspace'),
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        leading: ZAvatarRing(
+                          background: surface,
+                          ring: 2,
+                          gap: 0,
+                          child: CircleAvatar(
+                            radius: 21,
+                            backgroundColor: dark
+                                ? blue.withValues(alpha: 0.18)
+                                : zWash(context, const Color(0xFFDBEAFE)),
+                            child: Icon(
+                              LucideIcons.userRound,
+                              size: 20,
+                              color: blue,
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      leading: CircleAvatar(
-                        radius: 21,
-                        backgroundColor: dark
-                            ? blue.withValues(alpha: 0.18)
-                            : zWash(context, const Color(0xFFDBEAFE)),
-                        child: Icon(
-                          LucideIcons.userRound,
-                          size: 20,
-                          color: blue,
                         ),
-                      ),
-                      title: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: ink,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      subtitle: Text(
-                        'ADM Coordinator',
-                        style: TextStyle(color: muted, fontSize: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 8),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: soft,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.lock_clock_outlined,
-                            size: 18,
-                            color: muted,
+                        title: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: ink,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'School-managed scope. The active term is resolved by the server; case and device records may span terms.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                height: 1.4,
-                                color: muted,
+                        ),
+                        subtitle: Text(
+                          'ADM Coordinator',
+                          style: TextStyle(color: muted, fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 8),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: soft,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: border),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.lock_clock_outlined,
+                              size: 18,
+                              color: muted,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'School-managed scope. The active term is resolved by the server; case and device records may span terms.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.4,
+                                  color: muted,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: Column(
-                  children: [
-                    Divider(color: border),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      decoration: BoxDecoration(
-                        color: dark
-                            ? blue.withValues(alpha: 0.16)
-                            : zWash(context, const Color(0xFFD9E6FC)),
-                        borderRadius: BorderRadius.circular(12),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Column(
+                    children: [
+                      Divider(color: border),
+                      const ZDrawerWorkspacePill(
+                        icon: LucideIcons.briefcaseBusiness,
+                        label: 'ADM workspace',
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            LucideIcons.briefcaseBusiness,
-                            size: 18,
-                            color: dark
-                                ? const Color(0xFFA9C9FF)
-                                : zLift(context, const Color(0xFF1855B5)),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'ADM workspace',
-                            style: TextStyle(
-                              color: dark
-                                  ? const Color(0xFFA9C9FF)
-                                  : zLift(context, const Color(0xFF1855B5)),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -662,12 +661,10 @@ class _CoordinatorProfileButton extends ConsumerWidget {
                 : Colors.white,
             isLabelVisible: unread > 0,
             label: Text(unread > 99 ? '99+' : '$unread'),
-            child: Container(
-              padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: zLine(context)),
-              ),
+            child: ZAvatarRing(
+              background: Theme.of(context).colorScheme.surface,
+              ring: 2,
+              gap: 4,
               child: TeacherAvatar(photoUrl: photoUrl, radius: 16),
             ),
           ),
@@ -695,6 +692,7 @@ class _CoordinatorProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(coordinatorProfileProvider);
     return StaffProfileScreen(
+      branded: true,
       data: StaffProfileData(
         name: profile.maybeWhen(
           data: (p) => p['fullName']?.toString() ?? 'ADM Coordinator',

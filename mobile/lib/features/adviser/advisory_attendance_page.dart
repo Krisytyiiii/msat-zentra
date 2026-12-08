@@ -215,7 +215,7 @@ class _AdvisoryAttendanceState extends ConsumerState<AdvisoryAttendancePage>
         ),
       ),
       child: ColoredBox(
-        color: zSoft(context),
+        color: Colors.transparent,
         child: Builder(builder: _content),
       ),
     );

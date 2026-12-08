@@ -27,6 +27,8 @@ import 'gradebook_data.dart';
 import 'gradebook_forms.dart';
 import 'assessment_score_page.dart';
 import 'assessments_page.dart';
+import '../../design/desk_backdrop.dart';
+import '../../design/header_chrome.dart';
 import '../home/role_home.dart' show StaffShellScope;
 
 class GradebookPage extends ConsumerStatefulWidget {
@@ -212,11 +214,8 @@ class _State extends ConsumerState<GradebookPage> {
         isScrollControlled: true,
         isDismissible: false,
         enableDrag: false,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: Colors.transparent,
         barrierColor: const Color(0x660B1220),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
         builder: (_) => GradebookEditor.assessment(
           type: type,
           audience: audience,
@@ -389,65 +388,64 @@ class _State extends ConsumerState<GradebookPage> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop && _expanded) setState(() => _expanded = false);
         },
-        child: Scaffold(
-          // The adviser bar floats over the record exactly like Overview and
-          // the rest of the shell; the learner list already reserves its lane.
-          extendBody: ownNavigation,
-          appBar: AppBar(
-            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-            surfaceTintColor: Colors.transparent,
-            scrolledUnderElevation: 0,
-            shape: Border(
-              bottom: BorderSide(color: Theme.of(context).colorScheme.outline),
+        child: ZDeskBackdrop(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            // The adviser bar floats over the record exactly like Overview and
+            // the rest of the shell; the learner list already reserves its lane.
+            extendBody: ownNavigation,
+            appBar: zDetailAppBar(
+              context,
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              title: const Text('Grade Record'),
+              leading: ZBackButton(
+                icon: const Icon(Icons.chevron_left),
+                tooltip: canPop ? 'Back' : 'Close',
+                padding: EdgeInsets.zero,
+                branded: true,
+                onPressed: _close,
+              ),
             ),
-            centerTitle: true,
-            leadingWidth: 64,
-            leading: ZBackButton(
-              icon: const Icon(Icons.chevron_left),
-              tooltip: canPop ? 'Back' : 'Close',
-              padding: EdgeInsets.zero,
-              onPressed: _close,
-            ),
-            title: const Text('Grade Record'),
-          ),
-          bottomNavigationBar: ownNavigation
-              ? AdviserBottomNavigation(
-                  selectedPath: '/workspace/classes',
-                  rerouteOnSelect: true,
-                  isAdviser: isAdviser,
-                )
-              : null,
-          body: AdviserBamaAccess(
-            child: Stack(
-              children: [
-                if (_busy)
-                  const LoadingView(layout: SkeletonLayout.record)
-                else if (_error != null)
-                  ErrorView(message: _error, onRetry: _load)
-                else if (data != null)
-                  _record(data),
-                if (_expanded)
-                  Positioned.fill(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(() => _expanded = false),
-                      child: const ColoredBox(color: Colors.transparent),
-                    ),
-                  ),
-                if (!_busy && _error == null && data != null)
-                  Positioned(
-                    key: const ValueKey('assessment-dial-anchor'),
-                    right: 16,
-                    bottom: 0,
-                    child: FloatingAdd(
-                      child: AssessmentActions(
-                        expanded: _expanded,
-                        onToggle: () => setState(() => _expanded = !_expanded),
-                        onAdd: _add,
+            bottomNavigationBar: ownNavigation
+                ? AdviserBottomNavigation(
+                    selectedPath: '/workspace/classes',
+                    rerouteOnSelect: true,
+                    isAdviser: isAdviser,
+                  )
+                : null,
+            body: AdviserBamaAccess(
+              child: Stack(
+                children: [
+                  if (_busy)
+                    const LoadingView(layout: SkeletonLayout.record)
+                  else if (_error != null)
+                    ErrorView(message: _error, onRetry: _load)
+                  else if (data != null)
+                    _record(data),
+                  if (_expanded)
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _expanded = false),
+                        child: const ColoredBox(color: Colors.transparent),
                       ),
                     ),
-                  ),
-              ],
+                  if (!_busy && _error == null && data != null)
+                    Positioned(
+                      key: const ValueKey('assessment-dial-anchor'),
+                      right: 16,
+                      bottom: 0,
+                      child: FloatingAdd(
+                        child: AssessmentActions(
+                          expanded: _expanded,
+                          onToggle: () =>
+                              setState(() => _expanded = !_expanded),
+                          onAdd: _add,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

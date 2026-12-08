@@ -1590,9 +1590,9 @@ void main() {
     expect(shellTheme.scaffoldBackgroundColor, const Color(0xFF050807));
     // Settings moved into the account panel, not the bottom bar.
     expect(find.text('Settings'), findsNothing);
-    // The coordinator header shows the Zentra mark, not a menu button.
-    expect(find.byTooltip('Menu'), findsNothing);
-    expect(find.byKey(const ValueKey('coordinator-logo')), findsOneWidget);
+    // The coordinator header uses the shared branded menu button.
+    expect(find.byTooltip('Menu'), findsOneWidget);
+    expect(find.byKey(const ValueKey('coordinator-logo')), findsNothing);
     tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
     await settle(tester);
     expect(find.text('ADM workspace'), findsOneWidget);
@@ -1636,7 +1636,7 @@ void main() {
       ),
     );
     expect(find.byKey(const ValueKey('coordinator-nav-bar')), findsNothing);
-    expect(find.byKey(const ValueKey('coordinator-logo')), findsNothing);
+    expect(find.byTooltip('Menu'), findsNothing);
     expect(find.text('Reschedule meeting'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

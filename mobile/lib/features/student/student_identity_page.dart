@@ -9,6 +9,9 @@ import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../design/overview_theme.dart';
+import '../../design/card_chrome.dart';
+import '../../design/header_chrome.dart';
+import '../../design/desk_backdrop.dart';
 import '../../services/portal_service.dart';
 import '../../shared/models.dart';
 import '../../shared/user_messages.dart';
@@ -67,9 +70,8 @@ class _IdentityState extends ConsumerState<StudentIdentityPage> {
         );
       }
       if (!mounted || saved == null) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('QR code saved.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('QR code saved.')));
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -88,58 +90,58 @@ class _IdentityState extends ConsumerState<StudentIdentityPage> {
     return Theme(
       data: theme,
       child: Scaffold(
-        appBar: AppBar(
-          centerTitle: true,
+        appBar: zDetailAppBar(
+          context,
           backgroundColor: theme.scaffoldBackgroundColor,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          shape: Border(
-            bottom: BorderSide(color: theme.colorScheme.outline),
-          ),
           title: Text(widget.qr ? 'My QR Code' : 'Profile'),
           leading: ZBackButton(
             tooltip: 'Back',
             icon: const Icon(Icons.chevron_left),
-            onPressed: () =>
-                context.canPop() ? context.pop() : context.go('/student/overview'),
+            branded: true,
+            onPressed: () => context.canPop()
+                ? context.pop()
+                : context.go('/student/overview'),
           ),
         ),
-        body: learner.when(
-          loading: () => LoadingView(
-            layout: widget.qr ? SkeletonLayout.qr : SkeletonLayout.profile,
-          ),
-          error: (error, _) => ErrorView(
-            message: error,
-            onRetry: () => ref.invalidate(studentMeProvider),
-          ),
-          data: (student) => SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: widget.qr
-                    ? _QrScreen(
-                        learner: student,
-                        cardKey: _cardKey,
-                        onExport: _saving ? null : _download,
-                      )
-                    : Column(
-                        children: [
-                          _Identity(learner: student),
-                          const SizedBox(height: 16),
-                          Card(
-                            child: ListTile(
-                              leading: const Icon(Icons.qr_code_2),
-                              title: const Text('My QR Code'),
-                              subtitle: const Text(
-                                'For attendance and identity check',
+        body: ZDeskBackdrop(
+          child: learner.when(
+            loading: () => LoadingView(
+              layout: widget.qr ? SkeletonLayout.qr : SkeletonLayout.profile,
+            ),
+            error: (error, _) => ErrorView(
+              message: error,
+              onRetry: () => ref.invalidate(studentMeProvider),
+            ),
+            data: (student) => SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: widget.qr
+                      ? _QrScreen(
+                          learner: student,
+                          cardKey: _cardKey,
+                          onExport: _saving ? null : _download,
+                        )
+                      : Column(
+                          children: [
+                            _Identity(learner: student),
+                            const SizedBox(height: 16),
+                            Card(
+                              child: ListTile(
+                                leading: const Icon(Icons.qr_code_2),
+                                title: const Text('My QR Code'),
+                                subtitle: const Text(
+                                  'For attendance and identity check',
+                                ),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () =>
+                                    context.push('/student/profile/qr'),
                               ),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () => context.push('/student/profile/qr'),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
+                ),
               ),
             ),
           ),
@@ -180,11 +182,7 @@ class _Identity extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: const Color(0xFFF3F5FB),
-      border: Border.all(color: _border),
-      borderRadius: BorderRadius.circular(16),
-    ),
+    decoration: zBrandCardDecoration(context),
     child: Row(
       children: [
         Container(
@@ -334,9 +332,7 @@ class StudentQrCard extends StatelessWidget {
                           dataModuleShape: QrDataModuleShape.square,
                           color: _blue,
                         ),
-                        embeddedImage: const AssetImage(
-                          'assets/zentra.png',
-                        ),
+                        embeddedImage: const AssetImage('assets/zentra.png'),
                         embeddedImageStyle: const QrEmbeddedImageStyle(
                           size: Size(32, 32),
                         ),
