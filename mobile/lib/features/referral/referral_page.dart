@@ -547,16 +547,13 @@ class _State extends ConsumerState<ReferralPage> with WidgetsBindingObserver {
     final navigation = ref.read(staffNavigationHiddenProvider.notifier);
     navigation.state = true;
     try {
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
+      await showZDetailSheet<void>(
+        context,
+        heightFactor: 0.68,
+        avoidKeyboard: true,
         isDismissible: false,
         enableDrag: false,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         barrierColor: const Color(0x660B1220),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
         builder: (_) => _ComposerSheet(onSent: _refresh),
       );
     } finally {
@@ -841,161 +838,377 @@ class _ReferralDetailsState extends ConsumerState<_ReferralDetails>
               onCancel:
                   row['status'] == 'resolved' || row['status'] == 'dismissed'
                   ? null
-                  : () => _askCancel(context, ref),
+                  : () => _askCancel(context, ref, row),
             );
           },
         );
   }
 
-  Future<void> _askCancel(BuildContext context, WidgetRef ref) async {
+  Future<void> _askCancel(
+    BuildContext context,
+    WidgetRef ref,
+    Map<String, dynamic> referral,
+  ) async {
     if (_cancelOpen) return;
     _cancelOpen = true;
-    final auth = ref.read(authProvider);
-    final term = ref.read(termProvider);
-    final reason = TextEditingController();
-    String? error;
-    bool busy = false;
     try {
-      await showModalBottomSheet(
-        context: context,
-        showDragHandle: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(6)),
+      final cancelled = await showZDetailSheet<bool>(
+        context,
+        heightFactor: 0.68,
+        avoidKeyboard: true,
+        builder: (_) => _CancelReferralSheet(
+          referral: referral,
+          onChanged: widget.onChanged,
         ),
-        builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setSheet) => PopScope(
-            canPop: !busy,
+      );
+      if (cancelled == true && context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Referral cancelled.')));
+      }
+    } finally {
+      _cancelOpen = false;
+    }
+  }
+}
+
+/// Reason-confirmed withdrawal, styled like the intervention record sheet.
+class _CancelReferralSheet extends ConsumerStatefulWidget {
+  const _CancelReferralSheet({required this.referral, required this.onChanged});
+  final Map<String, dynamic> referral;
+  final VoidCallback onChanged;
+
+  @override
+  ConsumerState<_CancelReferralSheet> createState() =>
+      _CancelReferralSheetState();
+}
+
+class _CancelReferralSheetState extends ConsumerState<_CancelReferralSheet> {
+  final _reason = TextEditingController();
+  late final AuthState _owner;
+  late final String _termScope;
+  String? _error;
+  bool _busy = false;
+
+  String get _currentScope {
+    final term = ref.read(termProvider);
+    return '${term?.schoolYearId}:${term?.id}';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _owner = ref.read(authProvider);
+    _termScope = _currentScope;
+  }
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    if (_reason.text.trim().isEmpty) {
+      setState(() => _error = 'A reason is required.');
+      return;
+    }
+    if (!identical(_owner, ref.read(authProvider)) ||
+        _termScope != _currentScope) {
+      setState(
+        () => _error = 'Your account or term changed. Reopen the referral.',
+      );
+      return;
+    }
+    final id = widget.referral['id'].toString();
+    final current = ref
+        .read(referralsProvider)
+        .asData
+        ?.value
+        .where((r) => r['id'].toString() == id)
+        .firstOrNull;
+    if (current == null ||
+        current['status'] == 'resolved' ||
+        current['status'] == 'dismissed') {
+      setState(
+        () => _error =
+            'This referral can no longer be cancelled. Refresh the details.',
+      );
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(apiClientProvider)
+          .dio
+          .post(
+            '/api/referrals/$id/cancel',
+            data: {'reason': _reason.text.trim()},
+          );
+      widget.onChanged();
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      widget.onChanged();
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = userMessage(e, fallback: 'Could not cancel.');
+        });
+      }
+    }
+  }
+
+  Widget _panel({required Widget child, Color? fill, Color? border}) =>
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: fill ?? zCard(context),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: border ?? zLine(context)),
+        ),
+        child: child,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.referral;
+    final name = (r['studentName']?.toString().isNotEmpty ?? false)
+        ? r['studentName'].toString()
+        : 'Referral';
+    final initials = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .take(2)
+        .map((part) => part.characters.first)
+        .join()
+        .toUpperCase();
+    final status = r['status']?.toString() ?? 'pending';
+    final red = zLift(context, const Color(0xFFE11D48));
+    return PopScope(
+      canPop: !_busy,
+      child: Column(
+        children: [
+          Expanded(
             child: SingleChildScrollView(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
-                  left: 16,
-                  right: 16,
-                  top: 8,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Cancel this referral?',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ZBrandIdentityPanel(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 46,
+                          height: 46,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: zLift(context, const Color(0xFF2563EB)),
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          child: Text(
+                            initials,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: zCard(context),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: zInk(context),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              _StatusBadge(status: status),
+                              const SizedBox(height: 4),
+                              Text(
+                                'LRN ${r['lrn'] ?? '—'} · To ${_humanize(r['targetRole']?.toString())}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: zMutedInk(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close',
+                          style: IconButton.styleFrom(
+                            foregroundColor: zMutedInk(context),
+                            side: BorderSide(color: zLine(context)),
+                            minimumSize: const Size(42, 42),
+                            shape: const CircleBorder(),
+                          ),
+                          onPressed: _busy
+                              ? null
+                              : () => Navigator.pop(context),
+                          icon: const Icon(LucideIcons.x, size: 20),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Scheduled sessions are cancelled too. This cannot be undone, but you can refer again afterwards.',
-                      style: Theme.of(ctx).textTheme.bodySmall,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Divider(height: 1, color: zSoft(context)),
+                  ),
+                  _panel(
+                    fill: zWash(context, const Color(0xFFFFF1F2)),
+                    border: zWash(context, const Color(0xFFFECDD3)),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: red,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            LucideIcons.triangleAlert,
+                            color: zCard(context),
+                            size: 16,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'WITHDRAWAL',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.6,
+                                  color: zLift(
+                                    context,
+                                    const Color(0xFF9F1239),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Scheduled sessions are cancelled too. This cannot be undone, but you can refer again afterwards.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.45,
+                                  color: zInk(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: reason,
-                      decoration: const InputDecoration(
-                        labelText: 'Reason (required)',
-                      ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'REASON FOR WITHDRAWAL',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: zMutedInk(context),
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _panel(
+                    child: TextField(
+                      controller: _reason,
+                      enabled: !_busy,
+                      minLines: 3,
+                      maxLines: 4,
                       maxLength: 500,
-                      maxLines: 3,
-                    ),
-                    if (error != null)
-                      Text(
-                        error!,
-                        style: TextStyle(
-                          color: Theme.of(ctx).colorScheme.error,
-                          fontSize: 13,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.45,
+                        color: zInk(context),
+                      ),
+                      decoration: InputDecoration(
+                        hintText: 'Explain why this referral is withdrawn.',
+                        hintStyle: TextStyle(
+                          fontSize: 12,
+                          color: zMutedInk(context),
+                        ),
+                        filled: true,
+                        fillColor: zSoft(context),
+                        counterStyle: TextStyle(
+                          fontSize: 11,
+                          color: zMutedInk(context),
+                        ),
+                        contentPadding: const EdgeInsets.all(12),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: zLine(context)),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: zLift(context, const Color(0xFF2563EB)),
+                            width: 1.5,
+                          ),
+                        ),
+                        disabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: zLine(context)),
                         ),
                       ),
-                    const SizedBox(height: 8),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: ZTokens.destructiveRed,
-                        foregroundColor: Colors.white,
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 10),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                          fontSize: 12,
+                        ),
                       ),
-                      onPressed: busy
-                          ? null
-                          : () async {
-                              if (busy) return;
-                              if (reason.text.trim().isEmpty) {
-                                setSheet(() => error = 'A reason is required.');
-                                return;
-                              }
-                              if (!identical(auth, ref.read(authProvider)) ||
-                                  term?.id != ref.read(termProvider)?.id ||
-                                  term?.schoolYearId !=
-                                      ref.read(termProvider)?.schoolYearId) {
-                                setSheet(
-                                  () => error = 'Your account or term changed. Reopen the referral.',
-                                );
-                                return;
-                              }
-                              final current = ref
-                                  .read(referralsProvider)
-                                  .asData
-                                  ?.value
-                                  .where(
-                                    (r) =>
-                                        r['id'].toString() == widget.referralId,
-                                  )
-                                  .firstOrNull;
-                              if (current == null ||
-                                  current['status'] == 'resolved' ||
-                                  current['status'] == 'dismissed') {
-                                setSheet(
-                                  () => error = 'This referral can no longer be cancelled. Refresh the details.',
-                                );
-                                return;
-                              }
-                              setSheet(() {
-                                busy = true;
-                                error = null;
-                              });
-                              try {
-                                await ref
-                                    .read(apiClientProvider)
-                                    .dio
-                                    .post(
-                                      '/api/referrals/${widget.referralId}/cancel',
-                                      data: {'reason': reason.text.trim()},
-                                    );
-                                if (!mounted) return;
-                                widget.onChanged();
-                                if (ctx.mounted) Navigator.pop(ctx);
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Referral cancelled.'),
-                                    ),
-                                  );
-                                }
-                              } catch (e) {
-                                if (mounted) widget.onChanged();
-                                if (ctx.mounted) {
-                                  setSheet(
-                                    () => error = userMessage(
-                                      e,
-                                      fallback: 'Could not cancel.',
-                                    ),
-                                  );
-                                }
-                              } finally {
-                                if (ctx.mounted) setSheet(() => busy = false);
-                              }
-                            },
-                      child: Text(busy ? 'Cancelling…' : 'Cancel referral'),
                     ),
                   ],
-                ),
+                ],
               ),
             ),
           ),
-        ),
-      );
-    } finally {
-      // The route's exit animation may still hold the field for one frame.
-      WidgetsBinding.instance.addPostFrameCallback((_) => reason.dispose());
-      _cancelOpen = false;
-    }
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+            decoration: BoxDecoration(
+              color: zCard(context),
+              border: Border(top: BorderSide(color: zSoft(context))),
+            ),
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: ZTokens.destructiveRed,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: _busy ? null : _submit,
+              child: Text(_busy ? 'Cancelling…' : 'Cancel referral'),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -1363,69 +1576,34 @@ class _ComposerState extends ConsumerState<_ComposerSheet> {
     final referable = ref.watch(referableProvider);
     return PopScope(
       canPop: !_busy,
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: SafeArea(
-          top: false,
-          child: ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            child: Container(
-              color: zCard(context),
-              height: MediaQuery.sizeOf(context).height * 0.5,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 22, bottom: 24),
-                    child: Center(
-                      child: Container(
-                        width: 32,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: zMutedInk(context),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(13, 12, 16, 16),
-                      child: Theme(
-                        data: _sheetTheme(context),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _sheetHeader(context),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              child: Divider(height: 1, color: zSoft(context)),
-                            ),
-                            referable.when(
-                              loading: () => const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 8),
-                                child: ScreenSkeleton(
-                                  layout: SkeletonLayout.form,
-                                  section: true,
-                                  label: 'Loading referral options',
-                                ),
-                              ),
-                              error: (e, _) => ErrorView(
-                                message: e,
-                                onRetry: () =>
-                                    ref.invalidate(referableProvider),
-                              ),
-                              data: (records) => _formFields(context, records),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: Theme(
+          data: _sheetTheme(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _sheetHeader(context),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Divider(height: 1, color: zSoft(context)),
               ),
-            ),
+              referable.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: ScreenSkeleton(
+                    layout: SkeletonLayout.form,
+                    section: true,
+                    label: 'Loading referral options',
+                  ),
+                ),
+                error: (e, _) => ErrorView(
+                  message: e,
+                  onRetry: () => ref.invalidate(referableProvider),
+                ),
+                data: (records) => _formFields(context, records),
+              ),
+            ],
           ),
         ),
       ),
@@ -1443,72 +1621,74 @@ class _ComposerState extends ConsumerState<_ComposerSheet> {
         .apply(bodyColor: _sheetInk, displayColor: _sheetInk),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: zCard(context),
+      fillColor: zSoft(context),
       labelStyle: TextStyle(fontSize: 12, color: _sheetMuted),
       helperStyle: TextStyle(fontSize: 12, color: _sheetMuted),
-      contentPadding: const EdgeInsets.all(14),
+      contentPadding: const EdgeInsets.all(12),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: zLine(context)),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: zLine(context)),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: _sheetAccent),
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: _sheetAccent, width: 1.5),
       ),
     ),
   );
 
-  Widget _sheetHeader(BuildContext context) => Row(
-    children: [
-      Container(
-        width: 46,
-        height: 46,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: _sheetAccent,
-          borderRadius: BorderRadius.circular(13),
+  Widget _sheetHeader(BuildContext context) => ZBrandIdentityPanel(
+    child: Row(
+      children: [
+        Container(
+          width: 46,
+          height: 46,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: _sheetAccent,
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: const Icon(LucideIcons.send, size: 18, color: Colors.white),
         ),
-        child: const Icon(LucideIcons.send, size: 18, color: Colors.white),
-      ),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'New referral',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: _sheetInk,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'New referral',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: _sheetInk,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Filed to $_filedTo',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: _sheetMuted),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                'Filed to $_filedTo',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: _sheetMuted),
+              ),
+            ],
+          ),
         ),
-      ),
-      IconButton(
-        tooltip: 'Close',
-        onPressed: _busy ? null : () => Navigator.of(context).pop(),
-        icon: const Icon(LucideIcons.x, size: 20),
-        style: IconButton.styleFrom(
-          foregroundColor: _sheetMuted,
-          side: BorderSide(color: zLine(context)),
-          minimumSize: const Size(42, 42),
-          shape: const CircleBorder(),
+        IconButton(
+          tooltip: 'Close',
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          icon: const Icon(LucideIcons.x, size: 20),
+          style: IconButton.styleFrom(
+            foregroundColor: _sheetMuted,
+            side: BorderSide(color: zLine(context)),
+            minimumSize: const Size(42, 42),
+            shape: const CircleBorder(),
+          ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 
   Widget _formFields(BuildContext context, List<Map<String, dynamic>> records) {
@@ -1541,116 +1721,172 @@ class _ComposerState extends ConsumerState<_ComposerSheet> {
         !studentRecords.any((r) => r['id'] == _record!['id'])) {
       _record = null;
     }
+    Widget section(String title, Widget child) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: _sheetMuted,
+            letterSpacing: 0.6,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: zCard(context),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: zLine(context)),
+          ),
+          child: child,
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DropdownButtonFormField<String>(
-          initialValue: _studentKey,
-          decoration: const InputDecoration(labelText: 'Student'),
-          items: [
-            for (final e in students.entries)
-              DropdownMenuItem(
-                value: e.key,
-                child: Text(
-                  '${e.value['name']} · ${e.value['lrn']}',
-                  style: const TextStyle(fontSize: 13),
-                ),
-              ),
-          ],
-          onChanged: _busy
-              ? null
-              : (v) => setState(() {
-                  _studentKey = v;
-                  _record = null;
-                }),
-        ),
-        const SizedBox(height: 14),
-        DropdownButtonFormField<Map<String, dynamic>>(
-          initialValue: _record,
-          decoration: const InputDecoration(labelText: 'Anecdotal record'),
-          items: [
-            for (final r in studentRecords)
-              DropdownMenuItem(
-                value: r,
-                child: Text(
-                  '${r['observationDate'] ?? ''} · ${_humanize(r['category']?.toString())}',
-                  style: const TextStyle(fontSize: 13),
-                ),
-              ),
-          ],
-          onChanged: _studentKey == null || _busy
-              ? null
-              : (v) => setState(() => _record = v),
-        ),
-        if (_record != null &&
-            (_record!['excerpt']?.toString().isNotEmpty ?? false)) ...[
-          const SizedBox(height: 6),
-          Text(
-            (_record!['excerpt'] ?? '').toString(),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: _sheetMuted),
-          ),
-        ],
-        const SizedBox(height: 14),
-        SegTabs<String>(
-          values: const ['adm', 'other'],
-          labels: const ['ADM case', 'Other matters'],
-          selected: _kind,
-          onChanged: (v) {
-            if (_busy) return;
-            setState(() {
-              _kind = v;
-              _receiver = v == 'adm' ? 'adm:nurse' : 'other:guidance';
-            });
-          },
-        ),
-        const SizedBox(height: 14),
-        DropdownButtonFormField<String>(
-          initialValue: _receiver,
-          decoration: const InputDecoration(labelText: 'Received by'),
-          items: _kind == 'adm'
-              ? const [
-                  DropdownMenuItem(
-                    value: 'adm:nurse',
-                    child: Text('Nurse (ADM)', style: TextStyle(fontSize: 13)),
-                  ),
-                  DropdownMenuItem(
-                    value: 'adm:guidance',
-                    child: Text(
-                      'Guidance (ADM)',
-                      style: TextStyle(fontSize: 13),
+        section(
+          'STUDENT & RECORD',
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: _studentKey,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Student'),
+                items: [
+                  for (final e in students.entries)
+                    DropdownMenuItem(
+                      value: e.key,
+                      child: Text(
+                        '${e.value['name']} · ${e.value['lrn']}',
+                        style: const TextStyle(fontSize: 13),
+                      ),
                     ),
-                  ),
-                  DropdownMenuItem(
-                    value: 'adm:lrpc',
-                    child: Text('LRPC (ADM)', style: TextStyle(fontSize: 13)),
-                  ),
-                ]
-              : const [
-                  DropdownMenuItem(
-                    value: 'other:guidance',
-                    child: Text('Guidance', style: TextStyle(fontSize: 13)),
-                  ),
-                  DropdownMenuItem(
-                    value: 'other:nurse',
-                    child: Text('Nurse', style: TextStyle(fontSize: 13)),
-                  ),
                 ],
-          onChanged: _busy
-              ? null
-              : (v) => setState(() => _receiver = v ?? _receiver),
+                onChanged: _busy
+                    ? null
+                    : (v) => setState(() {
+                        _studentKey = v;
+                        _record = null;
+                      }),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<Map<String, dynamic>>(
+                initialValue: _record,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Anecdotal record',
+                ),
+                items: [
+                  for (final r in studentRecords)
+                    DropdownMenuItem(
+                      value: r,
+                      child: Text(
+                        '${r['observationDate'] ?? ''} · ${_humanize(r['category']?.toString())}',
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                ],
+                onChanged: _studentKey == null || _busy
+                    ? null
+                    : (v) => setState(() => _record = v),
+              ),
+              if (_record != null &&
+                  (_record!['excerpt']?.toString().isNotEmpty ?? false)) ...[
+                const SizedBox(height: 8),
+                Text(
+                  (_record!['excerpt'] ?? '').toString(),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: _sheetMuted),
+                ),
+              ],
+            ],
+          ),
         ),
-        const SizedBox(height: 14),
-        TextField(
-          controller: _reason,
-          enabled: !_busy,
-          decoration: const InputDecoration(labelText: 'Reason'),
-          maxLines: 3,
-          style: const TextStyle(fontSize: 13),
+        section(
+          'ROUTING',
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SegTabs<String>(
+                values: const ['adm', 'other'],
+                labels: const ['ADM case', 'Other matters'],
+                selected: _kind,
+                onChanged: (v) {
+                  if (_busy) return;
+                  setState(() {
+                    _kind = v;
+                    _receiver = v == 'adm' ? 'adm:nurse' : 'other:guidance';
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _receiver,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Received by'),
+                items: _kind == 'adm'
+                    ? const [
+                        DropdownMenuItem(
+                          value: 'adm:nurse',
+                          child: Text(
+                            'Nurse (ADM)',
+                            style: TextStyle(fontSize: 13),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'adm:guidance',
+                          child: Text(
+                            'Guidance (ADM)',
+                            style: TextStyle(fontSize: 13),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'adm:lrpc',
+                          child: Text(
+                            'LRPC (ADM)',
+                            style: TextStyle(fontSize: 13),
+                          ),
+                        ),
+                      ]
+                    : const [
+                        DropdownMenuItem(
+                          value: 'other:guidance',
+                          child: Text(
+                            'Guidance',
+                            style: TextStyle(fontSize: 13),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'other:nurse',
+                          child: Text('Nurse', style: TextStyle(fontSize: 13)),
+                        ),
+                      ],
+                onChanged: _busy
+                    ? null
+                    : (v) => setState(() => _receiver = v ?? _receiver),
+              ),
+            ],
+          ),
         ),
-        if (_error != null) ...[
-          const SizedBox(height: 10),
+        section(
+          'REASON',
+          TextField(
+            controller: _reason,
+            enabled: !_busy,
+            decoration: const InputDecoration(labelText: 'Reason'),
+            maxLines: 3,
+            style: const TextStyle(fontSize: 13),
+          ),
+        ),
+        if (_error != null)
           Semantics(
             liveRegion: true,
             child: Text(
@@ -1661,7 +1897,6 @@ class _ComposerState extends ConsumerState<_ComposerSheet> {
               ),
             ),
           ),
-        ],
         const SizedBox(height: 20),
         FilledButton(
           style: FilledButton.styleFrom(

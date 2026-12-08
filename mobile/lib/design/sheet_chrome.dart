@@ -73,22 +73,46 @@ Future<T?> showZDetailSheet<T>(
   required WidgetBuilder builder,
   double heightFactor = 0.5,
   ThemeData? theme,
+  bool avoidKeyboard = false,
+  bool isDismissible = true,
+  bool enableDrag = true,
+  Color? barrierColor,
 }) {
-  final height = MediaQuery.sizeOf(context).height * heightFactor;
+  final media = MediaQuery.of(context);
+  final height = media.size.height * heightFactor;
   final resolved = theme ?? Theme.of(context);
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
+    isDismissible: isDismissible,
+    enableDrag: enableDrag,
+    barrierColor: barrierColor,
     showDragHandle: false,
     backgroundColor: Colors.transparent,
     elevation: 0,
-    constraints: BoxConstraints(maxHeight: height),
-    builder: (sheetContext) => Theme(
-      data: resolved,
-      child: ZBrandedDetailSheet(
+    constraints: BoxConstraints(
+      // An input sheet is lifted above the keyboard, so the route has to allow
+      // the extra inset on top of the sheet's own height.
+      maxHeight: avoidKeyboard ? media.size.height : height,
+    ),
+    builder: (sheetContext) {
+      final sheet = ZBrandedDetailSheet(
         height: height,
         child: Builder(builder: builder),
-      ),
-    ),
+      );
+      return Theme(
+        data: resolved,
+        child: avoidKeyboard
+            ? AnimatedPadding(
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOut,
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+                ),
+                child: sheet,
+              )
+            : sheet,
+      );
+    },
   );
 }
