@@ -53,6 +53,7 @@ class _ParentOverviewState extends ConsumerState<ParentOverviewPage>
     ref.invalidate(parentChildrenProvider);
     ref.invalidate(parentLinkRequestsProvider);
     ref.invalidate(parentMeProvider);
+    ref.invalidate(learnerRiskLevelProvider);
     if (childId != null) {
       try {
         final pending = ref.refresh(parentHomeProvider(childId).future);
@@ -145,11 +146,22 @@ class _ParentOverviewState extends ConsumerState<ParentOverviewPage>
           (s) => query.isEmpty || s.subjectName.toLowerCase().contains(query),
         )
         .toList();
-    final sessions = home.upcomingSessions
-        .where(
-          (s) => query.isEmpty || s.sessionType.toLowerCase().contains(query),
-        )
-        .toList();
+
+    // Same gate as the student Overview: the risk lookup always evaluates the
+    // active term, so only surface it while the overview shows that same term
+    // (browsing history hides it).
+    final activeTermId = ref
+        .watch(portalTermsResultProvider)
+        .asData
+        ?.value
+        .activeTermId;
+    final riskLevel = ref
+        .watch(learnerRiskLevelProvider(home.learner.studentId))
+        .valueOrNull;
+    final showRisk =
+        riskLevel != null &&
+        activeTermId != null &&
+        home.term.id == activeTermId;
 
     final inProgress = home.grades.where((g) => !g.isFinal).length;
     final attention = <Widget>[
@@ -192,6 +204,10 @@ class _ParentOverviewState extends ConsumerState<ParentOverviewPage>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _welcome(home, parent),
+              if (showRisk) ...[
+                const SizedBox(height: 12),
+                PortalRiskBanner(level: riskLevel, guardian: true),
+              ],
               const SizedBox(height: 16),
               OverviewBoard(
                 icon: LucideIcons.bell,
@@ -243,24 +259,6 @@ class _ParentOverviewState extends ConsumerState<ParentOverviewPage>
                   ],
                   onOpen: (path) => context.go(path),
                 ),
-              ),
-              const SizedBox(height: 16),
-              OverviewBoard(
-                icon: LucideIcons.calendarCheck,
-                title: 'Upcoming sessions',
-                action: 'View all',
-                onAction: () => context.go('/parent/sessions'),
-                child: sessions.isEmpty
-                    ? const OverviewBoardNote('No upcoming sessions.')
-                    : Column(
-                        children: [
-                          for (final session in sessions)
-                            PortalSessionRow(
-                              session: session,
-                              onTap: () => context.go('/parent/sessions'),
-                            ),
-                        ],
-                      ),
               ),
             ],
           ),

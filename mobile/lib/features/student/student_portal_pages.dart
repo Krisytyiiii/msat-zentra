@@ -32,7 +32,7 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage>
     with PortalLiveDesk<StudentOverviewPage> {
   @override
   Future<void> refreshPortalDesks() async {
-    ref.invalidate(studentRiskLevelProvider);
+    ref.invalidate(learnerRiskLevelProvider);
     try {
       final pending = ref.refresh(studentHomeProvider.future);
       await pending;
@@ -92,7 +92,7 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage>
         ?.value
         .activeTermId;
     final riskLevel = ref
-        .watch(studentRiskLevelProvider(home.learner.studentId))
+        .watch(learnerRiskLevelProvider(home.learner.studentId))
         .valueOrNull;
     final showRisk =
         riskLevel != null &&
@@ -119,7 +119,7 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage>
               _welcome(home),
               if (showRisk) ...[
                 const SizedBox(height: 12),
-                _riskBanner(context, riskLevel),
+                PortalRiskBanner(level: riskLevel),
               ],
               const SizedBox(height: 16),
               OverviewBoard(
@@ -258,80 +258,6 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage>
           ],
         ),
       ],
-    );
-  }
-
-  Widget _riskBanner(BuildContext context, String level) {
-    final theme = Theme.of(context);
-    final colors = statusColors(riskTone(level), theme);
-    final normalized = level.toLowerCase();
-    final low = normalized == 'low';
-    final message = switch (normalized) {
-      'high' => 'You need extra support right now. Your adviser or guidance counselor can help.',
-      'moderate' => 'Some risk factors are flagged. Your adviser can help you get back on track.',
-      _ => 'No risk factors are flagged right now. Keep it up.',
-    };
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.foreground.withValues(alpha: 0.24)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.foreground.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              low ? LucideIcons.shieldCheck : LucideIcons.triangleAlert,
-              size: 20,
-              color: colors.foreground,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Risk level',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.4,
-                          color: zMutedInk(context),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    RiskBadge(level: level),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  message,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.4,
-                    color: zInk(context),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 

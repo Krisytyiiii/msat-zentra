@@ -134,10 +134,21 @@ String anecdotalError(DioException e, String fallback) {
   return userMessage(e, fallback: fallback);
 }
 
-Future<Map<String, dynamic>> fetchRecordDetail(WidgetRef ref, String id) async {
+/// [fresh] bypasses the read cache for one request while still storing the
+/// answer: the preview needs it after signing so the new signature state (and
+/// therefore the rendered form's cache key) is never shadowed by the pre-write
+/// detail payload.
+Future<Map<String, dynamic>> fetchRecordDetail(
+  WidgetRef ref,
+  String id, {
+  bool fresh = false,
+}) async {
   final api = ref.read(apiClientProvider);
   try {
-    final res = await api.dio.get('/api/anecdotal/$id/detail');
+    final res = await api.dio.get(
+      '/api/anecdotal/$id/detail',
+      options: fresh ? Options(headers: const {'x-zentra-fresh': '1'}) : null,
+    );
     return Map<String, dynamic>.from(res.data as Map);
   } on DioException catch (e) {
     api.throwApi(e);

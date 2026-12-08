@@ -132,11 +132,12 @@ final studentHomeProvider = FutureProvider.autoDispose<PortalHome>((ref) async {
 });
 
 /// The learner's live risk level — the same engine value the intervention
-/// desks show. `/api/risk/students/:id` already lets a student read their own
-/// row (`isSelf` in riskLookups.service), so the overview needs no new API.
-/// It is always computed for the server's active term; the page hides it while
+/// desks show. `/api/risk/students/:id` lets a student read their own row
+/// (`isSelf` in riskLookups.service) and a guardian read an approved linked
+/// child, so both Overview desks share this provider.
+/// It is always computed for the server's active term; the pages hide it while
 /// an older term is being browsed.
-final studentRiskLevelProvider = FutureProvider.autoDispose
+final learnerRiskLevelProvider = FutureProvider.autoDispose
     .family<String?, String>((ref, studentId) async {
       if (studentId.isEmpty) return null;
       final data = await _get(

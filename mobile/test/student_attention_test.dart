@@ -82,7 +82,7 @@ Widget wrapStudentHome(PortalHome home, {required Widget child}) =>
               PortalTermsResult(terms: [termFixture()], activeTermId: 'term-1'),
         ),
         studentHomeProvider.overrideWith((ref) async => home),
-        studentRiskLevelProvider.overrideWith((ref, studentId) async => null),
+        learnerRiskLevelProvider.overrideWith((ref, studentId) async => null),
       ],
       child: MaterialApp(home: child),
     );

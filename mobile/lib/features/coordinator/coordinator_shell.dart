@@ -263,12 +263,11 @@ class _CoordinatorShellState extends ConsumerState<CoordinatorShell>
                         titleSpacing: 0,
                         leadingWidth: 64,
                         flexibleSpace: ZHeaderBackdrop(dark: headerDark),
-                        leading: Builder(
-                          builder: (ctx) => Center(
-                            child: ZHeaderMenuButton(
-                              dark: headerDark,
-                              onPressed: () => Scaffold.of(ctx).openDrawer(),
-                            ),
+                        leading: const Center(
+                          child: ZLogo(
+                            key: ValueKey('coordinator-logo'),
+                            size: 34,
+                            radius: 9,
                           ),
                         ),
                         title: _searchField(context, spec),

@@ -620,6 +620,107 @@ class _CounterDivider extends StatelessWidget {
       const SizedBox(height: 30, child: VerticalDivider(width: 16));
 }
 
+/// The live risk-level banner shared by the student and parent Overview desks.
+///
+/// [level] comes from [learnerRiskLevelProvider]; [guardian] switches the copy
+/// from "you" to "your child" so the parent desk reads naturally.
+class PortalRiskBanner extends StatelessWidget {
+  const PortalRiskBanner({
+    super.key,
+    required this.level,
+    this.guardian = false,
+  });
+
+  final String level;
+  final bool guardian;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = statusColors(riskTone(level), theme);
+    final normalized = level.toLowerCase();
+    final low = normalized == 'low';
+    final message = guardian
+        ? switch (normalized) {
+            'high' =>
+              'Your child needs extra support right now. Their adviser or guidance counselor can help.',
+            'moderate' =>
+              'Some risk factors are flagged for your child. Their adviser can help them get back on track.',
+            _ =>
+              'No risk factors are flagged for your child right now. Keep it up.',
+          }
+        : switch (normalized) {
+            'high' =>
+              'You need extra support right now. Your adviser or guidance counselor can help.',
+            'moderate' =>
+              'Some risk factors are flagged. Your adviser can help you get back on track.',
+            _ => 'No risk factors are flagged right now. Keep it up.',
+          };
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.background,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.foreground.withValues(alpha: 0.24)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.foreground.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              low ? LucideIcons.shieldCheck : LucideIcons.triangleAlert,
+              size: 20,
+              color: colors.foreground,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Risk level',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.4,
+                          color: zMutedInk(context),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    RiskBadge(level: level),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  message,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: zInk(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class PortalSessionRow extends StatelessWidget {
   const PortalSessionRow({
     super.key,

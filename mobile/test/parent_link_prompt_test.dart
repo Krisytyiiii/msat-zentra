@@ -92,6 +92,77 @@ void main() {
     expect(find.text('Juan Dela Cruz'), findsOneWidget);
   });
 
+  testWidgets('overview shows the linked child risk level and no sessions card',
+      (tester) async {
+    final home = PortalHome.fromJson({
+      'learner': {
+        'studentId': 's1',
+        'name': 'Juan Dela Cruz',
+        'lrn': '136130990001',
+        'gradeLevel': 'G7',
+        'sectionName': 'Rizal',
+      },
+      'term': {
+        'id': 't1',
+        'termNumber': 1,
+        'schoolYearId': 'sy1',
+        'schoolYearName': 'SY 2026-2027',
+      },
+      'attendance': {'rate': 1, 'present': 0, 'absent': 0, 'late': 0, 'excused': 0, 'total': 0, 'hasMarks': false},
+      'moduleCounts': {'all': 0, 'submitted': 0, 'pending': 0, 'overdue': 0},
+      'upcomingSessions': [
+        {
+          'sessionId': 'c1',
+          'sourceTable': 'CounselingSession',
+          'track': 'GUIDANCE',
+          'sessionType': 'counseling',
+          'scheduledAt': '2026-12-10T01:00:00.000Z',
+          'venue': 'Guidance office',
+          'status': 'scheduled',
+        },
+      ],
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          selectedChildProvider.overrideWith((ref) => 's1'),
+          parentChildrenProvider.overrideWith((ref) async => <PortalChild>[]),
+          parentLinkRequestsProvider
+              .overrideWith((ref) async => <PortalLinkRequest>[]),
+          parentMeProvider.overrideWith(
+            (ref) async => PortalParent(name: 'Maria Dela Cruz'),
+          ),
+          parentHomeProvider.overrideWith((ref, childId) async => home),
+          portalTermsResultProvider.overrideWith(
+            (ref) async => PortalTermsResult(
+              terms: [
+                PortalTerm.fromJson({
+                  'id': 't1',
+                  'termNumber': 1,
+                  'schoolYearId': 'sy1',
+                  'schoolYearName': 'SY 2026-2027',
+                }),
+              ],
+              activeTermId: 't1',
+            ),
+          ),
+          learnerRiskLevelProvider.overrideWith((ref, studentId) async => 'High'),
+        ],
+        child: const MaterialApp(home: ParentOverviewPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Risk level'), findsOneWidget);
+    expect(find.text('High'), findsOneWidget);
+    expect(
+      find.textContaining('Your child needs extra support'),
+      findsOneWidget,
+    );
+    expect(find.text('Upcoming sessions'), findsNothing);
+  });
+
   testWidgets('pending requests show the approval state and can be cancelled',
       (tester) async {
     final request = PortalLinkRequest(

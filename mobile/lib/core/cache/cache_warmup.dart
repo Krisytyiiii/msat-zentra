@@ -135,6 +135,9 @@ class CacheWarmup {
             path: '/api/teacher/advisory/self-reflections',
             query: null,
           ));
+          // The Anecdotal desk is school-year scoped; saving it at login lets
+          // the list open after an app kill with no signal.
+          reads.add((path: '/api/anecdotal/mine', query: null));
         }
       }
 

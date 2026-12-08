@@ -158,11 +158,14 @@ final _policies = <(RegExp, CachePolicy)>[
   (RegExp(r'^/api/teacher/grade-flags/options$'), _detailDisk),
 
   // ---- Staff: anecdotal ---------------------------------------------------
+  // The desk is school-year scoped and read-only, so both the list and a
+  // record's detail stay on disk: an app kill must not blank the screen, and a
+  // record opened once must keep its rendered form.
   (RegExp(r'^/api/anecdotal/signature$'), _detailMemory),
   (RegExp(r'^/api/anecdotal/folders$'), _detailDisk),
   (RegExp(r'^/api/anecdotal/referable$'), _detailMemory),
-  (RegExp(r'^/api/anecdotal/mine$'), _detailMemory),
-  (RegExp(r'^/api/anecdotal/[^/]+/detail$'), _detailMemory),
+  (RegExp(r'^/api/anecdotal/mine$'), _liveDisk),
+  (RegExp(r'^/api/anecdotal/[^/]+/detail$'), _interactiveDisk),
 
   // ---- Staff: referrals / attendance -------------------------------------
   (RegExp(r'^/api/referrals/mine$'), _liveDisk),

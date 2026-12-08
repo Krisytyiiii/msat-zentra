@@ -15,6 +15,7 @@ import '../../core/session.dart';
 import '../../design/overview_theme.dart';
 import '../../design/screen_search.dart';
 import '../../design/tokens.dart';
+import '../../shared/user_messages.dart';
 import '../../shared/widgets.dart';
 import 'anecdotal_data.dart';
 import 'record_preview_page.dart';
@@ -161,7 +162,9 @@ class _State extends ConsumerState<AnecdotalRepoPage> {
             error: (e, _) => SliverFillRemaining(
               hasScrollBody: false,
               child: ErrorView(
-                message: e,
+                // A repaint after an app kill has no memory payload to fall
+                // back to; say so instead of a bare network error.
+                message: isOfflineError(e) ? offlineUnsavedMessage : e,
                 onRetry: () => ref.invalidate(anecdotalMineProvider),
               ),
             ),

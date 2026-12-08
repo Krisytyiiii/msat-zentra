@@ -17,7 +17,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../shared/models.dart';
 import '../../shared/pdf_download.dart';
 import '../../shared/widgets.dart';
 import '../../design/adviser_navigation.dart';
@@ -48,6 +47,7 @@ class _PreviewState extends ConsumerState<RecordPreviewPage> {
   String? _error;
   bool _busy = true;
   bool _exportingPdf = false;
+  bool _savedCopy = false;
 
   @override
   void initState() {
@@ -136,25 +136,61 @@ class _PreviewState extends ConsumerState<RecordPreviewPage> {
     return File('${cache.path}/$key');
   }
 
-  Future<void> _load() async {
+  /// The newest rendered form saved for this record. A form the teacher has
+  /// already opened stays readable offline even when the metadata read cannot
+  /// reach the server (an app kill can drop that cache entry while the PDF on
+  /// disk survives).
+  Future<Uint8List?> _savedPdfBytes() async {
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final cache = Directory('${dir.path}/ocform01_pdfs');
+      if (!await cache.exists()) return null;
+      final prefix = 'OCForm-01_v${_formVersion}_${widget.record.id}_';
+      final files = cache
+          .listSync()
+          .whereType<File>()
+          .where(
+            (file) =>
+                file.path.endsWith('.pdf') &&
+                file.uri.pathSegments.last.startsWith(prefix),
+          )
+          .toList();
+      if (files.isEmpty) return null;
+      files.sort((a, b) {
+        final aAt = a.statSync().modified;
+        final bAt = b.statSync().modified;
+        return bAt.compareTo(aAt);
+      });
+      return await files.first.readAsBytes();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _load({bool fresh = false}) async {
     setState(() {
       _detail = null;
       _pdfBytes = null;
       _error = null;
+      _savedCopy = false;
       _busy = true;
       _viewerReady = false;
       _pageNumber = 1;
     });
     try {
-      final detail = await fetchRecordDetail(ref, widget.record.id);
+      final detail = await fetchRecordDetail(
+        ref,
+        widget.record.id,
+        fresh: fresh,
+      );
       final key = _cacheKey(detail);
       final cached = await _cacheFile(key);
       Uint8List bytes;
       if (await cached.exists()) {
         bytes = await cached.readAsBytes();
       } else {
-        final fresh = await downloadRecordPdf(ref, widget.record.id);
-        bytes = Uint8List.fromList(fresh);
+        final freshBytes = await downloadRecordPdf(ref, widget.record.id);
+        bytes = Uint8List.fromList(freshBytes);
         await cached.writeAsBytes(bytes, flush: true);
       }
       if (!mounted) return;
@@ -163,30 +199,32 @@ class _PreviewState extends ConsumerState<RecordPreviewPage> {
         _pdfBytes = bytes;
         _busy = false;
       });
-    } on DioException catch (e) {
-      if (mounted) {
+    } catch (e) {
+      // Offline with the metadata cache gone: fall back to the last rendered
+      // form instead of failing a record the teacher already opened.
+      final saved = isOfflineError(e) ? await _savedPdfBytes() : null;
+      if (!mounted) return;
+      if (saved != null) {
         setState(() {
-          _error = anecdotalError(
-            e,
-            'The official form could not be loaded. Check your connection and try again.',
-          );
+          _pdfBytes = saved;
+          _savedCopy = true;
           _busy = false;
         });
+        return;
       }
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = userMessage(e);
-          _busy = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _error = 'The official form could not be loaded. Please try again.';
-          _busy = false;
-        });
-      }
+      setState(() {
+        _error = e is DioException
+            ? anecdotalError(
+                e,
+                'The official form could not be loaded. Check your connection and try again.',
+              )
+            : userMessage(
+                e,
+                fallback:
+                    'The official form could not be loaded. Please try again.',
+              );
+        _busy = false;
+      });
     }
   }
 
@@ -288,14 +326,13 @@ class _PreviewState extends ConsumerState<RecordPreviewPage> {
         ),
       ),
     );
-    if (changed == true && mounted) await _load();
+    if (changed == true && mounted) await _load(fresh: true);
   }
 
   @override
   Widget build(BuildContext context) {
     final sig = _detail == null ? null : recordSignatureOf(_detail!);
-    final loaded =
-        !_busy && _error == null && _detail != null && _pdfBytes != null;
+    final loaded = !_busy && _error == null && _pdfBytes != null;
     final hasPdf = _pdfBytes != null;
     return Scaffold(
       appBar: zDetailAppBar(
@@ -359,7 +396,8 @@ class _PreviewState extends ConsumerState<RecordPreviewPage> {
           const SizedBox(width: 4),
         ],
       ),
-      bottomNavigationBar: loaded && _detail!['canSign'] == true
+      bottomNavigationBar:
+          loaded && _detail != null && _detail!['canSign'] == true
           ? PreviewActionBar(
               canSign: true,
               signed: sig != null,
@@ -390,6 +428,26 @@ class _PreviewState extends ConsumerState<RecordPreviewPage> {
                         params: _params!,
                       ),
                     ),
+                    if (_savedCopy)
+                      Positioned(
+                        top: 12,
+                        left: 12,
+                        right: 12,
+                        child: SafeArea(
+                          bottom: false,
+                          child: Center(
+                            child: Chip(
+                              avatar: const Icon(
+                                Icons.wifi_off_rounded,
+                                size: 14,
+                              ),
+                              label: const Text(
+                                'Saved copy · couldn’t refresh',
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     if (_viewerReady)
                       Positioned(
                         left: 12,

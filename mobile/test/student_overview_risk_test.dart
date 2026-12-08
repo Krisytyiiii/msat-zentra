@@ -53,7 +53,7 @@ Widget overview({
           PortalTermsResult(terms: [termFixture()], activeTermId: activeTermId),
     ),
     studentHomeProvider.overrideWith((ref) async => homeFixture()),
-    studentRiskLevelProvider.overrideWith((ref, studentId) async => riskLevel),
+    learnerRiskLevelProvider.overrideWith((ref, studentId) async => riskLevel),
   ],
   child: const MaterialApp(home: StudentOverviewPage()),
 );

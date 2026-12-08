@@ -661,9 +661,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('student files screen keeps the dedicated name', (
-    tester,
-  ) async {
+  testWidgets('student files screen keeps the dedicated name', (tester) async {
     final api = CoordinatorApi();
     await mount(
       tester,
@@ -862,11 +860,17 @@ void main() {
 
     // Signed / closed / past certification never book.
     expect(row(approvedBy: 'Principal').bookable, isFalse);
-    expect(row(approvedBy: 'Principal').bookBlockedReason, contains('principal'));
+    expect(
+      row(approvedBy: 'Principal').bookBlockedReason,
+      contains('principal'),
+    );
     expect(row(status: 'dismissed').bookable, isFalse);
     expect(row(status: 'dismissed').bookBlockedReason, contains('cancelled'));
     expect(row(stage: 'certification').bookable, isFalse);
-    expect(row(stage: 'certification').bookBlockedReason, contains('before certification'));
+    expect(
+      row(stage: 'certification').bookBlockedReason,
+      contains('before certification'),
+    );
 
     // The case file uses the same stage list.
     AdmCaseDetail detail(String stage) =>
@@ -901,129 +905,132 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('issue device form validates fields and saves in the background', (
-    tester,
-  ) async {
-    final api = CoordinatorApi();
-    addTearDown(api.dio.close);
-    final repo = CoordinatorRepository(api);
-    addTearDown(repo.dispose);
-    final row = AdmCaseRow.fromJson(listRow());
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          apiClientProvider.overrideWithValue(api),
-          authProvider.overrideWith((_) => CoordinatorAuth(api)),
-          coordinatorRepositoryProvider.overrideWithValue(repo),
-        ],
-        child: MaterialApp(
-          theme: zWorkspaceTheme(),
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        CoordinatorIssueDeviceForm(row: row, repository: repo),
+  testWidgets(
+    'issue device form validates fields and saves in the background',
+    (tester) async {
+      final api = CoordinatorApi();
+      addTearDown(api.dio.close);
+      final repo = CoordinatorRepository(api);
+      addTearDown(repo.dispose);
+      final row = AdmCaseRow.fromJson(listRow());
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            apiClientProvider.overrideWithValue(api),
+            authProvider.overrideWith((_) => CoordinatorAuth(api)),
+            coordinatorRepositoryProvider.overrideWithValue(repo),
+          ],
+          child: MaterialApp(
+            theme: zWorkspaceTheme(),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => CoordinatorIssueDeviceForm(
+                        row: row,
+                        repository: repo,
+                      ),
+                    ),
                   ),
+                  child: const Text('Open'),
                 ),
-                child: const Text('Open'),
               ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('Open'));
-    await settle(tester);
-    expect(find.text('Device details'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Issue device'));
-    await settle(tester);
-    expect(find.text('Enter the device type.'), findsOneWidget);
-    expect(find.text('Enter the serial number.'), findsOneWidget);
-    expect(api.writes, isEmpty);
-    await tester.enterText(
-      find.byKey(const ValueKey('issue-device-type')),
-      'Learning tablet · 10.1" Android 14, 64GB',
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('issue-device-serial')),
-      'SN-1',
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('issue-device-notes')),
-      'Good',
-    );
-    await tester.tap(find.widgetWithText(FilledButton, 'Issue device'));
-    await settle(tester);
-    // The form closes at once; the queue owns the write.
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byType(CoordinatorIssueDeviceForm), findsNothing);
-    expect(api.writes.single.path, '/api/adm/devices/issue');
-    expect(api.writes.single.data, {
-      'admLearnerProfileId': 'profile-1',
-      'deviceType': 'Learning tablet · 10.1" Android 14, 64GB',
-      'deviceSerial': 'SN-1',
-      'conditionNotes': 'Good',
-    });
-    final tasks = ProviderScope.containerOf(
-      tester.element(find.text('Open')),
-    ).read(saveTasksProvider);
-    expect(tasks.tasks.single.status, SaveTaskStatus.done);
-    expect(tasks.tasks.single.message, 'Device issued');
-  });
+      );
+      await tester.tap(find.text('Open'));
+      await settle(tester);
+      expect(find.text('Device details'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Issue device'));
+      await settle(tester);
+      expect(find.text('Enter the device type.'), findsOneWidget);
+      expect(find.text('Enter the serial number.'), findsOneWidget);
+      expect(api.writes, isEmpty);
+      await tester.enterText(
+        find.byKey(const ValueKey('issue-device-type')),
+        'Learning tablet · 10.1" Android 14, 64GB',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('issue-device-serial')),
+        'SN-1',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('issue-device-notes')),
+        'Good',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Issue device'));
+      await settle(tester);
+      // The form closes at once; the queue owns the write.
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(CoordinatorIssueDeviceForm), findsNothing);
+      expect(api.writes.single.path, '/api/adm/devices/issue');
+      expect(api.writes.single.data, {
+        'admLearnerProfileId': 'profile-1',
+        'deviceType': 'Learning tablet · 10.1" Android 14, 64GB',
+        'deviceSerial': 'SN-1',
+        'conditionNotes': 'Good',
+      });
+      final tasks = ProviderScope.containerOf(tester.element(find.text('Open')))
+          .read(saveTasksProvider);
+      expect(tasks.tasks.single.status, SaveTaskStatus.done);
+      expect(tasks.tasks.single.message, 'Device issued');
+    },
+  );
 
-  testWidgets('coordinator notifications match the adviser inbox and mark all read', (
-    tester,
-  ) async {
-    final api = CoordinatorApi();
-    addTearDown(api.dio.close);
-    final repo = CoordinatorRepository(api);
-    addTearDown(repo.dispose);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          apiClientProvider.overrideWithValue(api),
-          authProvider.overrideWith((_) => CoordinatorAuth(api)),
-          coordinatorRepositoryProvider.overrideWithValue(repo),
-          coordinatorInboxProvider.overrideWith(
-            (ref) async => const [
-              ZNotification(
-                id: 'n1',
-                type: 'device_issued',
-                message: 'A learning device was issued.',
-                isRead: false,
-                createdAt: '2026-11-24T08:00:00Z',
-              ),
-              ZNotification(
-                id: 'n2',
-                type: 'announcement',
-                message: 'Reminder for the desk.',
-                isRead: true,
-                createdAt: '2026-11-23T08:00:00Z',
-              ),
-            ],
+  testWidgets(
+    'coordinator notifications match the adviser inbox and mark all read',
+    (tester) async {
+      final api = CoordinatorApi();
+      addTearDown(api.dio.close);
+      final repo = CoordinatorRepository(api);
+      addTearDown(repo.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            apiClientProvider.overrideWithValue(api),
+            authProvider.overrideWith((_) => CoordinatorAuth(api)),
+            coordinatorRepositoryProvider.overrideWithValue(repo),
+            coordinatorInboxProvider.overrideWith(
+              (ref) async => const [
+                ZNotification(
+                  id: 'n1',
+                  type: 'device_issued',
+                  message: 'A learning device was issued.',
+                  isRead: false,
+                  createdAt: '2026-11-24T08:00:00Z',
+                ),
+                ZNotification(
+                  id: 'n2',
+                  type: 'announcement',
+                  message: 'Reminder for the desk.',
+                  isRead: true,
+                  createdAt: '2026-11-23T08:00:00Z',
+                ),
+              ],
+            ),
+          ],
+          child: MaterialApp(
+            theme: zWorkspaceTheme(),
+            home: const CoordinatorNotificationsPage(),
           ),
-        ],
-        child: MaterialApp(
-          theme: zWorkspaceTheme(),
-          home: const CoordinatorNotificationsPage(),
         ),
-      ),
-    );
-    await settle(tester);
-    expect(find.text('Notifications'), findsOneWidget);
-    expect(find.text('Device issued'), findsOneWidget);
-    expect(find.text('A learning device was issued.'), findsOneWidget);
-    expect(find.text('Reminder for the desk.'), findsOneWidget);
-    expect(find.byType(RefreshIndicator), findsOneWidget);
-    await tester.tap(find.byTooltip('Actions'));
-    await settle(tester);
-    await tester.tap(find.text('Mark all read'));
-    await settle(tester);
-    expect(api.writes.single.path, '/api/notifications/read-all');
-  });
+      );
+      await settle(tester);
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.text('Device issued'), findsOneWidget);
+      expect(find.text('A learning device was issued.'), findsOneWidget);
+      expect(find.text('Reminder for the desk.'), findsOneWidget);
+      expect(find.byType(RefreshIndicator), findsOneWidget);
+      await tester.tap(find.byTooltip('Actions'));
+      await settle(tester);
+      await tester.tap(find.text('Mark all read'));
+      await settle(tester);
+      expect(api.writes.single.path, '/api/notifications/read-all');
+    },
+  );
 
   testWidgets('files counters follow the merged cohort lanes', (tester) async {
     final api = CoordinatorApi()
@@ -1209,10 +1216,7 @@ void main() {
     expect(find.text('Open'), findsOneWidget);
 
     expect(api.writes.single.path, '/api/adm/profile-1/meetings');
-    expect(
-      (api.writes.single.data as Map).containsKey('inviteeIds'),
-      isFalse,
-    );
+    expect((api.writes.single.data as Map).containsKey('inviteeIds'), isFalse);
     final container = ProviderScope.containerOf(
       tester.element(find.text('Open')),
     );
@@ -1323,10 +1327,7 @@ void main() {
       find.byKey(const ValueKey('coordinator-case-book-blocked')),
       findsOneWidget,
     );
-    expect(
-      find.textContaining('consultation review'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('consultation review'), findsOneWidget);
   });
 
   testWidgets('rescheduling its own meeting is not blocked as a duplicate', (
@@ -1428,35 +1429,44 @@ void main() {
     expect(result.message, 'Device was already returned');
   });
 
-  test('meeting saves reuse the existing book and reschedule endpoints', () async {
-    final api = CoordinatorApi();
-    addTearDown(api.dio.close);
-    final repo = CoordinatorRepository(api);
-    addTearDown(repo.dispose);
-    final detail = AdmCaseDetail.fromJson(caseJson());
+  test(
+    'meeting saves reuse the existing book and reschedule endpoints',
+    () async {
+      final api = CoordinatorApi();
+      addTearDown(api.dio.close);
+      final repo = CoordinatorRepository(api);
+      addTearDown(repo.dispose);
+      final detail = AdmCaseDetail.fromJson(caseJson());
 
-    final booked = await runCoordinatorMeetingSave(
-      repository: repo,
-      request: CoordinatorMeetingSaveRequest(
-        detail: detail,
-        body: {'meetingDatetime': '2026-12-02T01:00:00.000Z', 'venue': 'school'},
-      ),
-    );
-    expect(booked.saved, 1);
-    expect(booked.message, 'Parent meeting booked');
-    expect(api.writes.single.path, '/api/adm/profile-1/meetings');
+      final booked = await runCoordinatorMeetingSave(
+        repository: repo,
+        request: CoordinatorMeetingSaveRequest(
+          detail: detail,
+          body: {
+            'meetingDatetime': '2026-12-02T01:00:00.000Z',
+            'venue': 'school',
+          },
+        ),
+      );
+      expect(booked.saved, 1);
+      expect(booked.message, 'Parent meeting booked');
+      expect(api.writes.single.path, '/api/adm/profile-1/meetings');
 
-    final moved = await runCoordinatorMeetingSave(
-      repository: repo,
-      request: CoordinatorMeetingSaveRequest(
-        detail: detail,
-        meetingId: 'meeting-1',
-        body: {'meetingDatetime': '2026-12-03T01:00:00.000Z', 'venue': 'home'},
-      ),
-    );
-    expect(moved.message, 'Meeting rescheduled');
-    expect(api.writes.last.path, '/api/adm/meetings/meeting-1/reschedule');
-  });
+      final moved = await runCoordinatorMeetingSave(
+        repository: repo,
+        request: CoordinatorMeetingSaveRequest(
+          detail: detail,
+          meetingId: 'meeting-1',
+          body: {
+            'meetingDatetime': '2026-12-03T01:00:00.000Z',
+            'venue': 'home',
+          },
+        ),
+      );
+      expect(moved.message, 'Meeting rescheduled');
+      expect(api.writes.last.path, '/api/adm/meetings/meeting-1/reschedule');
+    },
+  );
 
   testWidgets('the coordinator shell hosts the save pill', (tester) async {
     final api = CoordinatorApi();
@@ -1474,14 +1484,19 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(CoordinatorShell)),
     );
-    container.read(saveTasksProvider).submit(
-      title: 'Parent meeting · Mira Learner',
-      subtitle: 'Dec 2, 2026 · In school',
-      action: () async {
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-        return const SaveTaskResult(saved: 1, message: 'Parent meeting booked');
-      },
-    );
+    container
+        .read(saveTasksProvider)
+        .submit(
+          title: 'Parent meeting · Mira Learner',
+          subtitle: 'Dec 2, 2026 · In school',
+          action: () async {
+            await Future<void>.delayed(const Duration(milliseconds: 200));
+            return const SaveTaskResult(
+              saved: 1,
+              message: 'Parent meeting booked',
+            );
+          },
+        );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(SaveTaskPanel), findsOneWidget);
@@ -1583,16 +1598,14 @@ void main() {
       expect(find.text(destination.label), findsWidgets);
     }
     // The desk follows the app appearance: dark when the app is dark.
-    final shellTheme = Theme.of(
-      tester.element(find.byType(Scaffold).first),
-    );
+    final shellTheme = Theme.of(tester.element(find.byType(Scaffold).first));
     expect(shellTheme.brightness, Brightness.dark);
     expect(shellTheme.scaffoldBackgroundColor, const Color(0xFF050807));
     // Settings moved into the account panel, not the bottom bar.
     expect(find.text('Settings'), findsNothing);
-    // The coordinator header uses the shared branded menu button.
-    expect(find.byTooltip('Menu'), findsOneWidget);
-    expect(find.byKey(const ValueKey('coordinator-logo')), findsNothing);
+    // The coordinator header shows the Zentra mark instead of a menu button.
+    expect(find.byTooltip('Menu'), findsNothing);
+    expect(find.byKey(const ValueKey('coordinator-logo')), findsOneWidget);
     tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
     await settle(tester);
     expect(find.text('ADM workspace'), findsOneWidget);
@@ -1612,9 +1625,7 @@ void main() {
       ),
       theme: zLightTheme(),
     );
-    final shellTheme = Theme.of(
-      tester.element(find.byType(Scaffold).first),
-    );
+    final shellTheme = Theme.of(tester.element(find.byType(Scaffold).first));
     expect(shellTheme.brightness, Brightness.light);
     expect(shellTheme.scaffoldBackgroundColor, Colors.white);
     expect(tester.takeException(), isNull);
