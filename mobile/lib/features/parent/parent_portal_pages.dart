@@ -54,9 +54,9 @@ class _ParentOverviewState extends ConsumerState<ParentOverviewPage>
     ref.invalidate(parentLinkRequestsProvider);
     ref.invalidate(parentMeProvider);
     if (childId != null) {
-      ref.invalidate(parentHomeProvider(childId));
       try {
-        await ref.read(parentHomeProvider(childId).future);
+        final pending = ref.refresh(parentHomeProvider(childId).future);
+        await pending;
       } catch (_) {}
     }
   }
@@ -134,7 +134,7 @@ class _ParentOverviewState extends ConsumerState<ParentOverviewPage>
   }
 
   Widget _body(BuildContext context, PortalHome home) {
-    final parent = ref.watch(parentMeProvider).asData?.value;
+    final parent = ref.watch(parentMeProvider).valueOrNull;
     final query = (ScreenSearchScope.maybeOf(context)?.query ?? '')
         .trim()
         .toLowerCase();
@@ -408,9 +408,9 @@ class _ParentGradesState extends ConsumerState<ParentGradesPage>
   Future<void> refreshPortalDesks() async {
     final selectedChildId = ref.read(selectedChildProvider);
     if (selectedChildId == null) return;
-    ref.invalidate(parentGradesProvider(selectedChildId));
     try {
-      await ref.read(parentGradesProvider(selectedChildId).future);
+      final pending = ref.refresh(parentGradesProvider(selectedChildId).future);
+      await pending;
     } catch (_) {}
   }
 
@@ -685,12 +685,14 @@ class _ParentAttendanceState extends ConsumerState<ParentAttendancePage>
   Future<void> refreshPortalDesks() async {
     final selectedChildId = ref.read(selectedChildProvider);
     if (selectedChildId == null) return;
-    ref.invalidate(parentAttendanceProvider(selectedChildId));
     ref.invalidate(parentScheduleProvider(selectedChildId));
     ref.invalidate(parentSubjectAttendanceProvider);
     ref.invalidate(parentSubjectAttendanceViewProvider);
     try {
-      await ref.read(parentAttendanceProvider(selectedChildId).future);
+      final pending = ref.refresh(
+        parentAttendanceProvider(selectedChildId).future,
+      );
+      await pending;
     } catch (_) {}
   }
 
@@ -1027,9 +1029,11 @@ class _ParentScheduleState extends ConsumerState<ParentSchedulePage>
     if (selectedChildId == null) return;
     // A no-class declaration changes this payload; the fresh burst asks the
     // server instead of replaying the saved schedule.
-    ref.invalidate(parentScheduleProvider(selectedChildId));
     try {
-      await ref.read(parentScheduleProvider(selectedChildId).future);
+      final pending = ref.refresh(
+        parentScheduleProvider(selectedChildId).future,
+      );
+      await pending;
     } catch (_) {}
   }
 
@@ -1128,7 +1132,7 @@ class _ParentScheduleState extends ConsumerState<ParentSchedulePage>
     required bool compact,
   }) {
     final term = portalScopeTerm(ref);
-    final sectionName = scheduleAsync.asData?.value?.sectionName;
+    final sectionName = scheduleAsync.valueOrNull?.sectionName;
     final childId = ref.watch(selectedChildProvider);
     final child = ref
         .watch(parentChildrenProvider)
@@ -1367,9 +1371,11 @@ class _ParentModulesState extends ConsumerState<ParentModulesPage>
   Future<void> refreshPortalDesks() async {
     final selectedChildId = ref.read(selectedChildProvider);
     if (selectedChildId == null) return;
-    ref.invalidate(parentModulesProvider(selectedChildId));
     try {
-      await ref.read(parentModulesProvider(selectedChildId).future);
+      final pending = ref.refresh(
+        parentModulesProvider(selectedChildId).future,
+      );
+      await pending;
     } catch (_) {}
   }
 
@@ -1623,9 +1629,11 @@ class _ParentSessionsState extends ConsumerState<ParentSessionsPage>
   Future<void> refreshPortalDesks() async {
     final selectedChildId = ref.read(selectedChildProvider);
     if (selectedChildId == null) return;
-    ref.invalidate(parentSessionsProvider(selectedChildId));
     try {
-      await ref.read(parentSessionsProvider(selectedChildId).future);
+      final pending = ref.refresh(
+        parentSessionsProvider(selectedChildId).future,
+      );
+      await pending;
     } catch (_) {}
   }
 

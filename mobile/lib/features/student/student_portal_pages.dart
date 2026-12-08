@@ -32,10 +32,10 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage>
     with PortalLiveDesk<StudentOverviewPage> {
   @override
   Future<void> refreshPortalDesks() async {
-    ref.invalidate(studentHomeProvider);
     ref.invalidate(studentRiskLevelProvider);
     try {
-      await ref.read(studentHomeProvider.future);
+      final pending = ref.refresh(studentHomeProvider.future);
+      await pending;
     } catch (_) {}
   }
 
@@ -93,8 +93,7 @@ class _StudentOverviewState extends ConsumerState<StudentOverviewPage>
         .activeTermId;
     final riskLevel = ref
         .watch(studentRiskLevelProvider(home.learner.studentId))
-        .asData
-        ?.value;
+        .valueOrNull;
     final showRisk =
         riskLevel != null &&
         activeTermId != null &&
@@ -398,9 +397,9 @@ class _StudentGradesState extends ConsumerState<StudentGradesPage>
 
   @override
   Future<void> refreshPortalDesks() async {
-    ref.invalidate(studentGradesProvider);
     try {
-      await ref.read(studentGradesProvider.future);
+      final pending = ref.refresh(studentGradesProvider.future);
+      await pending;
     } catch (_) {}
   }
 
@@ -638,12 +637,12 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendancePage>
 
   @override
   Future<void> refreshPortalDesks() async {
-    ref.invalidate(studentAttendanceProvider);
     ref.invalidate(studentScheduleProvider);
     ref.invalidate(studentSubjectAttendanceProvider);
     ref.invalidate(studentSubjectAttendanceViewProvider);
     try {
-      await ref.read(studentAttendanceProvider.future);
+      final pending = ref.refresh(studentAttendanceProvider.future);
+      await pending;
     } catch (_) {}
   }
 
@@ -941,9 +940,9 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage>
   Future<void> refreshPortalDesks() async {
     // A no-class declaration changes this payload; the fresh burst asks the
     // server instead of replaying the saved schedule.
-    ref.invalidate(studentScheduleProvider);
     try {
-      await ref.read(studentScheduleProvider.future);
+      final pending = ref.refresh(studentScheduleProvider.future);
+      await pending;
     } catch (_) {}
   }
 
@@ -1019,7 +1018,7 @@ class _StudentScheduleState extends ConsumerState<StudentSchedulePage>
   }) {
     final term = portalScopeTerm(ref);
     final learner = ref.watch(studentMeProvider).asData?.value;
-    final sectionName = scheduleAsync.asData?.value.sectionName;
+    final sectionName = scheduleAsync.valueOrNull?.sectionName;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1257,7 +1256,8 @@ class _StudentModulesState extends ConsumerState<StudentModulesPage>
   Future<void> refreshPortalDesks() async {
     ref.invalidate(studentModulesProvider);
     try {
-      await ref.read(studentModulesProvider(widget.kind).future);
+      final pending = ref.refresh(studentModulesProvider(widget.kind).future);
+      await pending;
     } catch (_) {}
   }
 
@@ -1596,9 +1596,9 @@ class _StudentSessionsState extends ConsumerState<StudentSessionsPage>
 
   @override
   Future<void> refreshPortalDesks() async {
-    ref.invalidate(studentSessionsProvider);
     try {
-      await ref.read(studentSessionsProvider.future);
+      final pending = ref.refresh(studentSessionsProvider.future);
+      await pending;
     } catch (_) {}
   }
 

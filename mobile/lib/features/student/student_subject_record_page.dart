@@ -81,6 +81,14 @@ class _StudentSubjectRecordState
 
   bool get _isParent => widget.childId != null;
 
+  @override
+  void initState() {
+    super.initState();
+    // Open from the saved record: a pull-to-refresh on the list just before
+    // must not turn this detail into a network wait.
+    clearPortalFresh();
+  }
+
   ({String childId, String subjectId})? get _parentKey => _isParent
       ? (childId: widget.childId!, subjectId: widget.subjectId)
       : null;
@@ -116,7 +124,10 @@ class _StudentSubjectRecordState
     _invalidate();
     try {
       await _future();
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      clearPortalFresh();
+    }
   }
 
   @override

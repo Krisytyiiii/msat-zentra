@@ -50,7 +50,14 @@ Map<String, dynamic> _termQuery(Ref ref) {
 DateTime? _freshUntil;
 
 void markPortalFresh() {
-  _freshUntil = DateTime.now().add(const Duration(seconds: 5));
+  _freshUntil = DateTime.now().add(const Duration(seconds: 2));
+}
+
+/// Ends the bypass window early: a desk opened after a refresh gets the saved
+/// copy instantly instead of inheriting the previous screen's fresh burst
+/// (which made every navigation wait on the network).
+void clearPortalFresh() {
+  _freshUntil = null;
 }
 
 bool get _freshBurst => _freshUntil?.isAfter(DateTime.now()) ?? false;

@@ -8,8 +8,10 @@ import '../../services/portal_service.dart';
 /// Live-desk plumbing shared by the student and parent portal screens.
 ///
 /// Mirrors the adviser desks: a visible-only poll, a refresh when the app
-/// returns to the foreground, a refresh shortly after the desk is opened, and
-/// an in-flight guard so a slow poll cannot stack on pull-to-refresh.
+/// returns to the foreground, and an in-flight guard so a slow poll cannot
+/// stack on pull-to-refresh. Opening a desk does *not* refetch — it paints the
+/// saved copy and lets the poll (or the user) ask for fresh data, so in-app
+/// navigation stays instant.
 ///
 /// The mixer implements [refreshPortalDesks]; [refreshPortalNow] also switches
 /// on the short fresh burst so the refetch asks the server instead of
@@ -34,17 +36,23 @@ mixin PortalLiveDesk<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       ModalRoute.of(context)?.isCurrent == true &&
       TickerMode.valuesOf(context).enabled;
 
-  /// Pull-to-refresh, the poll and the resume/entry hooks all funnel here.
+  /// Pull-to-refresh, the poll and the resume hooks all funnel here. The burst
+  /// is closed when the flight settles so the next screen reads its saved copy
+  /// instead of waiting on the network.
   Future<void> refreshPortalNow() {
     markPortalFresh();
-    return _portalFlight ??= refreshPortalDesks().whenComplete(
-      () => _portalFlight = null,
-    );
+    return _portalFlight ??= refreshPortalDesks().whenComplete(() {
+      clearPortalFresh();
+      _portalFlight = null;
+    });
   }
 
   @override
   void initState() {
     super.initState();
+    // A desk that mounts after a refresh on another screen should paint from
+    // the cache, not inherit that screen's fresh burst.
+    clearPortalFresh();
     _portalLifecycle = AppLifecycleListener(
       onResume: () {
         if (_portalVisible) unawaited(refreshPortalNow().catchError((_) {}));
@@ -52,9 +60,6 @@ mixin PortalLiveDesk<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     );
     _portalTimer = Timer.periodic(portalPollInterval, (_) {
       if (_portalVisible) unawaited(refreshPortalNow().catchError((_) {}));
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(refreshPortalNow().catchError((_) {}));
     });
   }
 

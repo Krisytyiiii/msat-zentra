@@ -31,9 +31,9 @@ class _StudentSelfReflectionPageState
 
   @override
   Future<void> refreshPortalDesks() async {
-    ref.invalidate(studentSelfReflectionsProvider);
     try {
-      await ref.read(studentSelfReflectionsProvider.future);
+      final pending = ref.refresh(studentSelfReflectionsProvider.future);
+      await pending;
     } catch (_) {
       // The provider exposes a retryable, user-safe error state.
     }
